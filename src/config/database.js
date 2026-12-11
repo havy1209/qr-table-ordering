@@ -12,20 +12,21 @@ const pool = mysql.createPool({
   database: process.env.DB_NAME || "schema",
   ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
   waitForConnections: true,
-  connectionLimit: 10,
+  connectionLimit: 5,
   queueLimit: 0,
+  enableKeepAlive: true,
+  keepAliveInitialDelay: 10000,
 });
 
 pool
-  .getConnection()
-  .then((connection) => {
+  .query("SELECT 1")
+  .then(() => {
     console.log(
-      `✅ Đã kết nối MySQL [${pool.config.connectionConfig.database}] tại ${pool.config.connectionConfig.host}:${pool.config.connectionConfig.port}`,
+      `✅ Đã kết nối MySQL [${process.env.DB_NAME || "schema"}] tại ${process.env.DB_HOST || "127.0.0.1"}:${process.env.DB_PORT || 3306}`,
     );
-    connection.release();
   })
   .catch((err) => {
-    console.error("❌ Lỗi kết nối MySQL:", err.code, "-", err.message);
+    console.error("❌ Lỗi kết nối MySQL:", err?.message || err);
   });
 
 module.exports = pool;
