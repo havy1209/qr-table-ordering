@@ -60,16 +60,6 @@
         font-weight: 800;
       }
 
-      .top-bar h1 span {
-        color: var(--primary);
-      }
-
-      .top-bar p {
-        font-size: 13px;
-        color: var(--text-muted);
-        margin-top: 4px;
-      }
-
       .origin-box {
         background: #0f172a;
         border: 1px solid var(--border);
@@ -80,6 +70,7 @@
         font-weight: 600;
         max-width: 100%;
         word-break: break-all;
+        margin-top: 8px;
       }
 
       .btn-print {
@@ -217,6 +208,12 @@
         color: #ffffff;
       }
 
+      .status-msg {
+        text-align: center;
+        padding: 30px;
+        color: var(--text-muted);
+      }
+
       @media print {
         body {
           background: #ffffff;
@@ -241,22 +238,16 @@
       <div class="top-bar">
         <div>
           <h1>📱 MÃ QR BÀN — TẠO & IN MÃ GỌI MÓN</h1>
-          <div style="margin-top: 8px" class="origin-box" id="originDisplay">
-            Đang nhận địa chỉ...
-          </div>
+          <div class="origin-box" id="originDisplay">Đang nhận địa chỉ...</div>
         </div>
-        <button class="btn-print" onclick="window.print()">
+        <button class="btn-print" id="btnPrint" type="button">
           🖨️ In / Lưu PDF QR
         </button>
       </div>
 
       <div class="zone-tabs" id="zoneTabs"></div>
       <div id="qrContainer">
-        <div
-          style="text-align: center; padding: 30px; color: var(--text-muted)"
-        >
-          Đang tải danh sách bàn...
-        </div>
+        <div class="status-msg">Đang tải danh sách bàn...</div>
       </div>
     </div>
 
@@ -264,6 +255,15 @@
       const ZONE_ORDER = ["Tầng trệt", "Ngoài trời", "Tầng thượng"];
       let tables = [];
       let activeZone = "ALL";
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
 
       function normalizeCode(rawVal, fallbackId) {
         const raw = String(rawVal || fallbackId || "").trim();
@@ -282,15 +282,26 @@
         return `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=${encodeURIComponent(targetUrl)}`;
       }
 
-      function copyLink(url) {
-        navigator.clipboard.writeText(url).then(() => {
+      async function copyLink(url) {
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(url);
+          } else {
+            const temp = document.createElement("textarea");
+            temp.value = url;
+            temp.style.position = "fixed";
+            temp.style.opacity = "0";
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand("copy");
+            document.body.removeChild(temp);
+          }
           alert("Đã sao chép link: " + url);
-        });
-      }
-
-      function setZone(zone) {
-        activeZone = zone;
-        renderZones();
+        } catch {
+          alert(
+            "Không thể sao chép tự động, bạn copy thủ công link nhé: " + url,
+          );
+        }
       }
 
       function renderZones() {
@@ -304,18 +315,23 @@
 
         const tabsEl = document.getElementById("zoneTabs");
         tabsEl.innerHTML =
-          `<button class="zone-tab ${activeZone === "ALL" ? "active" : ""}" onclick="setZone('ALL')">Tất cả (${tables.length} bàn)</button>` +
+          `<button class="zone-tab ${activeZone === "ALL" ? "active" : ""}" type="button" data-zone="ALL">Tất cả (${tables.length} bàn)</button>` +
           orderedZones
             .map((z) => {
               const count = tables.filter(
                 (t) => (t.zone || "Tầng trệt") === z,
               ).length;
-              return `<button class="zone-tab ${activeZone === z ? "active" : ""}" onclick="setZone('${z}')">${z} (${count})</button>`;
+              return `<button class="zone-tab ${activeZone === z ? "active" : ""}" type="button" data-zone="${escapeHtml(z)}">${escapeHtml(z)} (${count})</button>`;
             })
             .join("");
 
         const listToShow = activeZone === "ALL" ? orderedZones : [activeZone];
         const container = document.getElementById("qrContainer");
+
+        if (!listToShow.length || !tables.length) {
+          container.innerHTML = `<div class="status-msg">Chưa có dữ liệu bàn để tạo mã QR.</div>`;
+          return;
+        }
 
         container.innerHTML = listToShow
           .map((zone) => {
@@ -327,16 +343,17 @@
                 const shortCode = normalizeCode(t.table_number, t.id);
                 const qrUrl = getTableQrUrl(t);
                 const qrImg = getQrImageUrl(qrUrl);
+                const tableTitle = t.table_number || `Bàn ${shortCode}`;
 
                 return `
                   <div class="qr-card">
-                    <div class="qr-table-name">${t.table_number || `Bàn ${shortCode}`}</div>
-                    <div class="qr-zone-label">📍 ${zone}</div>
-                    <img class="qr-img" src="${qrImg}" alt="QR ${shortCode}" loading="lazy" />
-                    <div class="qr-link-text">${qrUrl}</div>
+                    <div class="qr-table-name">${escapeHtml(tableTitle)}</div>
+                    <div class="qr-zone-label">📍 ${escapeHtml(zone)}</div>
+                    <img class="qr-img" src="${escapeHtml(qrImg)}" alt="QR ${escapeHtml(shortCode)}" />
+                    <div class="qr-link-text">${escapeHtml(qrUrl)}</div>
                     <div class="card-btns">
-                      <button class="btn-copy" onclick="copyLink('${qrUrl}')">Copy link</button>
-                      <a class="btn-open" href="${qrUrl}" target="_blank">Mở thử</a>
+                      <button class="btn-copy" type="button" data-copy-url="${escapeHtml(qrUrl)}">Copy link</button>
+                      <a class="btn-open" href="${escapeHtml(qrUrl)}" target="_blank" rel="noopener noreferrer">Mở thử</a>
                     </div>
                   </div>
                 `;
@@ -345,7 +362,7 @@
 
             return `
               <div class="zone-section">
-                <div class="zone-heading">📍 Khu vực: ${zone}</div>
+                <div class="zone-heading">📍 Khu vực: ${escapeHtml(zone)}</div>
                 <div class="qr-grid">${cardsHtml}</div>
               </div>
             `;
@@ -353,18 +370,36 @@
           .join("");
       }
 
+      document.getElementById("btnPrint").addEventListener("click", () => {
+        window.print();
+      });
+
+      document.getElementById("zoneTabs").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-zone]");
+        if (!btn) return;
+        activeZone = btn.dataset.zone;
+        renderZones();
+      });
+
+      document.getElementById("qrContainer").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-copy-url]");
+        if (!btn) return;
+        copyLink(btn.dataset.copyUrl);
+      });
+
       async function initQrPage() {
-        document.getElementById("originDisplay").innerText =
+        document.getElementById("originDisplay").textContent =
           "Tên miền hiện tại cho mã QR: " + window.location.origin;
 
         try {
           const res = await fetch("/api/table");
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
           tables = Array.isArray(data) ? data : data.tables || [];
           renderZones();
-        } catch (err) {
+        } catch {
           document.getElementById("qrContainer").innerHTML =
-            '<div style="text-align:center; padding:30px; color:#f87171;">Không tải được danh sách bàn từ máy chủ!</div>';
+            '<div class="status-msg" style="color:#f87171;">Không tải được danh sách bàn từ máy chủ!</div>';
         }
       }
 
