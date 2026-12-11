@@ -1,24 +1,31 @@
-const mysql = require('mysql2/promise');
+const mysql = require("mysql2/promise");
+
+const useSsl =
+  String(process.env.DB_SSL || "").toLowerCase() === "true" ||
+  process.env.NODE_ENV === "production";
 
 const pool = mysql.createPool({
-    host: '127.0.0.1',
-    port: 3306,              // Đổi thành 3308 nếu WAMP của bạn báo Port used by MySQL là 3308
-    user: 'root',
-    password: '',            // Mặc định của WAMP là rỗng
-    database: 'schema',      // Khớp đúng tên Database 'schema' trong ảnh phpMyAdmin của bạn
-    waitForConnections: true,
-    connectionLimit: 10,
-    queueLimit: 0
+  host: process.env.DB_HOST || "127.0.0.1",
+  port: Number(process.env.DB_PORT || 3306),
+  user: process.env.DB_USER || "root",
+  password: process.env.DB_PASSWORD || "",
+  database: process.env.DB_NAME || "schema",
+  ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0,
 });
 
-// Kiểm tra kết nối và bắt lỗi an toàn (không làm sập server)
-pool.getConnection()
-    .then(connection => {
-        console.log('✅ Đã kết nối thành công tới MySQL của WAMP [schema]!');
-        connection.release();
-    })
-    .catch(err => {
-        console.error('❌ Lỗi kết nối MySQL (WAMP):', err.code, '-', err.message);
-    });
+pool
+  .getConnection()
+  .then((connection) => {
+    console.log(
+      `✅ Đã kết nối MySQL [${pool.config.connectionConfig.database}] tại ${pool.config.connectionConfig.host}:${pool.config.connectionConfig.port}`,
+    );
+    connection.release();
+  })
+  .catch((err) => {
+    console.error("❌ Lỗi kết nối MySQL:", err.code, "-", err.message);
+  });
 
 module.exports = pool;
