@@ -1,0 +1,456 @@
+const express = require("express");
+const router = express.Router();
+const fs = require("fs");
+const path = require("path");
+const pool = require("../../config/database");
+const { getIO } = require("../../config/socket");
+const {
+  verifyJWT,
+  authorizeRoles,
+} = require("../../middlewares/auth.middleware");
+
+const ALLOWED_TAGS = ["NONE", "NEW", "SUGGEST", "VEGAN"];
+
+function normalizeTag(rawTag) {
+  const val = String(rawTag || "NONE")
+    .trim()
+    .toUpperCase();
+  return ALLOWED_TAGS.includes(val) ? val : "NONE";
+}
+
+// Tự động đảm bảo bảng menu_items có cột options_config & menu_tag
+async function ensureMenuSchema() {
+  try {
+    const [optCols] = await pool.query(
+      "SHOW COLUMNS FROM menu_items LIKE 'options_config'",
+    );
+    if (optCols.length === 0) {
+      await pool.query(
+        "ALTER TABLE menu_items ADD COLUMN options_config TEXT NULL",
+      );
+    }
+
+    const [tagCols] = await pool.query(
+      "SHOW COLUMNS FROM menu_items LIKE 'menu_tag'",
+    );
+    if (tagCols.length === 0) {
+      await pool.query(
+        "ALTER TABLE menu_items ADD COLUMN menu_tag VARCHAR(20) NOT NULL DEFAULT 'NONE'",
+      );
+    }
+  } catch (err) {
+    console.warn("Kiểm tra schema menu_items:", err.message);
+  }
+}
+ensureMenuSchema();
+
+// 0. API Upload ảnh món ăn trực tiếp từ máy vào thư mục public/uploads
+router.post("/upload-image", verifyJWT, authorizeRoles("ADMIN"), (req, res) => {
+  const { imageBase64, fileName } = req.body;
+  if (!imageBase64 || !imageBase64.startsWith("data:image/")) {
+    return res
+      .status(400)
+      .json({ success: false, message: "File ảnh không hợp lệ!" });
+  }
+
+  try {
+    const matches = imageBase64.match(
+      /^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/,
+    );
+    if (!matches) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Định dạng ảnh không hỗ trợ!" });
+    }
+
+    const ext = matches[1] === "jpeg" ? "jpg" : matches[1];
+    const base64Data = matches[2];
+    const uploadDir = path.join(__dirname, "../../../public/uploads");
+
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+
+    const safeBase = (fileName || "mon-an")
+      .replace(/\.[^/.]+$/, "")
+      .replace(/[^a-zA-Z0-9-_]/g, "_")
+      .slice(0, 30);
+    const finalName = `${Date.now()}_${safeBase}.${ext}`;
+    const filePath = path.join(uploadDir, finalName);
+
+    fs.writeFileSync(filePath, base64Data, "base64");
+
+    res.json({
+      success: true,
+      image_url: `/uploads/${finalName}`,
+    });
+  } catch (err) {
+    res
+      .status(500)
+      .json({ success: false, message: "Lỗi lưu ảnh: " + err.message });
+  }
+});
+
+// 1. Lấy danh sách danh mục & món ăn (kèm số lượng đã bán, sao đánh giá & nhãn)
+router.get("/", async (req, res) => {
+  const { category_id, search, tag } = req.query;
+  try {
+    const [categories] = await pool.query(
+      "SELECT * FROM categories ORDER BY id ASC",
+    );
+
+    const [soldRows] = await pool
+      .query(
+        `SELECT o.menu_item_id, COALESCE(SUM(o.quantity), 0) AS sold_count
+         FROM orders_order_items o
+         LEFT JOIN bills_payments b ON o.bill_id = b.id
+         WHERE o.status != 'CANCELLED' AND (b.id IS NULL OR b.is_paid = TRUE)
+         GROUP BY o.menu_item_id`,
+      )
+      .catch(() => [[]]);
+
+    const soldMap = new Map();
+    (soldRows || []).forEach((r) => {
+      soldMap.set(Number(r.menu_item_id), Number(r.sold_count || 0));
+    });
+
+    const [ratingRows] = await pool
+      .query(
+        `SELECT menu_item_id, ROUND(AVG(rating), 1) AS avg_rating, COUNT(*) AS rating_count
+         FROM item_reviews
+         GROUP BY menu_item_id`,
+      )
+      .catch(() => [[]]);
+
+    const ratingMap = new Map();
+    (ratingRows || []).forEach((r) => {
+      ratingMap.set(Number(r.menu_item_id), {
+        avg_rating: Number(r.avg_rating || 0),
+        rating_count: Number(r.rating_count || 0),
+      });
+    });
+
+    let sql = `
+      SELECT m.*, c.name AS category_name
+      FROM menu_items m
+      LEFT JOIN categories c ON m.category_id = c.id
+      WHERE 1=1
+    `;
+    const params = [];
+
+    if (category_id && category_id !== "all") {
+      sql += " AND m.category_id = ?";
+      params.push(category_id);
+    }
+    if (search && search.trim()) {
+      sql += " AND m.name LIKE ?";
+      params.push(`%${search.trim()}%`);
+    }
+    sql += " ORDER BY m.id DESC";
+
+    const [menu] = await pool.query(sql, params);
+
+    const [options] = await pool
+      .query("SELECT * FROM menu_item_options ORDER BY id ASC")
+      .catch(() => [[]]);
+
+    let enrichedMenu = menu.map((item) => {
+      const rInfo = ratingMap.get(Number(item.id)) || {
+        avg_rating: 0,
+        rating_count: 0,
+      };
+      return {
+        ...item,
+        menu_tag: normalizeTag(item.menu_tag),
+        sold_count: soldMap.get(Number(item.id)) || 0,
+        avg_rating: rInfo.avg_rating,
+        rating_count: rInfo.rating_count,
+        options: options.filter((opt) => opt.menu_item_id === item.id),
+      };
+    });
+
+    const rankedBySold = [...enrichedMenu].sort(
+      (a, b) => b.sold_count - a.sold_count,
+    );
+    const topIds = new Set(
+      rankedBySold
+        .filter((x) => x.sold_count > 0)
+        .slice(0, 6)
+        .map((x) => Number(x.id)),
+    );
+
+    enrichedMenu = enrichedMenu.map((item) => ({
+      ...item,
+      is_bestseller: topIds.has(Number(item.id)),
+    }));
+
+    if (tag && tag !== "all") {
+      if (tag === "bestseller") {
+        enrichedMenu = enrichedMenu.filter((x) => x.is_bestseller);
+      } else {
+        const cleanTag = normalizeTag(tag);
+        enrichedMenu = enrichedMenu.filter((x) => x.menu_tag === cleanTag);
+      }
+    }
+
+    res.json({
+      success: true,
+      categories: categories || [],
+      menu: enrichedMenu || [],
+    });
+  } catch (error) {
+    console.error("Lỗi truy vấn menu:", error.message);
+    res.status(500).json({ success: false, message: error.message, menu: [] });
+  }
+});
+
+// ================= QUẢN LÝ DANH MỤC (CRUD - UC14) =================
+
+router.post(
+  "/categories",
+  verifyJWT,
+  authorizeRoles("ADMIN"),
+  async (req, res) => {
+    const { name } = req.body;
+    if (!name || !name.trim()) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Tên danh mục không được để trống!" });
+    }
+    try {
+      const [result] = await pool.query(
+        "INSERT INTO categories (name) VALUES (?)",
+        [name.trim()],
+      );
+      res.json({
+        success: true,
+        message: "Đã thêm danh mục mới!",
+        category: { id: result.insertId, name: name.trim() },
+      });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  },
+);
+
+router.put(
+  "/categories/:id",
+  verifyJWT,
+  authorizeRoles("ADMIN"),
+  async (req, res) => {
+    const { name } = req.body;
+    if (!name || !name.trim()) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Tên danh mục không được để trống!" });
+    }
+    try {
+      await pool.query("UPDATE categories SET name = ? WHERE id = ?", [
+        name.trim(),
+        req.params.id,
+      ]);
+      res.json({ success: true, message: "Đã cập nhật danh mục!" });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  },
+);
+
+router.delete(
+  "/categories/:id",
+  verifyJWT,
+  authorizeRoles("ADMIN"),
+  async (req, res) => {
+    try {
+      await pool.query("DELETE FROM categories WHERE id = ?", [req.params.id]);
+      res.json({ success: true, message: "Đã xóa danh mục!" });
+    } catch (err) {
+      res.status(400).json({
+        success: false,
+        message:
+          "Không thể xóa danh mục đang có món ăn! Hãy xóa hoặc chuyển món trước.",
+      });
+    }
+  },
+);
+
+// ================= QUẢN LÝ MÓN ĂN & SIZE/TOPPING (CRUD - UC14) =================
+
+router.post("/", verifyJWT, authorizeRoles("ADMIN"), async (req, res) => {
+  const {
+    category_id,
+    name,
+    price,
+    image_url,
+    description,
+    menu_tag = "NONE",
+    is_available = true,
+    options = [],
+  } = req.body;
+
+  if (!category_id || !name || price === undefined || Number(price) < 0) {
+    return res.status(400).json({
+      success: false,
+      message: "Vui lòng nhập đầy đủ danh mục, tên món và giá hợp lệ!",
+    });
+  }
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    const [result] = await conn.query(
+      `INSERT INTO menu_items (category_id, name, price, image_url, description, menu_tag, options_config, is_available)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        Number(category_id),
+        name.trim(),
+        Number(price),
+        image_url ? image_url.trim() : "",
+        description ? description.trim() : "",
+        normalizeTag(menu_tag),
+        JSON.stringify(options),
+        is_available ? 1 : 0,
+      ],
+    );
+    const menuItemId = result.insertId;
+
+    if (Array.isArray(options) && options.length > 0) {
+      for (const opt of options) {
+        if (opt.option_name && opt.option_type) {
+          await conn.query(
+            "INSERT INTO menu_item_options (menu_item_id, option_type, option_name, extra_price) VALUES (?, ?, ?, ?)",
+            [
+              menuItemId,
+              opt.option_type,
+              opt.option_name.trim(),
+              Number(opt.extra_price || 0),
+            ],
+          );
+        }
+      }
+    }
+
+    await conn.commit();
+    getIO().emit("menu:updated", { action: "CREATE", id: menuItemId });
+    res.json({
+      success: true,
+      message: "Đã thêm món ăn mới thành công!",
+      id: menuItemId,
+    });
+  } catch (err) {
+    await conn.rollback();
+    console.error("Lỗi thêm món:", err.message);
+    res.status(500).json({ success: false, message: err.message });
+  } finally {
+    conn.release();
+  }
+});
+
+router.put("/:id", verifyJWT, authorizeRoles("ADMIN"), async (req, res) => {
+  const { id } = req.params;
+  const {
+    category_id,
+    name,
+    price,
+    image_url,
+    description,
+    menu_tag = "NONE",
+    is_available,
+    options = [],
+  } = req.body;
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    await conn.query(
+      `UPDATE menu_items
+       SET category_id = ?, name = ?, price = ?, image_url = ?, description = ?, menu_tag = ?, options_config = ?, is_available = ?
+       WHERE id = ?`,
+      [
+        Number(category_id),
+        name.trim(),
+        Number(price),
+        image_url ? image_url.trim() : "",
+        description ? description.trim() : "",
+        normalizeTag(menu_tag),
+        JSON.stringify(options),
+        is_available ? 1 : 0,
+        id,
+      ],
+    );
+
+    await conn.query("DELETE FROM menu_item_options WHERE menu_item_id = ?", [
+      id,
+    ]);
+    if (Array.isArray(options) && options.length > 0) {
+      for (const opt of options) {
+        if (opt.option_name && opt.option_type) {
+          await conn.query(
+            "INSERT INTO menu_item_options (menu_item_id, option_type, option_name, extra_price) VALUES (?, ?, ?, ?)",
+            [
+              id,
+              opt.option_type,
+              opt.option_name.trim(),
+              Number(opt.extra_price || 0),
+            ],
+          );
+        }
+      }
+    }
+
+    await conn.commit();
+    getIO().emit("menu:updated", { action: "UPDATE", id });
+    res.json({ success: true, message: "Đã cập nhật món ăn thành công!" });
+  } catch (err) {
+    await conn.rollback();
+    console.error("Lỗi cập nhật món:", err.message);
+    res.status(500).json({ success: false, message: err.message });
+  } finally {
+    conn.release();
+  }
+});
+
+router.delete("/:id", verifyJWT, authorizeRoles("ADMIN"), async (req, res) => {
+  try {
+    await pool.query("DELETE FROM menu_items WHERE id = ?", [req.params.id]);
+    getIO().emit("menu:updated", { action: "DELETE", id: req.params.id });
+    res.json({ success: true, message: "Đã xóa món ăn!" });
+  } catch (err) {
+    res.status(400).json({
+      success: false,
+      message:
+        "Không thể xóa món đã có trong lịch sử hóa đơn! Hãy tắt trạng thái 'Đang bán' thay vì xóa.",
+    });
+  }
+});
+
+// Bếp báo hết hàng / mở bán lại tức thì (UC08 / REQ-04)
+router.patch("/:id/availability", async (req, res) => {
+  const { id } = req.params;
+  const { is_available } = req.body;
+  try {
+    await pool.query("UPDATE menu_items SET is_available = ? WHERE id = ?", [
+      is_available,
+      id,
+    ]);
+    const [rows] = await pool.query(
+      "SELECT id, name, is_available FROM menu_items WHERE id = ?",
+      [id],
+    );
+
+    if (rows.length === 0) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Món ăn không tồn tại!" });
+    }
+
+    getIO().emit("menu:availability_changed", rows[0]);
+    res.json({ success: true, item: rows[0] });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+module.exports = router;

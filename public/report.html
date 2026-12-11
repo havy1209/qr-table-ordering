@@ -1,0 +1,1182 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Báo Cáo — Doanh Thu & Thống Kê</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --primary: #e67e22;
+        --primary-dark: #d35400;
+        --bg-body: #1c2833;
+        --surface: #243342;
+        --surface-elevated: #2c3e50;
+        --border: #3b4f63;
+        --text-main: #ffffff;
+        --text-muted: #bdc3c7;
+        --green: #27ae60;
+        --green-dark: #219150;
+        --blue: #2980b9;
+        --blue-dark: #1f6391;
+        --red: #e74c3c;
+        --amber: #f39c12;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        font-family:
+          "Inter",
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+
+      body {
+        background: var(--bg-body);
+        color: var(--text-main);
+        min-height: 100vh;
+      }
+
+      /* ===== TOPBAR ===== */
+      .topbar {
+        background: var(--surface);
+        border-bottom: 2px solid var(--surface-elevated);
+        padding: 12px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+        position: sticky;
+        top: 0;
+        z-index: 20;
+      }
+      .topbar-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+      }
+      .brand {
+        font-size: 20px;
+        font-weight: 800;
+        color: #ffffff;
+        letter-spacing: 0.2px;
+        white-space: nowrap;
+      }
+      .topbar-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+      }
+      @media (max-width: 900px) {
+        .topbar {
+          flex-wrap: wrap;
+        }
+        .topbar-right {
+          width: 100%;
+          justify-content: flex-end;
+          flex-wrap: wrap;
+        }
+      }
+
+      .account-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 7px 14px;
+        border-radius: 999px;
+        background: #17212b;
+        border: 1px solid var(--border);
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+
+      .btn {
+        padding: 8px 14px;
+        border-radius: 10px;
+        border: 1px solid transparent;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: background 0.15s;
+      }
+      .btn-sm {
+        padding: 7px 12px;
+        font-size: 12.5px;
+        border-radius: 9px;
+      }
+      .btn-neutral {
+        background: var(--surface-elevated);
+        color: #ffffff;
+        border-color: var(--border);
+      }
+      .btn-neutral:hover {
+        background: #34495e;
+      }
+
+      /* ===== CONTAINER & CARDS ===== */
+      .container {
+        max-width: 1400px;
+        width: 100%;
+        margin: 0 auto;
+        padding: 22px 24px;
+      }
+
+      .error-banner {
+        display: none;
+        background: rgba(231, 76, 60, 0.14);
+        border: 1px solid rgba(231, 76, 60, 0.5);
+        color: #ff9f95;
+        padding: 12px 16px;
+        border-radius: 12px;
+        margin-bottom: 18px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .error-banner.show {
+        display: block;
+      }
+
+      .filter-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 18px 20px;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(185px, 1fr));
+        gap: 14px;
+        align-items: end;
+        margin-bottom: 20px;
+      }
+      @media (max-width: 900px) {
+        .filter-card {
+          grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+        }
+      }
+
+      .form-group label {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--text-muted);
+        margin-bottom: 6px;
+      }
+      .form-group input,
+      .form-group select {
+        width: 100%;
+        background: #17212b;
+        border: 1px solid #475569;
+        color: #ffffff;
+        padding: 9px 12px;
+        border-radius: 10px;
+        font-size: 13px;
+        outline: none;
+        transition: border-color 0.2s;
+      }
+      .form-group input::placeholder {
+        color: #ffffff;
+        opacity: 0.75;
+      }
+      .form-group input:focus,
+      .form-group select:focus {
+        border-color: var(--primary);
+      }
+
+      .date-input-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+      .date-text-input {
+        padding-right: 38px !important;
+        color: #ffffff !important;
+      }
+      .date-picker-btn {
+        position: absolute;
+        right: 8px;
+        width: 26px;
+        height: 26px;
+        border: none;
+        background: transparent;
+        color: #ffffff;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 6px;
+      }
+      .date-picker-btn:hover {
+        background: rgba(255, 255, 255, 0.12);
+      }
+      .native-date-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+        right: 8px;
+        bottom: 0;
+      }
+
+      .summary-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 16px;
+        margin-bottom: 20px;
+      }
+      .stat-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px;
+      }
+      .stat-title {
+        font-size: 12px;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        margin-bottom: 8px;
+      }
+      .stat-value {
+        font-size: 24px;
+        font-weight: 800;
+        color: #ffffff;
+      }
+      .stat-value.green {
+        color: #2ecc71;
+      }
+      .stat-value.blue {
+        color: #3498db;
+      }
+      .stat-value.amber {
+        color: var(--amber);
+      }
+
+      .tables-two-col {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+        gap: 16px;
+        margin-bottom: 20px;
+      }
+      @media (max-width: 520px) {
+        .tables-two-col {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 20px;
+        margin-bottom: 20px;
+      }
+      .panel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 14px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--border);
+      }
+      .panel h2 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 800;
+        color: #ffffff;
+      }
+
+      .bill-search-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(160px, 1fr));
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      @media (max-width: 720px) {
+        .bill-search-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      th {
+        text-align: left;
+        padding: 11px 12px;
+        background: #17212b;
+        color: var(--text-muted);
+        font-weight: 700;
+        border-bottom: 1px solid var(--border);
+      }
+      td {
+        padding: 11px 12px;
+        border-bottom: 1px solid var(--border);
+        color: #ecf0f1;
+        vertical-align: middle;
+      }
+      tr:hover td {
+        background: rgba(44, 62, 80, 0.55);
+      }
+      th.text-right,
+      td.text-right {
+        text-align: right;
+      }
+
+      .badge {
+        padding: 3px 9px;
+        border-radius: 12px;
+        font-size: 11px;
+        font-weight: 700;
+        display: inline-block;
+        color: #ffffff;
+        background: var(--blue);
+      }
+      .badge.cash {
+        background: var(--green);
+      }
+      .badge.qr {
+        background: var(--primary);
+      }
+      .voucher-tag {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 2px 7px;
+        border-radius: 8px;
+        font-size: 10.5px;
+        font-weight: 700;
+        background: rgba(243, 156, 18, 0.18);
+        color: #f39c12;
+      }
+      .empty-row {
+        text-align: center;
+        color: var(--text-muted);
+        padding: 22px 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">📊 BÁO CÁO — DOANH THU & THỐNG KÊ</div>
+      </div>
+      <div class="topbar-right" id="topbarActions">
+        <span class="account-pill" id="accountBadge">Tài khoản: ...</span>
+      </div>
+    </header>
+
+    <main class="container">
+      <div class="error-banner" id="errorBanner"></div>
+
+      <!-- Bộ lọc -->
+      <div class="filter-card">
+        <div class="form-group">
+          <label for="filterFromText">Từ ngày</label>
+          <div class="date-input-wrap">
+            <input
+              type="text"
+              inputmode="numeric"
+              id="filterFromText"
+              class="date-text-input"
+              placeholder="dd/mm/yyyy"
+              maxlength="10"
+            />
+            <button
+              type="button"
+              class="date-picker-btn"
+              aria-label="Chọn từ ngày"
+              onclick="
+                openNativeDatePicker('filterFromPicker', 'filterFromText')
+              "
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#ffffff"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+            </button>
+            <input
+              type="date"
+              id="filterFromPicker"
+              class="native-date-hidden"
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="filterToText">Đến ngày</label>
+          <div class="date-input-wrap">
+            <input
+              type="text"
+              inputmode="numeric"
+              id="filterToText"
+              class="date-text-input"
+              placeholder="dd/mm/yyyy"
+              maxlength="10"
+            />
+            <button
+              type="button"
+              class="date-picker-btn"
+              aria-label="Chọn đến ngày"
+              onclick="openNativeDatePicker('filterToPicker', 'filterToText')"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#ffffff"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+            </button>
+            <input type="date" id="filterToPicker" class="native-date-hidden" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="filterShift">Ca làm việc</label>
+          <select id="filterShift">
+            <option value="ALL">Tất cả các ca</option>
+            <option value="MORNING">Ca Sáng (06h - 11h)</option>
+            <option value="AFTERNOON">Ca Chiều (12h - 17h)</option>
+            <option value="EVENING">Ca Tối (18h - 23h)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="filterMethod">Phương thức thanh toán</label>
+          <select id="filterMethod">
+            <option value="ALL">Tất cả phương thức</option>
+            <option value="CASH">Tiền mặt</option>
+            <option value="BANK_TRANSFER">Chuyển khoản</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Thẻ tổng hợp -->
+      <div class="summary-grid">
+        <div class="stat-card">
+          <div class="stat-title">TỔNG DOANH THU THỰC THU</div>
+          <div class="stat-value green" id="statTotalRevenue">0đ</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">TỔNG SỐ HÓA ĐƠN ĐÃ THANH TOÁN</div>
+          <div class="stat-value blue" id="statBillCount">0 đơn</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">TỔNG GIẢM GIÁ / KHUYẾN MÃI</div>
+          <div class="stat-value amber" id="statTotalDiscount">0đ</div>
+        </div>
+      </div>
+
+      <!-- Bảng nhóm theo Ngày/Ca và Phương thức -->
+      <div class="tables-two-col">
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Doanh thu theo Ngày & Ca làm việc</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ngày</th>
+                  <th>Ca</th>
+                  <th class="text-right">Số đơn</th>
+                  <th class="text-right">Doanh thu</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyDayShift">
+                <tr>
+                  <td colspan="4" class="empty-row">Đang tải dữ liệu...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Doanh thu theo Phương thức thanh toán</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Phương thức</th>
+                  <th class="text-right">Số đơn</th>
+                  <th class="text-right">Doanh thu</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyPaymentMethod">
+                <tr>
+                  <td colspan="3" class="empty-row">Đang tải dữ liệu...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Danh sách hóa đơn chi tiết -->
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Danh sách hóa đơn đã thanh toán</h2>
+        </div>
+
+        <div class="bill-search-grid">
+          <div class="form-group">
+            <label for="searchBillCode">Tìm mã hóa đơn (chỉ nhập số)</label>
+            <input
+              type="text"
+              inputmode="numeric"
+              id="searchBillCode"
+              placeholder="VD: 161"
+              oninput="handleNumericSearchInput(this)"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="searchTableNumber">Tìm số bàn (chỉ nhập số)</label>
+            <input
+              type="text"
+              inputmode="numeric"
+              id="searchTableNumber"
+              placeholder="VD: 01 hoặc 1"
+              oninput="handleNumericSearchInput(this)"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="searchVoucherCode">Tìm mã giảm giá</label>
+            <input
+              type="text"
+              id="searchVoucherCode"
+              placeholder="VD: VRES10 hoặc gõ 'KM'"
+              style="text-transform: uppercase"
+              oninput="handleVoucherSearchInput(this)"
+            />
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mã HĐ</th>
+                <th>Bàn</th>
+                <th>Thời gian</th>
+                <th>Ca</th>
+                <th>Phương thức</th>
+                <th class="text-right">Tạm tính</th>
+                <th class="text-right">Giảm giá</th>
+                <th class="text-right">Thành tiền</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyBills">
+              <tr>
+                <td colspan="8" class="empty-row">Đang tải dữ liệu...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      const SESSION_CTX_KEY = "report_session_context";
+
+      function getAccountFromPathname() {
+        const match = window.location.pathname.match(
+          /\/report\.html\/([^/?#]+)/i,
+        );
+        return match ? decodeURIComponent(match[1]).trim() : "";
+      }
+
+      function resolveReportContext() {
+        const params = new URLSearchParams(window.location.search);
+        const pathAccount = getAccountFromPathname();
+        const rawAccount = (
+          params.get("account") ||
+          params.get("user") ||
+          pathAccount ||
+          ""
+        ).trim();
+        const rawRole = (params.get("role") || "").trim().toUpperCase();
+        const rawFrom = (params.get("from") || "").trim().toLowerCase();
+
+        let saved = null;
+        try {
+          saved = JSON.parse(sessionStorage.getItem(SESSION_CTX_KEY) || "null");
+        } catch (e) {
+          saved = null;
+        }
+
+        let ctx = null;
+
+        if (
+          rawRole === "ADMIN" ||
+          rawFrom === "admin" ||
+          rawAccount.toLowerCase() === "admin"
+        ) {
+          ctx = {
+            account: rawAccount || "admin",
+            role: "ADMIN",
+            backUrl: "/admin.html",
+            backLabel: "Quay lại Admin",
+          };
+        } else if (
+          rawRole === "CASHIER" ||
+          rawRole === "STAFF" ||
+          rawFrom === "cashier" ||
+          rawFrom === "pos" ||
+          rawAccount.toLowerCase().startsWith("thungan")
+        ) {
+          ctx = {
+            account: rawAccount || "thungan01",
+            role: "CASHIER",
+            backUrl: "/cashier.html",
+            backLabel: "Quay lại Thu ngân",
+          };
+        } else if (saved && saved.account && saved.role) {
+          const isSavedAdmin =
+            String(saved.role).toUpperCase() === "ADMIN" ||
+            String(saved.account).toLowerCase() === "admin";
+          ctx = {
+            account: saved.account,
+            role: isSavedAdmin ? "ADMIN" : "CASHIER",
+            backUrl: isSavedAdmin ? "/admin.html" : "/cashier.html",
+            backLabel: isSavedAdmin ? "Quay lại Admin" : "Quay lại Thu ngân",
+          };
+        } else {
+          const ref = (document.referrer || "").toLowerCase();
+          if (ref.includes("/admin")) {
+            ctx = {
+              account: "admin",
+              role: "ADMIN",
+              backUrl: "/admin.html",
+              backLabel: "Quay lại Admin",
+            };
+          } else {
+            ctx = {
+              account: "thungan01",
+              role: "CASHIER",
+              backUrl: "/cashier.html",
+              backLabel: "Quay lại Thu ngân",
+            };
+          }
+        }
+
+        sessionStorage.setItem(SESSION_CTX_KEY, JSON.stringify(ctx));
+
+        const targetPath = `/report.html/${encodeURIComponent(ctx.account)}`;
+        if (window.location.pathname !== targetPath || window.location.search) {
+          history.replaceState(null, "", targetPath);
+        }
+
+        return ctx;
+      }
+
+      const reportCtx = resolveReportContext();
+
+      function escapeHtml(value) {
+        return String(value ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function renderAccountBar(ctx) {
+        const actions = document.getElementById("topbarActions");
+        actions.innerHTML = `
+          <span class="account-pill" id="accountBadge">Tài khoản: ${escapeHtml(ctx.account)} (${escapeHtml(ctx.role)})</span>
+          <a href="${escapeHtml(ctx.backUrl)}" class="btn btn-neutral btn-sm">${escapeHtml(ctx.backLabel)}</a>
+        `;
+      }
+
+      renderAccountBar(reportCtx);
+
+      function isoToDmy(isoStr) {
+        const m = String(isoStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!m) return "";
+        return `${m[3]}/${m[2]}/${m[1]}`;
+      }
+
+      function dmyToIso(dmyStr) {
+        const m = String(dmyStr || "")
+          .trim()
+          .match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+        if (!m) return "";
+        const day = Number(m[1]);
+        const month = Number(m[2]);
+        const year = Number(m[3]);
+        if (month < 1 || month > 12 || day < 1 || day > 31) return "";
+        const dt = new Date(Date.UTC(year, month - 1, day));
+        if (
+          dt.getUTCFullYear() !== year ||
+          dt.getUTCMonth() !== month - 1 ||
+          dt.getUTCDate() !== day
+        ) {
+          return "";
+        }
+        return `${m[3]}-${m[2]}-${m[1]}`;
+      }
+
+      function formatDmyTyping(raw) {
+        const digits = String(raw || "")
+          .replace(/\D+/g, "")
+          .slice(0, 8);
+        if (digits.length <= 2) return digits;
+        if (digits.length <= 4)
+          return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+        return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+      }
+
+      function openNativeDatePicker(pickerId, textId) {
+        const picker = document.getElementById(pickerId);
+        const textEl = document.getElementById(textId);
+        if (!picker) return;
+        const iso = dmyToIso(textEl?.value || "");
+        if (iso) picker.value = iso;
+        if (typeof picker.showPicker === "function") {
+          picker.showPicker();
+        } else {
+          picker.click();
+        }
+      }
+
+      function getFilterIsoDates() {
+        const fromText = document.getElementById("filterFromText").value;
+        const toText = document.getElementById("filterToText").value;
+        const fromPicker = document.getElementById("filterFromPicker").value;
+        const toPicker = document.getElementById("filterToPicker").value;
+
+        return {
+          from: dmyToIso(fromText) || (!fromText.trim() ? fromPicker : ""),
+          to: dmyToIso(toText) || (!toText.trim() ? toPicker : ""),
+        };
+      }
+
+      let allBillsCache = [];
+      let isLoadingReport = false;
+      let hasPendingReload = false;
+      let reloadDebounceTimer = null;
+
+      function formatMoney(val) {
+        const num = Number(val);
+        return (Number.isFinite(num) ? num : 0).toLocaleString("vi-VN") + "đ";
+      }
+
+      function formatMethodLabel(method) {
+        const m = String(method || "CASH").toUpperCase();
+        if (m === "CASH") return "Tiền mặt";
+        if (
+          m === "BANK_TRANSFER" ||
+          m === "QR" ||
+          m === "VIETQR" ||
+          m === "VIETQR_FORCE" ||
+          m === "MOMO" ||
+          m === "VNPAY"
+        ) {
+          return "Chuyển khoản";
+        }
+        return "Tiền mặt";
+      }
+
+      function renderMethodBadge(method) {
+        const m = String(method || "CASH").toUpperCase();
+        const label = escapeHtml(formatMethodLabel(m));
+        if (m === "CASH") {
+          return `<span class="badge cash">${label}</span>`;
+        }
+        return `<span class="badge qr">${label}</span>`;
+      }
+
+      function showErrorBanner(message) {
+        const banner = document.getElementById("errorBanner");
+        if (!banner) return;
+        if (!message) {
+          banner.textContent = "";
+          banner.classList.remove("show");
+          return;
+        }
+        banner.textContent = message;
+        banner.classList.add("show");
+      }
+
+      function setEmptyTables(message) {
+        const safeMsg = escapeHtml(message);
+        document.getElementById("tbodyDayShift").innerHTML =
+          `<tr><td colspan="4" class="empty-row">${safeMsg}</td></tr>`;
+        document.getElementById("tbodyPaymentMethod").innerHTML =
+          `<tr><td colspan="3" class="empty-row">${safeMsg}</td></tr>`;
+        document.getElementById("tbodyBills").innerHTML =
+          `<tr><td colspan="8" class="empty-row">${safeMsg}</td></tr>`;
+      }
+
+      function handleNumericSearchInput(inputEl) {
+        const cleaned = String(inputEl.value || "").replace(/\D+/g, "");
+        if (inputEl.value !== cleaned) {
+          inputEl.value = cleaned;
+        }
+        renderFilteredBillsTable();
+      }
+
+      function handleVoucherSearchInput(inputEl) {
+        const upper = String(inputEl.value || "").toUpperCase();
+        if (inputEl.value !== upper) {
+          inputEl.value = upper;
+        }
+        renderFilteredBillsTable();
+      }
+
+      function extractVoucherCode(bill) {
+        return String(
+          bill?.voucher_code ??
+            bill?.discount_code ??
+            bill?.promo_code ??
+            bill?.coupon_code ??
+            "",
+        )
+          .trim()
+          .toUpperCase();
+      }
+
+      function renderFilteredBillsTable() {
+        const tbodyBills = document.getElementById("tbodyBills");
+        if (!tbodyBills) return;
+
+        const billCodeFilter = String(
+          document.getElementById("searchBillCode")?.value || "",
+        ).replace(/\D+/g, "");
+        const tableNumFilter = String(
+          document.getElementById("searchTableNumber")?.value || "",
+        ).replace(/\D+/g, "");
+        const voucherFilter = String(
+          document.getElementById("searchVoucherCode")?.value || "",
+        )
+          .trim()
+          .toUpperCase();
+
+        const filtered = (allBillsCache || []).filter((b) => {
+          const billIdStr = String(b.id ?? "").replace(/\D+/g, "");
+          if (billCodeFilter && !billIdStr.includes(billCodeFilter)) {
+            return false;
+          }
+
+          if (tableNumFilter) {
+            const rawTable = String(b.table_number ?? b.table_id ?? "");
+            const tableDigits = rawTable.replace(/\D+/g, "");
+            const normalizedFilter = String(Number(tableNumFilter));
+            const normalizedTable = tableDigits
+              ? String(Number(tableDigits))
+              : "";
+            const matchDigits =
+              tableDigits.includes(tableNumFilter) ||
+              (normalizedTable && normalizedTable === normalizedFilter);
+            if (!matchDigits) return false;
+          }
+
+          if (voucherFilter) {
+            const code = extractVoucherCode(b);
+            const discountVal = Number(b.discount_amount || 0);
+            const hasDiscount = discountVal > 0 || Boolean(code);
+            if (voucherFilter === "KM") {
+              if (!hasDiscount) return false;
+            } else if (!code.includes(voucherFilter)) {
+              return false;
+            }
+          }
+
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          const hasAnySearch =
+            billCodeFilter || tableNumFilter || voucherFilter;
+          tbodyBills.innerHTML = `<tr><td colspan="8" class="empty-row">${
+            hasAnySearch
+              ? "Không tìm thấy hóa đơn khớp điều kiện"
+              : "Chưa có hóa đơn thanh toán nào"
+          }</td></tr>`;
+          return;
+        }
+
+        tbodyBills.innerHTML = filtered
+          .map((b) => {
+            const code = extractVoucherCode(b);
+            const discountVal = Number(b.discount_amount || 0);
+            const discountCell =
+              discountVal > 0 || code
+                ? `${formatMoney(discountVal)}${code ? `<span class="voucher-tag">${escapeHtml(code)}</span>` : ""}`
+                : formatMoney(0);
+
+            return `
+              <tr>
+                <td><strong>#${escapeHtml(b.id)}</strong></td>
+                <td>${escapeHtml(b.table_number ?? b.table_id)}</td>
+                <td>${escapeHtml(b.created_at)}</td>
+                <td>${escapeHtml(b.shift_name)}</td>
+                <td>${renderMethodBadge(b.payment_method)}</td>
+                <td class="text-right">${formatMoney(b.subtotal)}</td>
+                <td class="text-right" style="color:#f39c12;">${discountCell}</td>
+                <td class="text-right"><strong style="color:#2ecc71;">${formatMoney(b.final_amount)}</strong></td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+
+      async function loadRevenueReport(silent = false) {
+        if (isLoadingReport) {
+          hasPendingReload = true;
+          return;
+        }
+        isLoadingReport = true;
+        hasPendingReload = false;
+
+        const { from, to } = getFilterIsoDates();
+        const shift = document.getElementById("filterShift").value;
+        const payment_method = document.getElementById("filterMethod").value;
+
+        const params = new URLSearchParams();
+        params.set("account", reportCtx.account);
+        params.set("role", reportCtx.role);
+        if (from) params.set("from", from);
+        if (to) params.set("to", to);
+        if (shift) params.set("shift", shift);
+        if (payment_method) params.set("payment_method", payment_method);
+
+        const url = `/api/reports/revenue?${params.toString()}`;
+
+        try {
+          const res = await fetch(url, {
+            cache: "no-store",
+            headers: {
+              "ngrok-skip-browser-warning": "true",
+              "x-account-name": reportCtx.account,
+              "x-account-role": reportCtx.role,
+            },
+          });
+          const rawText = await res.text();
+          let data;
+          try {
+            data = JSON.parse(rawText);
+          } catch (e) {
+            throw new Error(
+              `API ${url} trả về dữ liệu không phải JSON (HTTP ${res.status})`,
+            );
+          }
+
+          if (!res.ok || !data.success) {
+            throw new Error(
+              data.message || `Lỗi tải báo cáo (HTTP ${res.status})`,
+            );
+          }
+
+          showErrorBanner("");
+
+          const summary = data.summary || {};
+          document.getElementById("statTotalRevenue").innerText = formatMoney(
+            summary.total_revenue,
+          );
+          document.getElementById("statBillCount").innerText =
+            `${Number(summary.bill_count || 0)} đơn`;
+          document.getElementById("statTotalDiscount").innerText = formatMoney(
+            summary.total_discount,
+          );
+
+          const tbodyDayShift = document.getElementById("tbodyDayShift");
+          if (!data.by_day_shift || data.by_day_shift.length === 0) {
+            tbodyDayShift.innerHTML = `<tr><td colspan="4" class="empty-row">Không có dữ liệu phù hợp</td></tr>`;
+          } else {
+            tbodyDayShift.innerHTML = data.by_day_shift
+              .map(
+                (row) => `
+                <tr>
+                  <td>${escapeHtml(row.date)}</td>
+                  <td>${escapeHtml(row.shift)}</td>
+                  <td class="text-right">${Number(row.bill_count || 0)}</td>
+                  <td class="text-right"><strong style="color:#2ecc71;">${formatMoney(row.revenue)}</strong></td>
+                </tr>
+              `,
+              )
+              .join("");
+          }
+
+          const tbodyMethod = document.getElementById("tbodyPaymentMethod");
+          const groupedMethods = new Map();
+          for (const row of data.by_payment_method || []) {
+            const mUpper = String(row.payment_method || "CASH").toUpperCase();
+            const key = mUpper === "CASH" ? "CASH" : "BANK_TRANSFER";
+            if (!groupedMethods.has(key)) {
+              groupedMethods.set(key, {
+                payment_method: key,
+                bill_count: 0,
+                revenue: 0,
+              });
+            }
+            const cur = groupedMethods.get(key);
+            cur.bill_count += Number(row.bill_count || 0);
+            cur.revenue += Number(row.revenue || 0);
+          }
+          const methodRows = Array.from(groupedMethods.values());
+
+          if (methodRows.length === 0) {
+            tbodyMethod.innerHTML = `<tr><td colspan="3" class="empty-row">Không có dữ liệu phù hợp</td></tr>`;
+          } else {
+            tbodyMethod.innerHTML = methodRows
+              .map(
+                (row) => `
+                <tr>
+                  <td>${renderMethodBadge(row.payment_method)}</td>
+                  <td class="text-right">${row.bill_count}</td>
+                  <td class="text-right"><strong style="color:#2ecc71;">${formatMoney(row.revenue)}</strong></td>
+                </tr>
+              `,
+              )
+              .join("");
+          }
+
+          allBillsCache = Array.isArray(data.bills) ? data.bills : [];
+          renderFilteredBillsTable();
+        } catch (err) {
+          console.error(err);
+          showErrorBanner("Không thể tải báo cáo: " + err.message);
+          if (!silent) {
+            setEmptyTables("Không thể tải dữ liệu báo cáo");
+          }
+        } finally {
+          isLoadingReport = false;
+          if (hasPendingReload) {
+            hasPendingReload = false;
+            loadRevenueReport(true);
+          }
+        }
+      }
+
+      function scheduleAutoReload() {
+        clearTimeout(reloadDebounceTimer);
+        reloadDebounceTimer = setTimeout(() => {
+          loadRevenueReport(true);
+        }, 250);
+      }
+
+      function bindDatePair(textId, pickerId) {
+        const textEl = document.getElementById(textId);
+        const pickerEl = document.getElementById(pickerId);
+
+        textEl.addEventListener("input", () => {
+          const formatted = formatDmyTyping(textEl.value);
+          if (textEl.value !== formatted) {
+            textEl.value = formatted;
+          }
+          const iso = dmyToIso(formatted);
+          if (iso) {
+            pickerEl.value = iso;
+            loadRevenueReport();
+          } else if (!formatted) {
+            pickerEl.value = "";
+            loadRevenueReport();
+          }
+        });
+
+        textEl.addEventListener("change", () => {
+          const iso = dmyToIso(textEl.value);
+          if (iso) {
+            pickerEl.value = iso;
+          } else if (!textEl.value.trim()) {
+            pickerEl.value = "";
+          }
+          loadRevenueReport();
+        });
+
+        pickerEl.addEventListener("change", () => {
+          textEl.value = isoToDmy(pickerEl.value);
+          loadRevenueReport();
+        });
+      }
+
+      bindDatePair("filterFromText", "filterFromPicker");
+      bindDatePair("filterToText", "filterToPicker");
+
+      document
+        .getElementById("filterShift")
+        .addEventListener("change", () => loadRevenueReport());
+      document
+        .getElementById("filterMethod")
+        .addEventListener("change", () => loadRevenueReport());
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          loadRevenueReport(true);
+        }
+      });
+
+      if (typeof io !== "undefined") {
+        const socket = io({
+          transports: ["polling", "websocket"],
+          extraHeaders: { "ngrok-skip-browser-warning": "true" },
+        });
+
+        socket.on("connect", () => {
+          socket.emit("join:room", "pos_cashier");
+          socket.emit("join:room", "admin_room");
+        });
+
+        socket.on("payment:success", scheduleAutoReload);
+        socket.on("table:updated", scheduleAutoReload);
+      }
+
+      setInterval(() => {
+        if (document.visibilityState === "visible") {
+          loadRevenueReport(true);
+        }
+      }, 15000);
+
+      loadRevenueReport();
+    </script>
+  </body>
+</html>

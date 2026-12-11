@@ -1,0 +1,2836 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Thu Ngân — Thanh Toán & E-Receipt</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --primary: #e67e22;
+        --primary-dark: #d35400;
+        --bg-body: #1c2833;
+        --surface: #243342;
+        --surface-elevated: #2c3e50;
+        --border: #3b4f63;
+        --text-main: #ffffff;
+        --text-muted: #bdc3c7;
+        --green: #27ae60;
+        --green-dark: #219150;
+        --green-soft: #52be80;
+        --blue: #2980b9;
+        --blue-dark: #1f6391;
+        --red: #e74c3c;
+        --red-dark: #c0392b;
+        --c-empty: #5dade2;
+        --c-empty-badge: #3498db;
+        --c-occ: #cd8a00;
+        --c-occ-badge: #cd8a00;
+        --c-bill: #e74c3c;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        font-family:
+          "Inter",
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+      body {
+        background: var(--bg-body);
+        color: var(--text-main);
+        min-height: 100vh;
+      }
+
+      .login-overlay {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .login-card {
+        width: 100%;
+        max-width: 390px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 26px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      }
+      .login-card h2 {
+        color: var(--primary);
+        margin-bottom: 6px;
+        font-size: 20px;
+        font-weight: 800;
+      }
+      .login-card p {
+        color: var(--text-muted);
+        font-size: 13px;
+        margin-bottom: 18px;
+      }
+      .login-field {
+        margin-bottom: 14px;
+      }
+      .login-field label {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--text-main);
+        margin-bottom: 6px;
+      }
+      .login-field input {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid #475569;
+        background: #17212b;
+        color: #fff;
+        font-size: 14px;
+        outline: none;
+      }
+      .login-field input:focus {
+        border-color: var(--primary);
+      }
+      .login-error {
+        color: #e74c3c;
+        font-size: 12px;
+        margin-bottom: 12px;
+        display: none;
+      }
+
+      .app-shell {
+        display: none;
+        min-height: 100vh;
+        flex-direction: column;
+      }
+      .topbar {
+        background: var(--surface);
+        border-bottom: 2px solid var(--surface-elevated);
+        padding: 12px 22px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        position: sticky;
+        top: 0;
+        z-index: 20;
+      }
+      .topbar-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .brand {
+        font-size: 20px;
+        font-weight: 800;
+        color: #ffffff;
+        letter-spacing: 0.2px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .topbar-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-left: auto;
+      }
+      .staff-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 7px 14px;
+        border-radius: 999px;
+        background: #17212b;
+        border: 1px solid var(--border);
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+
+      .main-grid {
+        max-width: 1420px;
+        width: 100%;
+        margin: 0 auto;
+        padding: 20px 22px;
+        display: grid;
+        grid-template-columns: 340px 1fr 380px;
+        gap: 18px;
+        align-items: start;
+      }
+      @media (max-width: 1180px) {
+        .main-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 18px;
+        margin-bottom: 16px;
+      }
+      .panel-title {
+        font-size: 17px;
+        font-weight: 800;
+        color: #ffffff;
+        margin-bottom: 12px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        gap: 4px;
+      }
+
+      input,
+      select {
+        width: 100%;
+        background: #17212b;
+        border: 1px solid #475569;
+        color: #ffffff;
+        padding: 9px 12px;
+        border-radius: 10px;
+        font-size: 13px;
+        outline: none;
+      }
+      input:focus,
+      select:focus {
+        border-color: var(--primary);
+      }
+      input.input-error {
+        border-color: #e74c3c;
+        background: #2a1719;
+      }
+
+      .btn {
+        padding: 9px 14px;
+        border-radius: 10px;
+        border: 1px solid transparent;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        text-decoration: none;
+        color: #fff;
+        transition: 0.15s;
+      }
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .btn-primary {
+        background: var(--primary);
+      }
+      .btn-primary:hover:not(:disabled) {
+        background: var(--primary-dark);
+      }
+      .btn-success {
+        background: var(--green);
+      }
+      .btn-success:hover:not(:disabled) {
+        background: var(--green-dark);
+      }
+      .btn-secondary {
+        background: var(--blue);
+      }
+      .btn-secondary:hover:not(:disabled) {
+        background: var(--blue-dark);
+      }
+      .btn-danger {
+        background: var(--red);
+      }
+      .btn-danger:hover:not(:disabled) {
+        background: var(--red-dark);
+      }
+      .btn-neutral {
+        background: var(--surface-elevated);
+        border-color: var(--border);
+      }
+      .btn-neutral:hover:not(:disabled) {
+        background: #34495e;
+      }
+      .btn-sm {
+        padding: 7px 12px;
+        font-size: 12.5px;
+        border-radius: 9px;
+      }
+
+      .table-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        max-height: 70vh;
+        overflow-y: auto;
+        padding: 3px;
+      }
+      .t-item {
+        background: #17212b;
+        border: 1px solid var(--border);
+        border-left: 5px solid var(--c-empty);
+        border-radius: 10px;
+        padding: 12px;
+        cursor: pointer;
+        transition: 0.15s;
+      }
+      .t-item.OCCUPIED {
+        border-left-color: var(--c-occ);
+      }
+      .t-item.BILLING {
+        border-left-color: var(--c-bill);
+      }
+
+      .t-item.EMPTY:hover {
+        background: #172938;
+        border-color: var(--c-empty);
+      }
+      .t-item.OCCUPIED:hover {
+        background: #2b2616;
+        border-color: var(--c-occ);
+      }
+      .t-item.BILLING:hover {
+        background: #2e1b1d;
+        border-color: var(--c-bill);
+      }
+
+      .t-item.EMPTY.active {
+        background: #1a3042;
+        border-color: var(--c-empty);
+        outline: 2px solid var(--c-empty);
+      }
+      .t-item.OCCUPIED.active {
+        background: #312b17;
+        border-color: var(--c-occ);
+        outline: 2px solid var(--c-occ);
+      }
+      .t-item.BILLING.active {
+        background: #331c1f;
+        border-color: var(--c-bill);
+        outline: 2px solid var(--c-bill);
+      }
+
+      .t-item-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-weight: 800;
+        font-size: 14px;
+        margin-bottom: 4px;
+      }
+      .badge {
+        padding: 2px 8px;
+        border-radius: 10px;
+        font-size: 11px;
+        font-weight: 700;
+        color: #fff;
+      }
+      .bg-empty {
+        background: var(--c-empty-badge);
+      }
+      .bg-occ {
+        background: var(--c-occ-badge);
+      }
+      .bg-bill {
+        background: var(--c-bill);
+      }
+
+      .bill-selector-row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+      }
+      .bill-chip {
+        padding: 7px 12px;
+        border-radius: 10px;
+        background: #17212b;
+        border: 1px solid var(--border);
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+        color: #fff;
+      }
+      .bill-chip.active {
+        background: var(--primary);
+        border-color: var(--primary);
+      }
+
+      .items-box {
+        background: #17212b;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin-bottom: 14px;
+      }
+      .item-line {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        padding: 9px 0;
+        border-bottom: 1px dashed var(--border);
+        font-size: 13px;
+        gap: 12px;
+      }
+      .item-line:last-child {
+        border-bottom: none;
+      }
+      .item-main-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .item-qty {
+        color: var(--text-muted);
+        font-weight: 600;
+      }
+      .item-price {
+        font-weight: 700;
+        color: #ffffff;
+        white-space: nowrap;
+      }
+      .st-tag {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 6px;
+      }
+      .st-READY {
+        background: rgba(39, 174, 96, 0.2);
+        color: #52be80;
+      }
+      .st-COOKING {
+        background: rgba(243, 156, 18, 0.2);
+        color: #f39c12;
+      }
+      .st-PENDING {
+        background: rgba(93, 173, 226, 0.2);
+        color: #5dade2;
+      }
+      .mode-tag {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 7px;
+        border-radius: 6px;
+      }
+      .mode-takeaway {
+        background: rgba(230, 126, 34, 0.16);
+        color: #f59e0b;
+      }
+      .mode-dinein {
+        background: rgba(148, 163, 184, 0.14);
+        color: #cbd5e1;
+      }
+      .item-note-line {
+        font-size: 11.5px;
+        color: #ff6b6b;
+        font-weight: 600;
+        margin-top: 4px;
+      }
+
+      .voucher-status {
+        font-size: 12px;
+        margin-top: -8px;
+        margin-bottom: 12px;
+        display: none;
+        font-weight: 600;
+      }
+
+      .summary-box {
+        background: #17212b;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px;
+        margin-bottom: 14px;
+        font-size: 13.5px;
+      }
+      .sum-row {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 8px;
+        color: var(--text-muted);
+      }
+      .sum-total {
+        display: flex;
+        justify-content: space-between;
+        padding-top: 10px;
+        border-top: 1px solid var(--border);
+        font-size: 17px;
+        font-weight: 800;
+        color: #f39c12;
+      }
+
+      .history-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        max-height: 290px;
+        overflow-y: auto;
+        padding: 3px;
+      }
+      .hist-card {
+        background: #17212b;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-size: 12.5px;
+        cursor: pointer;
+        transition: 0.15s;
+      }
+      .hist-card:hover {
+        background: #152921;
+        border-color: var(--green-soft);
+      }
+      .hist-card.selected-hist {
+        background: #162d24;
+        border-color: var(--green-soft);
+        outline: 2px solid var(--green-soft);
+      }
+      .hist-actions {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 6px;
+        gap: 8px;
+      }
+
+      .bill-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(10, 16, 22, 0.72);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        z-index: 60;
+      }
+      .bill-backdrop.show {
+        display: flex;
+      }
+      .bill-overlay-card {
+        position: relative;
+        width: 100%;
+        max-width: 400px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 18px;
+        box-shadow: 0 16px 38px rgba(0, 0, 0, 0.5);
+      }
+      .bill-overlay-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding-bottom: 12px;
+        padding-right: 36px;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 12px;
+      }
+      .bill-paid-tag {
+        padding: 4px 11px;
+        border-radius: 10px;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: #fff;
+        background: var(--green);
+        white-space: nowrap;
+      }
+      .qr-status-tag {
+        padding: 4px 11px;
+        border-radius: 10px;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: #fff;
+        background: var(--primary);
+        white-space: nowrap;
+      }
+      .bill-close-x {
+        position: absolute;
+        top: 14px;
+        right: 14px;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: #17212b;
+        color: #ffffff;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: 0.15s;
+      }
+      .bill-close-x:hover {
+        background: var(--red);
+        border-color: var(--red);
+      }
+      .bill-overlay-title {
+        font-size: 16px;
+        font-weight: 800;
+        color: var(--primary);
+      }
+      .bill-overlay-meta {
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-top: 3px;
+      }
+      .bill-overlay-actions {
+        display: flex;
+        justify-content: center;
+        margin-top: 14px;
+      }
+      .bill-overlay-actions .btn {
+        min-width: 180px;
+      }
+
+      .qr-overlay-sheet {
+        background: #ffffff;
+        color: #1c2833;
+        border-radius: 12px;
+        padding: 16px;
+        text-align: center;
+      }
+      .qr-overlay-sheet img {
+        max-width: 240px;
+        width: 100%;
+        height: auto;
+        border-radius: 8px;
+        margin: 10px auto;
+        display: block;
+      }
+
+      #printOnlySheet {
+        display: none;
+      }
+
+      @page {
+        margin: 8mm;
+      }
+
+      @media print {
+        body > *:not(#printOnlySheet) {
+          display: none !important;
+        }
+        #printOnlySheet {
+          display: block !important;
+          background: #ffffff;
+          color: #111827;
+          width: 100%;
+          max-width: 80mm;
+          margin: 0 auto;
+          font-size: 12px;
+          line-height: 1.45;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="cashierLoginScreen" class="login-overlay">
+      <div class="login-card">
+        <h2>🖥️ ĐĂNG NHẬP THU NGÂN</h2>
+        <div class="login-field">
+          <label>Tên đăng nhập</label>
+          <input id="cashierUsername" type="text" placeholder="VD: thungan01" />
+        </div>
+        <div class="login-field">
+          <label>Mật khẩu</label>
+          <input
+            id="cashierPassword"
+            type="password"
+            placeholder="Nhập mật khẩu..."
+            onkeydown="if (event.key === 'Enter') loginCashier();"
+          />
+        </div>
+        <div id="cashierLoginError" class="login-error"></div>
+        <button
+          type="button"
+          class="btn btn-primary"
+          style="width: 100%"
+          onclick="loginCashier()"
+        >
+          Đăng nhập màn hình thu ngân
+        </button>
+      </div>
+    </div>
+
+    <div id="cashierShell" class="app-shell">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="brand">🖥️ THU NGÂN — THANH TOÁN & E-RECEIPT</div>
+        </div>
+        <div class="topbar-right">
+          <span id="cashierStaffInfo" class="staff-badge">Thu ngân</span>
+          <button
+            type="button"
+            class="btn btn-danger btn-sm"
+            onclick="logoutCashier()"
+          >
+            Đăng xuất
+          </button>
+          <button
+            type="button"
+            class="btn btn-success btn-sm"
+            onclick="openCashierReport()"
+          >
+            Báo cáo
+          </button>
+        </div>
+      </header>
+
+      <div class="main-grid">
+        <div class="panel" style="margin-bottom: 0">
+          <div class="panel-title">
+            <span>Danh sách bàn</span>
+          </div>
+          <div style="margin-bottom: 10px">
+            <input
+              type="text"
+              id="filterTableInput"
+              placeholder="Mã bàn (N01, T02, S03)..."
+              style="text-transform: uppercase"
+              oninput="handleTableFilterInput(this)"
+            />
+          </div>
+          <div id="cashierTableList" class="table-list"></div>
+        </div>
+
+        <div>
+          <div class="panel">
+            <div class="panel-title">
+              <span id="activeBillTitle">Chọn bàn để thanh toán</span>
+              <span
+                id="unreadyWarning"
+                style="font-size: 12px; color: #f39c12; font-weight: 600"
+              ></span>
+            </div>
+
+            <div id="billChips" class="bill-selector-row"></div>
+            <div id="billItemsBox" class="items-box">
+              <div style="color: #bdc3c7; font-size: 13px">
+                Chưa chọn bàn hoặc hóa đơn mở.
+              </div>
+            </div>
+
+            <div
+              style="
+                display: grid;
+                grid-template-columns: 1fr auto;
+                gap: 8px;
+                margin-bottom: 14px;
+              "
+            >
+              <input
+                type="text"
+                id="voucherInput"
+                placeholder="Nhập mã Voucher (VD: VRES10)..."
+                style="text-transform: uppercase"
+                oninput="handleVoucherInputChange()"
+                onkeydown="if (event.key === 'Enter') applyVoucher();"
+              />
+              <button
+                type="button"
+                class="btn btn-secondary"
+                onclick="applyVoucher()"
+              >
+                Áp mã
+              </button>
+            </div>
+            <div id="voucherStatus" class="voucher-status"></div>
+
+            <div class="summary-box">
+              <div class="sum-row">
+                <span>Tạm tính</span>
+                <strong id="sumSubtotal">0đ</strong>
+              </div>
+              <div class="sum-row">
+                <span>Giảm giá (<span id="sumVoucherCode">-</span>)</span>
+                <strong id="sumDiscount" style="color: #52be80">-0đ</strong>
+              </div>
+              <div class="sum-total">
+                <span>Tổng thanh toán</span>
+                <span id="sumFinal">0đ</span>
+              </div>
+            </div>
+
+            <div style="margin-bottom: 14px">
+              <label
+                style="
+                  display: block;
+                  font-size: 12px;
+                  color: var(--text-muted);
+                  margin-bottom: 6px;
+                  font-weight: 700;
+                "
+                >Gmail nhận E-Receipt (không bắt buộc, dạng @gmail.com)</label
+              >
+              <input
+                type="text"
+                id="checkoutEmail"
+                placeholder="khachhang@gmail.com"
+                oninput="validateCheckoutEmailField(false)"
+                onblur="validateCheckoutEmailField(true)"
+              />
+              <div
+                id="checkoutEmailError"
+                style="
+                  color: #e74c3c;
+                  font-size: 12px;
+                  margin-top: 5px;
+                  display: none;
+                "
+              ></div>
+            </div>
+
+            <div
+              style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px"
+            >
+              <button
+                type="button"
+                id="btnPayCash"
+                class="btn btn-success"
+                onclick="payCash()"
+              >
+                💵 Thu Tiền Mặt
+              </button>
+              <button
+                type="button"
+                id="btnPayVietQR"
+                class="btn btn-primary"
+                onclick="openVietQR()"
+              >
+                🏦 Chuyển khoản QR
+              </button>
+            </div>
+            <div
+              id="cashStateNotice"
+              style="
+                font-size: 12px;
+                color: #f39c12;
+                margin-top: 8px;
+                display: none;
+                font-weight: 600;
+              "
+            ></div>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-bottom: 0">
+          <div class="panel-title">
+            <span>E-Receipt & Hóa đơn đã thanh toán</span>
+          </div>
+
+          <div style="margin-bottom: 10px">
+            <label
+              style="
+                display: block;
+                font-size: 12px;
+                color: var(--text-muted);
+                margin-bottom: 5px;
+                font-weight: 700;
+              "
+              >Mã hóa đơn đã thanh toán (chỉ nhập số)</label
+            >
+            <input
+              type="text"
+              inputmode="numeric"
+              id="resendBillId"
+              placeholder="VD: 12"
+              oninput="handleNumericBillIdInput(this)"
+            />
+          </div>
+          <div style="margin-bottom: 10px">
+            <label
+              style="
+                display: block;
+                font-size: 12px;
+                color: var(--text-muted);
+                margin-bottom: 5px;
+                font-weight: 700;
+              "
+              >Gmail khách hàng</label
+            >
+            <input
+              type="text"
+              id="resendEmail"
+              placeholder="khachhang@gmail.com"
+              oninput="handleResendEmailInput(this)"
+              onblur="validateResendEmailField(true)"
+            />
+            <div
+              id="resendEmailError"
+              style="
+                color: #e74c3c;
+                font-size: 12px;
+                margin-top: 5px;
+                display: none;
+              "
+            ></div>
+          </div>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            style="width: 100%; margin-bottom: 12px"
+            onclick="resendEReceipt()"
+          >
+            📤 Gửi / Gửi lại E-Receipt
+          </button>
+
+          <div
+            style="
+              font-size: 12px;
+              font-weight: 700;
+              color: var(--text-muted);
+              margin-bottom: 8px;
+            "
+          ></div>
+          <div id="paidHistoryList" class="history-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="billOverlayBackdrop"
+      class="bill-backdrop"
+      onclick="if (event.target === this) closeBillOverlay();"
+    >
+      <div class="bill-overlay-card">
+        <button
+          type="button"
+          class="bill-close-x"
+          aria-label="Đóng hóa đơn"
+          onclick="closeBillOverlay()"
+        >
+          ✕
+        </button>
+
+        <div class="bill-overlay-head">
+          <div>
+            <div id="overlayBillTitle" class="bill-overlay-title">HÓA ĐƠN</div>
+            <div id="overlayBillMeta" class="bill-overlay-meta"></div>
+          </div>
+          <span class="bill-paid-tag">Đã thanh toán</span>
+        </div>
+
+        <div
+          id="overlayBillItems"
+          class="items-box"
+          style="margin-bottom: 12px"
+        ></div>
+
+        <div class="summary-box" style="margin-bottom: 0">
+          <div class="sum-row">
+            <span>Tạm tính</span>
+            <strong id="overlayBillSub">0đ</strong>
+          </div>
+          <div class="sum-row">
+            <span>Giảm giá (<span id="overlayBillVoucher">-</span>)</span>
+            <strong id="overlayBillDisc" style="color: #52be80">-0đ</strong>
+          </div>
+          <div class="sum-total">
+            <span>Tổng cộng</span>
+            <span id="overlayBillTotal">0đ</span>
+          </div>
+        </div>
+
+        <div class="bill-overlay-actions">
+          <button
+            type="button"
+            class="btn btn-primary"
+            onclick="printOverlayBill()"
+          >
+            🖨️ In hóa đơn
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="vietqrOverlayBackdrop"
+      class="bill-backdrop"
+      onclick="if (event.target === this) closeVietQROverlay();"
+    >
+      <div class="bill-overlay-card">
+        <button
+          type="button"
+          class="bill-close-x"
+          aria-label="Đóng mã QR"
+          onclick="closeVietQROverlay()"
+        >
+          ✕
+        </button>
+
+        <div class="bill-overlay-head">
+          <div>
+            <div id="vietqrOverlayTitle" class="bill-overlay-title">
+              CHUYỂN KHOẢN QR
+            </div>
+            <div id="vietqrOverlayMeta" class="bill-overlay-meta"></div>
+          </div>
+          <span class="qr-status-tag">Chờ chuyển khoản</span>
+        </div>
+
+        <div class="qr-overlay-sheet">
+          <div style="font-weight: 800; font-size: 15px; color: #184c78">
+            Quét mã chuyển khoản VietQR
+          </div>
+          <img id="vietqrImg" src="" alt="Mã VietQR" />
+          <div
+            id="vietqrAmountText"
+            style="font-weight: 800; font-size: 16px; color: #d35400"
+          ></div>
+        </div>
+
+        <div class="bill-overlay-actions">
+          <button
+            type="button"
+            class="btn btn-success"
+            onclick="confirmVietQR()"
+          >
+            Mô phỏng Ngân hàng báo tiền về
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="printOnlySheet"></div>
+
+    <script>
+      const STORE_NAME = "VRES";
+      const CASHIER_SESSION_KEY = "vres_cashier_session_v1";
+      const ALLOWED_CASHIER_ROLES = ["ADMIN", "CASHIER"];
+      const REPORT_CTX_KEY = "report_session_context";
+      const RECEIPT_SNAPSHOT_KEY = "vres_paid_receipt_snapshots_v1";
+      const VOUCHER_CACHE_KEY = "vres_applied_vouchers_v1";
+      const CASH_REQUESTED_BILLS_KEY = "vres_cashier_requested_bills_v1";
+      let cashierSession = null;
+      let tablesCache = [];
+      let paidBillsCache = [];
+      let selectedTableId = null;
+      let selectedBillId = null;
+      let selectedHistoryBillId = null;
+      let currentOverlayBill = null;
+      let isProcessingPayment = false;
+      let refreshDebounceTimer = null;
+      let autoSyncTimer = null;
+      let voucherAutoClearTimer = null;
+      let lastAppliedVoucherByBill = readSavedVoucherMap();
+      let syncedVoucherBillId = null;
+
+      const socket = io({
+        transports: ["polling", "websocket"],
+        reconnection: true,
+        reconnectionDelay: 1000,
+        extraHeaders: { "ngrok-skip-browser-warning": "true" },
+      });
+
+      function isAuthorizedCashierSession(sess) {
+        if (!sess || !sess.username) return false;
+        const role = String(sess.role || "")
+          .trim()
+          .toUpperCase();
+        return ALLOWED_CASHIER_ROLES.includes(role);
+      }
+
+      function getAuthHeaders(extra = {}) {
+        const headers = {
+          "ngrok-skip-browser-warning": "true",
+          ...extra,
+        };
+        if (cashierSession && cashierSession.token) {
+          headers["Authorization"] = `Bearer ${cashierSession.token}`;
+        }
+        return headers;
+      }
+
+      function openCashierReport() {
+        const sess =
+          cashierSession ||
+          (typeof getSavedSession === "function" ? getSavedSession() : null);
+        if (!isAuthorizedCashierSession(sess)) {
+          logoutCashier();
+          return;
+        }
+        const account = sess.username;
+        const role = String(sess.role).toUpperCase();
+        try {
+          sessionStorage.setItem(
+            REPORT_CTX_KEY,
+            JSON.stringify({
+              account,
+              role,
+              backUrl: "/cashier.html",
+              backLabel: "Quay lại Thu ngân",
+            }),
+          );
+        } catch (e) {}
+
+        const params = new URLSearchParams({
+          account,
+          role,
+          from: "cashier",
+        });
+        window.location.href = `/report.html?${params.toString()}`;
+      }
+
+      function readSavedVoucherMap() {
+        try {
+          const raw = sessionStorage.getItem(VOUCHER_CACHE_KEY);
+          return raw ? JSON.parse(raw) : {};
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function saveVoucherForBill(billId, code) {
+        if (!billId) return;
+        const key = String(Number(billId));
+        const clean = String(code || "")
+          .trim()
+          .toUpperCase();
+        if (clean) {
+          lastAppliedVoucherByBill[key] = clean;
+        } else {
+          delete lastAppliedVoucherByBill[key];
+        }
+        try {
+          sessionStorage.setItem(
+            VOUCHER_CACHE_KEY,
+            JSON.stringify(lastAppliedVoucherByBill),
+          );
+        } catch (e) {}
+      }
+
+      function readCashRequestedMap() {
+        try {
+          const raw = localStorage.getItem(CASH_REQUESTED_BILLS_KEY);
+          const parsed = raw ? JSON.parse(raw) : {};
+          return parsed && typeof parsed === "object" ? parsed : {};
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function writeCashRequestedMap(mapObj) {
+        try {
+          localStorage.setItem(
+            CASH_REQUESTED_BILLS_KEY,
+            JSON.stringify(mapObj || {}),
+          );
+        } catch (e) {}
+      }
+
+      function markBillCashRequested(tableId, billId) {
+        const bId = Number(billId || 0);
+        if (!bId) return;
+        const mapObj = readCashRequestedMap();
+        const tKey =
+          tableId !== undefined && tableId !== null ? String(tableId) : "all";
+        const arr = Array.isArray(mapObj[tKey]) ? mapObj[tKey].map(Number) : [];
+        if (!arr.includes(bId)) {
+          arr.push(bId);
+          mapObj[tKey] = arr;
+          writeCashRequestedMap(mapObj);
+        }
+      }
+
+      function unmarkBillCashRequested(tableId, billId) {
+        const bId = Number(billId || 0);
+        if (!bId) return;
+        const mapObj = readCashRequestedMap();
+        Object.keys(mapObj).forEach((k) => {
+          if (Array.isArray(mapObj[k])) {
+            mapObj[k] = mapObj[k].map(Number).filter((id) => id !== bId);
+          }
+        });
+        writeCashRequestedMap(mapObj);
+      }
+
+      function clearCashRequestedForTable(tableId) {
+        if (tableId === undefined || tableId === null) return;
+        const mapObj = readCashRequestedMap();
+        delete mapObj[String(tableId)];
+        writeCashRequestedMap(mapObj);
+      }
+
+      function syncCashRequestedFromTables(tables) {
+        const mapObj = readCashRequestedMap();
+        let changed = false;
+
+        (tables || []).forEach((t) => {
+          const tKey = String(t.id);
+          const tableStatus = String(t.status || "").toUpperCase();
+          const openBills = (t.bills || []).filter((b) => !b.is_paid);
+
+          if (tableStatus === "EMPTY" || openBills.length === 0) {
+            if (mapObj[tKey] && mapObj[tKey].length > 0) {
+              delete mapObj[tKey];
+              changed = true;
+            }
+            return;
+          }
+
+          // Đọc thêm đồng bộ từ localStorage của diner nếu cùng trình duyệt
+          try {
+            const dinerRaw = localStorage.getItem(
+              `vres_cash_requested_bills_t_${t.id}`,
+            );
+            if (dinerRaw) {
+              const dinerIds = JSON.parse(dinerRaw);
+              if (Array.isArray(dinerIds)) {
+                const cur = Array.isArray(mapObj[tKey])
+                  ? mapObj[tKey].map(Number)
+                  : [];
+                dinerIds.forEach((id) => {
+                  const nId = Number(id);
+                  if (nId && !cur.includes(nId)) {
+                    cur.push(nId);
+                    changed = true;
+                  }
+                });
+                mapObj[tKey] = cur;
+              }
+            }
+          } catch (e) {}
+
+          const openIds = new Set(openBills.map((b) => Number(b.id)));
+          const existingList = Array.isArray(mapObj[tKey])
+            ? mapObj[tKey].map(Number)
+            : [];
+          const keptList = existingList.filter((id) => openIds.has(id));
+          if (keptList.length !== existingList.length) {
+            mapObj[tKey] = keptList;
+            changed = true;
+          }
+
+          // Ghi nhận các hóa đơn có cờ báo thu tiền mặt từ backend
+          openBills.forEach((b) => {
+            const bStatus = String(b.status || "").toUpperCase();
+            const payMethod = String(
+              b.payment_method || b.requested_payment_method || "",
+            ).toUpperCase();
+            const explicitBillCash =
+              (bStatus === "BILLING" &&
+                (payMethod === "" || payMethod === "CASH")) ||
+              Boolean(b.cash_requested) ||
+              Boolean(b.is_cash_requested) ||
+              (Boolean(b.is_billing) &&
+                (payMethod === "" || payMethod === "CASH")) ||
+              (Boolean(b.request_payment) &&
+                (payMethod === "" || payMethod === "CASH")) ||
+              (Boolean(b.payment_requested) &&
+                (payMethod === "" || payMethod === "CASH"));
+
+            if (explicitBillCash) {
+              const cur = Array.isArray(mapObj[tKey])
+                ? mapObj[tKey].map(Number)
+                : [];
+              if (!cur.includes(Number(b.id))) {
+                cur.push(Number(b.id));
+                mapObj[tKey] = cur;
+                changed = true;
+              }
+            }
+          });
+
+          // Nếu bàn đang BILLING mà chưa ghi nhận hóa đơn nào (trường hợp khách báo thu trước rồi mới tách hóa đơn),
+          // thì neo theo hóa đơn gốc (ID nhỏ nhất / hóa đơn đầu tiên)
+          if (
+            tableStatus === "BILLING" &&
+            (!Array.isArray(mapObj[tKey]) || mapObj[tKey].length === 0) &&
+            openBills.length > 0
+          ) {
+            const sortedByOrig = [...openBills].sort(
+              (a, b) => Number(a.id) - Number(b.id),
+            );
+            mapObj[tKey] = [Number(sortedByOrig[0].id)];
+            changed = true;
+          }
+        });
+
+        if (changed) writeCashRequestedMap(mapObj);
+      }
+
+      function isBillCashRequested(table, bill) {
+        if (!bill || !bill.id) return false;
+        const bId = Number(bill.id);
+        const mapObj = readCashRequestedMap();
+
+        if (table && table.id !== undefined && table.id !== null) {
+          const tList = mapObj[String(table.id)];
+          if (Array.isArray(tList) && tList.map(Number).includes(bId)) {
+            return true;
+          }
+        }
+        for (const k of Object.keys(mapObj)) {
+          if (Array.isArray(mapObj[k]) && mapObj[k].map(Number).includes(bId)) {
+            return true;
+          }
+        }
+
+        const bStatus = String(bill.status || "").toUpperCase();
+        const payMethod = String(
+          bill.payment_method || bill.requested_payment_method || "",
+        ).toUpperCase();
+        if (
+          (bStatus === "BILLING" &&
+            (payMethod === "" || payMethod === "CASH")) ||
+          Boolean(bill.cash_requested) ||
+          Boolean(bill.is_cash_requested)
+        ) {
+          return true;
+        }
+        return false;
+      }
+
+      function isWaitingForBilling(table, bill) {
+        return isBillCashRequested(table, bill);
+      }
+
+      function formatBillDateTime(rawDate) {
+        const d = rawDate ? new Date(rawDate) : new Date();
+        if (Number.isNaN(d.getTime())) {
+          const now = new Date();
+          const pad = (n) => String(n).padStart(2, "0");
+          return `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+        }
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      function resolveBillDateTime(billObj) {
+        const candidate =
+          billObj?.paid_at ||
+          billObj?.updated_at ||
+          billObj?.created_at ||
+          billObj?.timestamp ||
+          billObj?.printed_at ||
+          null;
+        return formatBillDateTime(candidate);
+      }
+
+      function fmtMoney(v) {
+        return Number(v || 0).toLocaleString("vi-VN") + "đ";
+      }
+
+      function formatTableLabel(rawLabel) {
+        const clean = String(rawLabel || "").trim();
+        if (!clean) return "Bàn";
+        return /^bàn\b/i.test(clean) ? clean : `Bàn ${clean}`;
+      }
+
+      function normalizeItemStatus(rawStatus) {
+        const st = String(rawStatus || "PENDING").toUpperCase();
+        if (["READY", "COMPLETED", "DONE", "SERVED"].includes(st)) {
+          return { key: "READY", label: "Đã xong", cssClass: "st-READY" };
+        }
+        if (st === "COOKING") {
+          return { key: "COOKING", label: "Đang nấu", cssClass: "st-COOKING" };
+        }
+        return { key: "PENDING", label: "Chờ nấu", cssClass: "st-PENDING" };
+      }
+
+      function parseDiningAndNote(item) {
+        const rawDining = String(item?.dining_type || "")
+          .trim()
+          .toUpperCase();
+        const rawNote = String(item?.custom_notes || item?.note || "").trim();
+        let diningType = "DINE_IN";
+        let note = rawNote;
+
+        if (
+          rawDining === "TAKEAWAY" ||
+          rawDining === "TAKE_AWAY" ||
+          rawDining === "MANG_VE"
+        ) {
+          diningType = "TAKEAWAY";
+        } else if (/^\[\s*mang\s*v[eề]\s*\]/i.test(rawNote)) {
+          diningType = "TAKEAWAY";
+        } else if (/^\[\s*t[aạ]i\s*ch[oỗ]\s*\]/i.test(rawNote)) {
+          diningType = "DINE_IN";
+        }
+
+        note = note
+          .replace(/^\[\s*(mang\s*v[eề]|t[aạ]i\s*ch[oỗ])\s*\]\s*/i, "")
+          .trim();
+
+        return {
+          diningType,
+          diningLabel: diningType === "TAKEAWAY" ? "Mang về" : "Tại chỗ",
+          diningCss:
+            diningType === "TAKEAWAY" ? "mode-takeaway" : "mode-dinein",
+          note,
+        };
+      }
+
+      function groupBillItems(items) {
+        const groupedMap = new Map();
+        (items || []).forEach((it) => {
+          const stInfo = normalizeItemStatus(it.status);
+          const modeInfo = parseDiningAndNote(it);
+          const name = String(
+            it.name || it.item_name || it.product_name || "Món",
+          ).trim();
+          const price = Number(it.price || it.unit_price || 0);
+          const qty = Math.max(1, Number(it.quantity || it.qty || 1));
+          const groupKey = `${name}__${stInfo.key}__${modeInfo.diningType}__${price}__${modeInfo.note}`;
+
+          if (groupedMap.has(groupKey)) {
+            groupedMap.get(groupKey).quantity += qty;
+          } else {
+            groupedMap.set(groupKey, {
+              name,
+              price,
+              quantity: qty,
+              custom_notes: modeInfo.note,
+              diningType: modeInfo.diningType,
+              diningLabel: modeInfo.diningLabel,
+              diningCss: modeInfo.diningCss,
+              statusKey: stInfo.key,
+              statusLabel: stInfo.label,
+              statusCss: stInfo.cssClass,
+            });
+          }
+        });
+        return Array.from(groupedMap.values());
+      }
+
+      function groupReceiptItems(items) {
+        const groupedMap = new Map();
+        (items || []).forEach((it) => {
+          const modeInfo = parseDiningAndNote(it);
+          const name = String(
+            it.name || it.item_name || it.product_name || "Món",
+          ).trim();
+          const price = Number(it.price || it.unit_price || 0);
+          const qty = Math.max(1, Number(it.quantity || it.qty || 1));
+          const key = `${name}__${modeInfo.diningType}__${price}__${modeInfo.note}`;
+          if (groupedMap.has(key)) {
+            groupedMap.get(key).quantity += qty;
+          } else {
+            groupedMap.set(key, {
+              name,
+              price,
+              quantity: qty,
+              custom_notes: modeInfo.note,
+              diningType: modeInfo.diningType,
+              diningLabel: modeInfo.diningLabel,
+              diningCss: modeInfo.diningCss,
+            });
+          }
+        });
+        return Array.from(groupedMap.values());
+      }
+
+      function readReceiptSnapshots() {
+        try {
+          const raw = sessionStorage.getItem(RECEIPT_SNAPSHOT_KEY);
+          return raw ? JSON.parse(raw) : {};
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function saveReceiptSnapshot(billId, receiptPayload) {
+        if (!billId || !receiptPayload) return;
+        try {
+          const store = readReceiptSnapshots();
+          const prev = store[String(billId)] || {};
+          const nextItems =
+            Array.isArray(receiptPayload.items) &&
+            receiptPayload.items.length > 0
+              ? receiptPayload.items
+              : prev.items || [];
+          store[String(billId)] = {
+            bill: { ...(prev.bill || {}), ...(receiptPayload.bill || {}) },
+            items: nextItems,
+          };
+          sessionStorage.setItem(RECEIPT_SNAPSHOT_KEY, JSON.stringify(store));
+        } catch (e) {}
+      }
+
+      function getCurrentOpenBillSnapshot(targetBillId) {
+        const billIdToFind = targetBillId || selectedBillId;
+        for (const t of tablesCache) {
+          const openBills = (t.bills || []).filter((b) => !b.is_paid);
+          const bill = openBills.find(
+            (b) => Number(b.id) === Number(billIdToFind),
+          );
+          if (bill) {
+            return {
+              bill: {
+                ...bill,
+                table_number: bill.table_number || t.table_number || t.id,
+              },
+              items: Array.isArray(bill.items) ? bill.items : [],
+            };
+          }
+        }
+        return null;
+      }
+
+      async function fetchFallbackItemsForBill(billId, tableId) {
+        const paths = [];
+        if (billId) {
+          paths.push(`/api/order?bill_id=${encodeURIComponent(billId)}`);
+          paths.push(`/api/order/bill/${encodeURIComponent(billId)}`);
+        }
+        if (tableId) {
+          paths.push(`/api/order?table_id=${encodeURIComponent(tableId)}`);
+        }
+
+        for (const url of paths) {
+          try {
+            const res = await fetch(url, {
+              headers: getAuthHeaders(),
+            });
+            if (!res.ok) continue;
+            const data = await res.json();
+            const rows = Array.isArray(data)
+              ? data
+              : data.items || data.orders || data.data || [];
+            if (!Array.isArray(rows) || rows.length === 0) continue;
+
+            const extracted = [];
+            rows.forEach((r) => {
+              if (Array.isArray(r.items)) {
+                extracted.push(...r.items);
+              } else if (r.name || r.item_name || r.product_name) {
+                extracted.push(r);
+              }
+            });
+            if (extracted.length > 0) return extracted;
+          } catch (e) {}
+        }
+        return [];
+      }
+
+      function isValidGmail(email) {
+        const clean = String(email || "").trim();
+        if (!clean) return true;
+        return /^[a-zA-Z0-9._%+-]+@gmail\.com$/i.test(clean);
+      }
+
+      function setFieldError(inputId, errId, msg) {
+        const inputEl = document.getElementById(inputId);
+        const errEl = document.getElementById(errId);
+        if (inputEl) {
+          inputEl.classList.toggle("input-error", Boolean(msg));
+        }
+        if (errEl) {
+          if (msg) {
+            errEl.innerText = msg;
+            errEl.style.display = "block";
+          } else {
+            errEl.innerText = "";
+            errEl.style.display = "none";
+          }
+        }
+      }
+
+      function setVoucherStatus(msg, type) {
+        const el = document.getElementById("voucherStatus");
+        const inputEl = document.getElementById("voucherInput");
+        if (!el) return;
+        if (!msg) {
+          el.innerText = "";
+          el.style.display = "none";
+          if (inputEl) inputEl.classList.remove("input-error");
+          return;
+        }
+        el.innerText = msg;
+        el.style.display = "block";
+        if (type === "error") {
+          el.style.color = "#e74c3c";
+          if (inputEl) inputEl.classList.add("input-error");
+        } else if (type === "ok") {
+          el.style.color = "#52be80";
+          if (inputEl) inputEl.classList.remove("input-error");
+        } else {
+          el.style.color = "#bdc3c7";
+          if (inputEl) inputEl.classList.remove("input-error");
+        }
+      }
+
+      function validateCheckoutEmailField(isStrict) {
+        const inputEl = document.getElementById("checkoutEmail");
+        const val = String(inputEl?.value || "").trim();
+        if (!val) {
+          setFieldError("checkoutEmail", "checkoutEmailError", "");
+          return true;
+        }
+        const shouldCheck =
+          isStrict ||
+          val.includes("@") ||
+          val.toLowerCase().includes("gmail") ||
+          val.length >= 6;
+        if (!shouldCheck) {
+          setFieldError("checkoutEmail", "checkoutEmailError", "");
+          return isValidGmail(val);
+        }
+        if (!isValidGmail(val)) {
+          setFieldError(
+            "checkoutEmail",
+            "checkoutEmailError",
+            "Email phải kết thúc bằng @gmail.com (VD: khachhang@gmail.com).",
+          );
+          return false;
+        }
+        setFieldError("checkoutEmail", "checkoutEmailError", "");
+        return true;
+      }
+
+      function validateResendEmailField(isStrict) {
+        const inputEl = document.getElementById("resendEmail");
+        const val = String(inputEl?.value || "").trim();
+        if (!val) {
+          setFieldError("resendEmail", "resendEmailError", "");
+          return false;
+        }
+        const shouldCheck =
+          isStrict ||
+          val.includes("@") ||
+          val.toLowerCase().includes("gmail") ||
+          val.length >= 6;
+        if (!shouldCheck) {
+          setFieldError("resendEmail", "resendEmailError", "");
+          return isValidGmail(val);
+        }
+        if (!isValidGmail(val)) {
+          setFieldError(
+            "resendEmail",
+            "resendEmailError",
+            "Email phải kết thúc bằng @gmail.com (VD: nhanlai@gmail.com).",
+          );
+          return false;
+        }
+        setFieldError("resendEmail", "resendEmailError", "");
+        return true;
+      }
+
+      function handleTableFilterInput(inputEl) {
+        const cleaned = String(inputEl.value || "")
+          .toUpperCase()
+          .replace(/[^NTS0-9]/g, "");
+        if (inputEl.value !== cleaned) {
+          inputEl.value = cleaned;
+        }
+        renderTableList();
+      }
+
+      function handleNumericBillIdInput(inputEl) {
+        const cleaned = String(inputEl.value || "").replace(/\D+/g, "");
+        if (inputEl.value !== cleaned) {
+          inputEl.value = cleaned;
+        }
+        syncHistorySelectionFromFilters();
+      }
+
+      function handleResendEmailInput(inputEl) {
+        validateResendEmailField(false);
+        syncHistorySelectionFromFilters();
+      }
+
+      function getFilteredPaidBills() {
+        const filterDigits = String(
+          document.getElementById("resendBillId")?.value || "",
+        ).replace(/\D+/g, "");
+        const filterEmail = String(
+          document.getElementById("resendEmail")?.value || "",
+        )
+          .trim()
+          .toLowerCase();
+
+        return paidBillsCache.filter((b) => {
+          const matchId = !filterDigits || String(b.id).includes(filterDigits);
+          const billEmail = String(b.customer_email || "").toLowerCase();
+          const matchEmail = !filterEmail || billEmail.includes(filterEmail);
+          return matchId && matchEmail;
+        });
+      }
+
+      function syncHistorySelectionFromFilters() {
+        const filterDigits = String(
+          document.getElementById("resendBillId")?.value || "",
+        ).replace(/\D+/g, "");
+        const filterEmail = String(
+          document.getElementById("resendEmail")?.value || "",
+        )
+          .trim()
+          .toLowerCase();
+
+        if (!filterDigits && !filterEmail) {
+          selectedHistoryBillId = null;
+          renderPaidHistoryList();
+          return;
+        }
+
+        const filtered = getFilteredPaidBills();
+        if (filterDigits) {
+          const exactIdMatch = filtered.find(
+            (b) => String(b.id) === filterDigits,
+          );
+          if (exactIdMatch) {
+            selectedHistoryBillId = exactIdMatch.id;
+            if (!filterEmail && exactIdMatch.customer_email) {
+              document.getElementById("resendEmail").value =
+                exactIdMatch.customer_email;
+              setFieldError("resendEmail", "resendEmailError", "");
+              validateResendEmailField(true);
+            }
+          } else {
+            selectedHistoryBillId =
+              filtered.length === 1 ? filtered[0].id : null;
+          }
+        } else if (filtered.length === 1) {
+          selectedHistoryBillId = filtered[0].id;
+        } else if (
+          selectedHistoryBillId !== null &&
+          !filtered.some((b) => Number(b.id) === Number(selectedHistoryBillId))
+        ) {
+          selectedHistoryBillId = null;
+        }
+
+        renderPaidHistoryList();
+      }
+
+      function getSavedSession() {
+        try {
+          const raw = sessionStorage.getItem(CASHIER_SESSION_KEY);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (!isAuthorizedCashierSession(parsed)) {
+            sessionStorage.removeItem(CASHIER_SESSION_KEY);
+            return null;
+          }
+          return parsed;
+        } catch (e) {
+          sessionStorage.removeItem(CASHIER_SESSION_KEY);
+          return null;
+        }
+      }
+
+      function startAutoSync() {
+        if (autoSyncTimer) clearInterval(autoSyncTimer);
+        autoSyncTimer = setInterval(() => {
+          if (!cashierSession || document.hidden) return;
+          loadTables();
+          loadPaidHistory();
+        }, 4000);
+      }
+
+      function applyCashierAuth(session) {
+        const loginEl = document.getElementById("cashierLoginScreen");
+        const shellEl = document.getElementById("cashierShell");
+        if (isAuthorizedCashierSession(session)) {
+          cashierSession = {
+            ...session,
+            role: String(session.role).trim().toUpperCase(),
+          };
+          loginEl.style.display = "none";
+          shellEl.style.display = "flex";
+          document.getElementById("cashierStaffInfo").innerText =
+            `Tài khoản: ${cashierSession.username} (${cashierSession.role})`;
+          socket.emit("join:room", "pos_cashier");
+          socket.emit("join:room", "kitchen");
+          socket.emit("join:room", "pos");
+          loadTables();
+          loadPaidHistory();
+          startAutoSync();
+        } else {
+          cashierSession = null;
+          sessionStorage.removeItem(CASHIER_SESSION_KEY);
+          if (autoSyncTimer) clearInterval(autoSyncTimer);
+          loginEl.style.display = "flex";
+          shellEl.style.display = "none";
+        }
+      }
+
+      async function loginCashier() {
+        const username = (
+          document.getElementById("cashierUsername").value || ""
+        ).trim();
+        const password = (
+          document.getElementById("cashierPassword").value || ""
+        ).trim();
+        const errEl = document.getElementById("cashierLoginError");
+        errEl.style.display = "none";
+
+        if (!username || !password) {
+          errEl.innerText = "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.";
+          errEl.style.display = "block";
+          return;
+        }
+
+        try {
+          const res = await fetch("/api/admin/login", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "ngrok-skip-browser-warning": "true",
+            },
+            body: JSON.stringify({ username, password }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.message || "Đăng nhập thất bại");
+          }
+          const role = String(data.user?.role || "")
+            .trim()
+            .toUpperCase();
+          if (!ALLOWED_CASHIER_ROLES.includes(role)) {
+            throw new Error(
+              "Truy cập bị từ chối! Chỉ admin/thu ngân mới được vào trang này.",
+            );
+          }
+          const sess = {
+            username: data.user?.username || username,
+            role,
+            token: data.token || "",
+          };
+          sessionStorage.setItem(CASHIER_SESSION_KEY, JSON.stringify(sess));
+          applyCashierAuth(sess);
+        } catch (err) {
+          errEl.innerText = err.message;
+          errEl.style.display = "block";
+        }
+      }
+
+      function logoutCashier() {
+        sessionStorage.removeItem(CASHIER_SESSION_KEY);
+        applyCashierAuth(null);
+      }
+
+      function scheduleRealtimeRefresh() {
+        if (!cashierSession) return;
+        if (refreshDebounceTimer) clearTimeout(refreshDebounceTimer);
+        refreshDebounceTimer = setTimeout(() => {
+          loadTables();
+          loadPaidHistory();
+        }, 120);
+      }
+
+      socket.on("connect", () => {
+        if (!cashierSession) return;
+        socket.emit("join:room", "pos_cashier");
+        socket.emit("join:room", "kitchen");
+        socket.emit("join:room", "pos");
+        scheduleRealtimeRefresh();
+      });
+
+      [
+        "table:updated",
+        "table:order_synced",
+        "order:created",
+        "order:updated",
+        "order:status_updated",
+        "order:item_updated",
+        "payment:success",
+        "bill:updated",
+        "bill:split",
+        "table:merged",
+        "table:transferred",
+      ].forEach((evName) => {
+        socket.on(evName, scheduleRealtimeRefresh);
+      });
+
+      function handleIncomingCashRequest(payload) {
+        if (!payload) return;
+        const targetBillId = payload.original_bill_id || payload.bill_id;
+        if (targetBillId) {
+          markBillCashRequested(payload.table_id, targetBillId);
+        }
+        if (!cashierSession) return;
+        selectedHistoryBillId = null;
+        renderPaidHistorySelection();
+        if (payload.table_id) {
+          selectedTableId = payload.table_id;
+        }
+        if (targetBillId) {
+          selectedBillId = Number(targetBillId);
+        }
+        scheduleRealtimeRefresh();
+      }
+
+      socket.on("payment:cash_requested", handleIncomingCashRequest);
+      socket.on("payment:request_cash", handleIncomingCashRequest);
+      socket.on("table:request_payment", (payload) => {
+        const pm = String(payload?.payment_method || "CASH").toUpperCase();
+        if (pm === "CASH") {
+          handleIncomingCashRequest(payload);
+        }
+      });
+      socket.on("chat:receive_message", (data) => {
+        if (!data) return;
+        const pm = String(data.payment_method || "").toUpperCase();
+        const isCashMsg =
+          (data.is_payment_request && (pm === "CASH" || pm === "")) ||
+          (data.sender === "CUSTOMER" &&
+            /thanh toán\s*tiền\s*mặt/i.test(String(data.message || "")));
+        if (isCashMsg) {
+          let bId = data.bill_id;
+          if (!bId && data.message) {
+            const m = String(data.message).match(/Hóa đơn\s*#(\d+)/i);
+            if (m) bId = Number(m[1]);
+          }
+          handleIncomingCashRequest({
+            table_id: data.table_id,
+            bill_id: bId,
+          });
+        }
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && cashierSession) {
+          scheduleRealtimeRefresh();
+        }
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          const qrBackdrop = document.getElementById("vietqrOverlayBackdrop");
+          if (qrBackdrop && qrBackdrop.classList.contains("show")) {
+            closeVietQROverlay();
+            return;
+          }
+          const backdrop = document.getElementById("billOverlayBackdrop");
+          if (backdrop && backdrop.classList.contains("show")) {
+            closeBillOverlay();
+          }
+        }
+      });
+
+      async function loadTables() {
+        try {
+          const res = await fetch("/api/table", {
+            headers: getAuthHeaders(),
+          });
+          const data = await res.json();
+          tablesCache = Array.isArray(data) ? data : data.tables || [];
+          syncCashRequestedFromTables(tablesCache);
+          tablesCache.forEach((t) => {
+            (t.bills || []).forEach((b) => {
+              if (b?.id && Array.isArray(b.items) && b.items.length > 0) {
+                saveReceiptSnapshot(b.id, {
+                  bill: {
+                    ...b,
+                    table_number: b.table_number || t.table_number || t.id,
+                  },
+                  items: b.items,
+                });
+              }
+            });
+          });
+          renderTableList();
+          renderActiveBill();
+        } catch (err) {
+          console.error("Lỗi tải danh sách bàn:", err);
+        }
+      }
+
+      function renderTableList() {
+        const kw = String(
+          document.getElementById("filterTableInput")?.value || "",
+        )
+          .toUpperCase()
+          .replace(/[^NTS0-9]/g, "");
+        const listEl = document.getElementById("cashierTableList");
+        const filtered = tablesCache.filter((t) => {
+          if (!kw) return true;
+          const codePart = String(t.table_number || "")
+            .toUpperCase()
+            .replace(/[^NTS0-9]/g, "");
+          return codePart.includes(kw);
+        });
+
+        if (filtered.length === 0) {
+          listEl.innerHTML = `<div style="color:#95a5a6; font-size:13px;">Không có bàn phù hợp.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = filtered
+          .map((t) => {
+            const st = t.status || "EMPTY";
+            const isSelected =
+              selectedTableId !== null &&
+              String(selectedTableId) === String(t.id);
+            const badgeClass =
+              st === "BILLING"
+                ? "bg-bill"
+                : st === "OCCUPIED"
+                  ? "bg-occ"
+                  : "bg-empty";
+            const stLabel =
+              st === "BILLING"
+                ? "Chờ tính tiền"
+                : st === "OCCUPIED"
+                  ? "Đang phục vụ"
+                  : "Trống";
+            const unpaidCount = (t.bills || []).filter(
+              (b) => !b.is_paid,
+            ).length;
+            return `
+              <div class="t-item ${st} ${isSelected ? "active" : ""}" onclick="selectTableForPay('${t.id}')">
+                <div class="t-item-top">
+                  <span>${t.table_number}</span>
+                  <span class="badge ${badgeClass}">${stLabel}</span>
+                </div>
+                <div style="font-size:12px; color:#bdc3c7; display:flex; justify-content:space-between;">
+                  <span>${t.zone || "Tầng trệt"} • ${unpaidCount} hóa đơn</span>
+                  <strong style="color:#f39c12;">${fmtMoney(t.totalAmount)}</strong>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      function selectTableForPay(tableId) {
+        selectedHistoryBillId = null;
+        renderPaidHistorySelection();
+
+        selectedTableId = tableId;
+        const table = tablesCache.find((t) => String(t.id) === String(tableId));
+        const openBills = (table?.bills || []).filter((b) => !b.is_paid);
+        selectedBillId = openBills[0]?.id || null;
+        syncedVoucherBillId = null;
+        closeVietQROverlay();
+        setVoucherStatus("", "");
+        validateCheckoutEmailField(false);
+        renderTableList();
+        renderActiveBill();
+      }
+
+      function countUnreadyItems(items) {
+        return (items || []).reduce((sum, it) => {
+          const stInfo = normalizeItemStatus(it.status);
+          if (stInfo.key === "READY") return sum;
+          return sum + Math.max(1, Number(it.quantity || 1));
+        }, 0);
+      }
+
+      function getCurrentOpenBillObject() {
+        const table = tablesCache.find(
+          (t) => String(t.id) === String(selectedTableId),
+        );
+        const openBills = (table?.bills || []).filter((b) => !b.is_paid);
+        return (
+          openBills.find((b) => Number(b.id) === Number(selectedBillId)) ||
+          openBills[0] ||
+          null
+        );
+      }
+
+      function syncVoucherDisplayForBill(bill, sub, disc) {
+        const voucherInputEl = document.getElementById("voucherInput");
+        if (!voucherInputEl) return;
+
+        if (!bill) {
+          voucherInputEl.value = "";
+          setVoucherStatus("", "");
+          return;
+        }
+
+        const billKey = String(Number(bill.id));
+        const serverCode = String(bill.voucher_code || "")
+          .trim()
+          .toUpperCase();
+        const cachedCode = String(lastAppliedVoucherByBill[billKey] || "")
+          .trim()
+          .toUpperCase();
+        const activeCode = serverCode || (disc > 0 ? cachedCode : "");
+
+        if (serverCode) {
+          saveVoucherForBill(bill.id, serverCode);
+        } else if (disc <= 0 && cachedCode) {
+          saveVoucherForBill(bill.id, "");
+        }
+
+        if (syncedVoucherBillId !== Number(bill.id)) {
+          syncedVoucherBillId = Number(bill.id);
+          voucherInputEl.value = activeCode;
+        } else if (activeCode && !voucherInputEl.value.trim()) {
+          voucherInputEl.value = activeCode;
+        } else if (!activeCode && disc <= 0 && !voucherInputEl.value.trim()) {
+          voucherInputEl.value = "";
+        }
+
+        const typed = voucherInputEl.value.trim().toUpperCase();
+        if (activeCode && disc > 0) {
+          setVoucherStatus(
+            `✓ Đang áp mã ${activeCode} (giảm ${fmtMoney(disc)} từ ${fmtMoney(sub)})`,
+            "ok",
+          );
+        } else if (typed && typed !== activeCode) {
+          setVoucherStatus(
+            `Đang đổi sang mã ${typed} — bấm Áp mã để cập nhật.`,
+            "info",
+          );
+        } else if (!typed) {
+          setVoucherStatus("", "");
+        }
+      }
+
+      function renderActiveBill() {
+        const titleEl = document.getElementById("activeBillTitle");
+        const chipsEl = document.getElementById("billChips");
+        const itemsBox = document.getElementById("billItemsBox");
+        const warnEl = document.getElementById("unreadyWarning");
+
+        const table =
+          selectedTableId !== null
+            ? tablesCache.find((t) => String(t.id) === String(selectedTableId))
+            : null;
+
+        if (!table) {
+          titleEl.innerText = "Chọn bàn để thanh toán";
+          chipsEl.innerHTML = "";
+          itemsBox.innerHTML = `<div style="color:#bdc3c7; font-size:13px;">Chưa chọn bàn nào.</div>`;
+          warnEl.innerText = "";
+          syncVoucherDisplayForBill(null, 0, 0);
+          setSummary(0, 0, 0, "-");
+          setPayButtonsEnabled(false, "");
+          return;
+        }
+
+        const openBills = (table.bills || []).filter((b) => !b.is_paid);
+        titleEl.innerText = `${table.table_number} (${table.zone || "Tầng trệt"})`;
+
+        if (openBills.length === 0) {
+          selectedBillId = null;
+          chipsEl.innerHTML = "";
+          itemsBox.innerHTML = `<div style="color:#bdc3c7; font-size:13px;">Bàn này hiện không có hóa đơn chưa thanh toán.</div>`;
+          warnEl.innerText = "";
+          syncVoucherDisplayForBill(null, 0, 0);
+          setSummary(0, 0, 0, "-");
+          setPayButtonsEnabled(false, "");
+          return;
+        }
+
+        if (!openBills.some((b) => Number(b.id) === Number(selectedBillId))) {
+          selectedBillId = openBills[0].id;
+        }
+
+        chipsEl.innerHTML = openBills
+          .map((b, i) => {
+            const cashReqTag = isBillCashRequested(table, b)
+              ? " • 💵 Chờ thu"
+              : "";
+            return `
+            <button type="button" class="bill-chip ${Number(b.id) === Number(selectedBillId) ? "active" : ""}" onclick="pickBill(${b.id})">
+              Hóa đơn #${b.id} ${i === 0 ? "(Gốc)" : "(Tách)"} • ${fmtMoney(b.final_amount)}${cashReqTag}
+            </button>
+          `;
+          })
+          .join("");
+
+        const bill =
+          openBills.find((b) => Number(b.id) === Number(selectedBillId)) ||
+          openBills[0];
+        const rawItems = bill.items || [];
+        const groupedItems = groupBillItems(rawItems);
+
+        if (groupedItems.length === 0) {
+          itemsBox.innerHTML = `<div style="color:#bdc3c7; font-size:13px;">Hóa đơn chưa có món nào.</div>`;
+        } else {
+          itemsBox.innerHTML = groupedItems
+            .map(
+              (it) => `
+                <div class="item-line">
+                  <div style="min-width:0; flex:1;">
+                    <div class="item-main-row">
+                      <strong>${it.name}</strong>
+                      <span class="item-qty">x${it.quantity}</span>
+                      <span class="mode-tag ${it.diningCss}">${it.diningLabel}</span>
+                      <span class="st-tag ${it.statusCss}">${it.statusLabel}</span>
+                    </div>
+                    ${it.custom_notes ? `<div class="item-note-line">Ghi chú: ${it.custom_notes}</div>` : ""}
+                  </div>
+                  <div class="item-price">${fmtMoney(Number(it.price) * Number(it.quantity))}</div>
+                </div>
+              `,
+            )
+            .join("");
+        }
+
+        const unreadyQty = countUnreadyItems(rawItems);
+        warnEl.innerText =
+          unreadyQty > 0
+            ? `⚠️ Còn ${unreadyQty} món chưa nấu xong`
+            : "✅ Tất cả món đã sẵn sàng";
+
+        const sub = Number(
+          bill.subtotal !== undefined && bill.subtotal !== null
+            ? bill.subtotal
+            : bill.final_amount || 0,
+        );
+        const disc = Number(bill.discount_amount || 0);
+        const fin = Number(bill.final_amount || 0);
+        const billKey = String(Number(bill.id));
+        const displayCode =
+          bill.voucher_code ||
+          (disc > 0 ? lastAppliedVoucherByBill[billKey] : "") ||
+          "-";
+
+        setSummary(sub, disc, fin, displayCode);
+        syncVoucherDisplayForBill(bill, sub, disc);
+
+        if (bill.customer_email) {
+          document.getElementById("checkoutEmail").value = bill.customer_email;
+          validateCheckoutEmailField(true);
+        }
+        const canBillingCash = isWaitingForBilling(table, bill);
+        const otherCashBills = openBills
+          .filter(
+            (b) =>
+              Number(b.id) !== Number(bill.id) && isBillCashRequested(table, b),
+          )
+          .map((b) => `#${b.id}`);
+        const cashReason = !canBillingCash
+          ? otherCashBills.length > 0
+            ? `Hóa đơn #${bill.id} chưa báo thu tiền mặt (khách đang báo thu ở Hóa đơn ${otherCashBills.join(", ")}).`
+            : `Hóa đơn #${bill.id} chưa được khách báo nhân viên thu tiền mặt.`
+          : "";
+        setPayButtonsEnabled(
+          fin > 0 && unreadyQty === 0,
+          cashReason,
+          canBillingCash,
+        );
+      }
+
+      function pickBill(billId) {
+        selectedBillId = billId;
+        syncedVoucherBillId = null;
+        closeVietQROverlay();
+        setVoucherStatus("", "");
+        validateCheckoutEmailField(false);
+        renderActiveBill();
+      }
+
+      function setSummary(subtotal, discount, finalAmount, code) {
+        document.getElementById("sumSubtotal").innerText = fmtMoney(subtotal);
+        document.getElementById("sumDiscount").innerText =
+          `-${fmtMoney(discount)}`;
+        document.getElementById("sumFinal").innerText = fmtMoney(finalAmount);
+        document.getElementById("sumVoucherCode").innerText = code || "-";
+      }
+
+      function setPayButtonsEnabled(enabled, cashBlockReason, canBillingCash) {
+        const allowCash =
+          Boolean(enabled) &&
+          (canBillingCash === undefined ? true : Boolean(canBillingCash)) &&
+          !isProcessingPayment;
+        document.getElementById("btnPayCash").disabled = !allowCash;
+        document.getElementById("btnPayVietQR").disabled =
+          !enabled || isProcessingPayment;
+
+        const noticeEl = document.getElementById("cashStateNotice");
+        if (noticeEl) {
+          if (cashBlockReason && enabled) {
+            noticeEl.innerText = cashBlockReason;
+            noticeEl.style.display = "block";
+          } else {
+            noticeEl.innerText = "";
+            noticeEl.style.display = "none";
+          }
+        }
+      }
+
+      function handleVoucherInputChange() {
+        const typed = String(
+          document.getElementById("voucherInput")?.value || "",
+        )
+          .trim()
+          .toUpperCase();
+        const bill = getCurrentOpenBillObject();
+        const billKey = selectedBillId ? String(Number(selectedBillId)) : "";
+        const activeCode = String(
+          bill?.voucher_code ||
+            (billKey ? lastAppliedVoucherByBill[billKey] : "") ||
+            "",
+        )
+          .trim()
+          .toUpperCase();
+
+        if (voucherAutoClearTimer) clearTimeout(voucherAutoClearTimer);
+
+        if (!typed) {
+          setVoucherStatus("", "");
+          if (selectedBillId && activeCode) {
+            voucherAutoClearTimer = setTimeout(() => {
+              sendVoucherRequest(selectedBillId, selectedTableId, "", true);
+            }, 250);
+          }
+          return;
+        }
+
+        if (activeCode && typed !== activeCode) {
+          setVoucherStatus(
+            `Đang đổi sang mã khác "${activeCode}" — bấm Áp mã hoặc xóa hết để hủy giảm giá.`,
+            "info",
+          );
+        } else {
+          setVoucherStatus("", "");
+        }
+      }
+
+      async function sendVoucherRequest(billId, tableId, code, silentClear) {
+        try {
+          const res = await fetch("/api/payment/apply-voucher", {
+            method: "POST",
+            headers: getAuthHeaders({
+              "Content-Type": "application/json",
+            }),
+            body: JSON.stringify({
+              bill_id: billId,
+              table_id: tableId,
+              voucher_code: code,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.message || "Mã voucher không hợp lệ");
+          }
+          syncedVoucherBillId = null;
+          if (!code) {
+            saveVoucherForBill(billId, "");
+            if (!silentClear) {
+              setVoucherStatus("Đã gỡ mã giảm giá.", "info");
+            }
+          } else {
+            saveVoucherForBill(billId, code);
+            setVoucherStatus(
+              `✓ Mã ${code} hợp lệ — ${data.message || "đã áp dụng"}`,
+              "ok",
+            );
+          }
+          await loadTables();
+        } catch (err) {
+          setVoucherStatus(`✗ ${err.message}`, "error");
+        }
+      }
+
+      async function applyVoucher() {
+        if (!selectedBillId) {
+          setVoucherStatus("Hãy chọn hóa đơn mở trước khi áp mã.", "error");
+          return;
+        }
+        const code = String(document.getElementById("voucherInput").value || "")
+          .trim()
+          .toUpperCase();
+        if (!code) {
+          await sendVoucherRequest(selectedBillId, selectedTableId, "", false);
+          return;
+        }
+        await sendVoucherRequest(selectedBillId, selectedTableId, code, false);
+      }
+
+      function normalizeReceiptPayload(receipt, fallbackBill, fallbackItems) {
+        const billObj = receipt?.bill || fallbackBill || null;
+        const billId = billObj?.id;
+        const snapshots = readReceiptSnapshots();
+        const saved = billId ? snapshots[String(billId)] : null;
+
+        let rawItems = [];
+        if (Array.isArray(receipt?.items) && receipt.items.length > 0) {
+          rawItems = receipt.items;
+        } else if (Array.isArray(billObj?.items) && billObj.items.length > 0) {
+          rawItems = billObj.items;
+        } else if (Array.isArray(fallbackItems) && fallbackItems.length > 0) {
+          rawItems = fallbackItems;
+        } else if (Array.isArray(saved?.items) && saved.items.length > 0) {
+          rawItems = saved.items;
+        }
+
+        const mergedBill = {
+          ...(saved?.bill || {}),
+          ...(billObj || {}),
+        };
+
+        const normalized = {
+          bill: mergedBill,
+          items: groupReceiptItems(rawItems),
+        };
+        if (billId && normalized.items.length > 0) {
+          saveReceiptSnapshot(billId, normalized);
+        }
+        return normalized;
+      }
+
+      function openBillOverlay(receipt, fallbackBill, fallbackItems) {
+        const normalized = normalizeReceiptPayload(
+          receipt,
+          fallbackBill,
+          fallbackItems,
+        );
+        if (!normalized || !normalized.bill) return;
+        currentOverlayBill = normalized;
+
+        const b = normalized.bill;
+        const items = normalized.items || [];
+        const sub = Number(b.subtotal || b.final_amount || 0);
+        const disc = Number(b.discount_amount || 0);
+        const tableText = formatTableLabel(b.table_number || b.table_id);
+        const dateTimeText = resolveBillDateTime(b);
+
+        document.getElementById("overlayBillTitle").innerText =
+          `HÓA ĐƠN #${b.id}`;
+        document.getElementById("overlayBillMeta").innerText =
+          `${tableText} • ${dateTimeText} • ${b.payment_method || "-"}${b.customer_email ? " • " + b.customer_email : ""}`;
+        document.getElementById("overlayBillItems").innerHTML =
+          items.length > 0
+            ? items
+                .map(
+                  (i) => `
+                    <div class="item-line">
+                      <div style="min-width:0; flex:1;">
+                        <div class="item-main-row">
+                          <strong>${i.name}</strong>
+                          <span class="item-qty">x${i.quantity}</span>
+                          <span class="mode-tag ${i.diningCss}">${i.diningLabel}</span>
+                        </div>
+                        ${i.custom_notes ? `<div class="item-note-line">Ghi chú: ${i.custom_notes}</div>` : ""}
+                      </div>
+                      <div class="item-price">${fmtMoney(Number(i.price) * Number(i.quantity))}</div>
+                    </div>
+                  `,
+                )
+                .join("")
+            : `<div style="color:#95a5a6; font-size:12.5px;">Không có chi tiết món lưu kèm.</div>`;
+        document.getElementById("overlayBillSub").innerText = fmtMoney(sub);
+        document.getElementById("overlayBillVoucher").innerText =
+          b.voucher_code || "-";
+        document.getElementById("overlayBillDisc").innerText =
+          `-${fmtMoney(disc)}`;
+        document.getElementById("overlayBillTotal").innerText = fmtMoney(
+          b.final_amount,
+        );
+        document.getElementById("billOverlayBackdrop").classList.add("show");
+      }
+
+      function closeBillOverlay() {
+        currentOverlayBill = null;
+        document.getElementById("billOverlayBackdrop").classList.remove("show");
+      }
+
+      function closeVietQROverlay() {
+        const backdrop = document.getElementById("vietqrOverlayBackdrop");
+        if (backdrop) backdrop.classList.remove("show");
+      }
+
+      function printOverlayBill() {
+        if (!currentOverlayBill || !currentOverlayBill.bill) return;
+        const b = currentOverlayBill.bill;
+        const items = currentOverlayBill.items || [];
+        const sub = Number(b.subtotal || b.final_amount || 0);
+        const disc = Number(b.discount_amount || 0);
+        const tableText = formatTableLabel(b.table_number || b.table_id);
+        const dateTimeText = resolveBillDateTime(b);
+
+        const rowsHtml =
+          items.length > 0
+            ? items
+                .map((i) => {
+                  const extras = [
+                    i.diningLabel,
+                    i.custom_notes ? `Ghi chú: ${i.custom_notes}` : "",
+                  ].filter(Boolean);
+                  return `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed #cbd5e1;"><span>${i.name} x${i.quantity}${extras.length ? ` (${extras.join(" - ")})` : ""}</span><strong>${fmtMoney(Number(i.price) * Number(i.quantity))}</strong></div>`;
+                })
+                .join("")
+            : `<div style="color:#64748b;padding:6px 0;">Không có chi tiết món lưu kèm.</div>`;
+
+        document.getElementById("printOnlySheet").innerHTML = `
+          <div style="border:1px solid #334155;border-radius:8px;padding:12px;">
+            <div style="text-align:center;font-weight:800;font-size:13px;letter-spacing:0.5px;">${STORE_NAME}</div>
+            <div style="text-align:center;font-weight:800;font-size:15px;margin-top:2px;">HÓA ĐƠN #${b.id}</div>
+            <div style="text-align:center;font-size:11.5px;color:#475569;margin-top:3px;">${tableText} • ${dateTimeText} • ${b.payment_method || "-"}${b.customer_email ? " • " + b.customer_email : ""}</div>
+            <hr style="border:none;border-top:1px dashed #94a3b8;margin:8px 0;"/>
+            <div>${rowsHtml}</div>
+            <hr style="border:none;border-top:1px dashed #94a3b8;margin:8px 0;"/>
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Tạm tính:</span><span>${fmtMoney(sub)}</span></div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>Giảm giá:</span><span>-${fmtMoney(disc)}</span></div>
+            <div style="display:flex;justify-content:space-between;font-weight:800;font-size:14px;border-top:1px solid #334155;padding-top:6px;"><span>Tổng cộng:</span><span>${fmtMoney(b.final_amount)}</span></div>
+          </div>
+        `;
+        window.print();
+      }
+
+      async function payCash() {
+        if (!selectedBillId) return alert("Hãy chọn hóa đơn cần thanh toán!");
+        const table = tablesCache.find(
+          (t) => String(t.id) === String(selectedTableId),
+        );
+        const currentBill = getCurrentOpenBillObject();
+        if (!isWaitingForBilling(table, currentBill)) {
+          return alert(
+            "Chỉ có thể thu tiền mặt khi bàn/hóa đơn đang ở trạng thái Chờ tính tiền!",
+          );
+        }
+        if (isProcessingPayment) return;
+
+        const email = (
+          document.getElementById("checkoutEmail").value || ""
+        ).trim();
+        if (!validateCheckoutEmailField(true)) {
+          return;
+        }
+
+        const billToPay = selectedBillId;
+        const tableToPay = selectedTableId;
+        let openSnap = getCurrentOpenBillSnapshot(billToPay);
+        if (!openSnap || !openSnap.items || openSnap.items.length === 0) {
+          const extraItems = await fetchFallbackItemsForBill(
+            billToPay,
+            tableToPay,
+          );
+          if (extraItems.length > 0) {
+            openSnap = {
+              bill: openSnap?.bill || { id: billToPay, table_id: tableToPay },
+              items: extraItems,
+            };
+          }
+        }
+        if (openSnap && openSnap.items.length > 0) {
+          saveReceiptSnapshot(billToPay, openSnap);
+        }
+
+        isProcessingPayment = true;
+        setPayButtonsEnabled(false, "", false);
+
+        try {
+          const res = await fetch("/api/payment/counter-checkout", {
+            method: "POST",
+            headers: getAuthHeaders({
+              "Content-Type": "application/json",
+            }),
+            body: JSON.stringify({
+              bill_id: billToPay,
+              table_id: tableToPay,
+              customer_email: email || undefined,
+              payment_method: "CASH",
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.message || "Thu tiền mặt thất bại");
+          saveVoucherForBill(billToPay, "");
+          unmarkBillCashRequested(tableToPay, billToPay);
+          alert(data.message);
+          closeVietQROverlay();
+          await loadTables();
+          await loadPaidHistory();
+        } catch (err) {
+          alert(err.message);
+        } finally {
+          isProcessingPayment = false;
+          renderActiveBill();
+        }
+      }
+
+      async function openVietQR() {
+        if (!selectedBillId) return alert("Hãy chọn hóa đơn cần tạo VietQR!");
+        if (!validateCheckoutEmailField(true)) {
+          return;
+        }
+
+        const openSnap = getCurrentOpenBillSnapshot(selectedBillId);
+        if (openSnap && openSnap.items.length > 0) {
+          saveReceiptSnapshot(selectedBillId, openSnap);
+        }
+
+        try {
+          const res = await fetch("/api/payment/vietqr", {
+            method: "POST",
+            headers: getAuthHeaders({
+              "Content-Type": "application/json",
+            }),
+            body: JSON.stringify({
+              bill_id: selectedBillId,
+              table_id: selectedTableId,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.message || "Không tạo được VietQR");
+
+          const tableObj = tablesCache.find(
+            (t) => String(t.id) === String(selectedTableId),
+          );
+          const tableText = formatTableLabel(
+            tableObj?.table_number || selectedTableId,
+          );
+
+          document.getElementById("vietqrOverlayTitle").innerText =
+            `HÓA ĐƠN #${selectedBillId}`;
+          document.getElementById("vietqrOverlayMeta").innerText =
+            `${tableText} • VIETQR`;
+          document.getElementById("vietqrImg").src = data.qrUrl;
+          document.getElementById("vietqrAmountText").innerText =
+            `Số tiền: ${fmtMoney(data.final_amount)}`;
+          document
+            .getElementById("vietqrOverlayBackdrop")
+            .classList.add("show");
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      async function confirmVietQR() {
+        if (!selectedBillId) return alert("Hãy chọn hóa đơn cần xác nhận!");
+        if (isProcessingPayment) return;
+
+        const email = (
+          document.getElementById("checkoutEmail").value || ""
+        ).trim();
+        if (!validateCheckoutEmailField(true)) {
+          return;
+        }
+
+        const billToPay = selectedBillId;
+        const tableToPay = selectedTableId;
+        let openSnap = getCurrentOpenBillSnapshot(billToPay);
+        if (!openSnap || !openSnap.items || openSnap.items.length === 0) {
+          const extraItems = await fetchFallbackItemsForBill(
+            billToPay,
+            tableToPay,
+          );
+          if (extraItems.length > 0) {
+            openSnap = {
+              bill: openSnap?.bill || { id: billToPay, table_id: tableToPay },
+              items: extraItems,
+            };
+          }
+        }
+        if (openSnap && openSnap.items.length > 0) {
+          saveReceiptSnapshot(billToPay, openSnap);
+        }
+
+        isProcessingPayment = true;
+
+        try {
+          const res = await fetch("/api/payment/force-confirm", {
+            method: "POST",
+            headers: getAuthHeaders({
+              "Content-Type": "application/json",
+            }),
+            body: JSON.stringify({
+              bill_id: billToPay,
+              customer_email: email || undefined,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.message || "Xác nhận thất bại");
+          saveVoucherForBill(billToPay, "");
+          unmarkBillCashRequested(tableToPay, billToPay);
+          alert(data.message);
+          closeVietQROverlay();
+          await loadTables();
+          await loadPaidHistory();
+        } catch (err) {
+          alert(err.message);
+        } finally {
+          isProcessingPayment = false;
+          renderActiveBill();
+        }
+      }
+
+      function renderPaidHistoryList() {
+        const box = document.getElementById("paidHistoryList");
+        if (!box) return;
+        const filterDigits = String(
+          document.getElementById("resendBillId")?.value || "",
+        ).replace(/\D+/g, "");
+        const filterEmail = String(
+          document.getElementById("resendEmail")?.value || "",
+        )
+          .trim()
+          .toLowerCase();
+
+        const filteredBills = getFilteredPaidBills();
+
+        if (filteredBills.length === 0) {
+          let emptyText = "Chưa có hóa đơn đã thanh toán.";
+          if (filterDigits && filterEmail) {
+            emptyText = `Không tìm thấy hóa đơn #${filterDigits} với Gmail "${filterEmail}".`;
+          } else if (filterDigits) {
+            emptyText = `Không tìm thấy hóa đơn #${filterDigits}.`;
+          } else if (filterEmail) {
+            emptyText = `Không tìm thấy hóa đơn nào của Gmail "${filterEmail}".`;
+          }
+          box.innerHTML = `<div style="color:#95a5a6; font-size:12.5px;">${emptyText}</div>`;
+          return;
+        }
+
+        box.innerHTML = filteredBills
+          .map((b) => {
+            const isSel = Number(selectedHistoryBillId) === Number(b.id);
+            const safeEmail = String(b.customer_email || "").replace(/'/g, "");
+            const tableText = formatTableLabel(b.table_number || b.table_id);
+            return `
+              <div class="hist-card ${isSel ? "selected-hist" : ""}" data-bill-id="${b.id}" onclick="selectHistoryBill(${b.id}, '${safeEmail}')">
+                <div style="display:flex; justify-content:space-between; font-weight:700;">
+                  <span>#${b.id} • ${tableText}</span>
+                  <span style="color:#52be80;">${fmtMoney(b.final_amount)}</span>
+                </div>
+                <div style="color:#bdc3c7; font-size:11.5px; margin-top:3px;">
+                  ${b.payment_method || "-"} ${b.customer_email ? "• " + b.customer_email : "• Chưa có email"}
+                </div>
+                <div class="hist-actions">
+                  <button type="button" class="btn btn-neutral btn-sm" onclick="event.stopPropagation(); viewPaidBillReceipt(${b.id});">
+                    🧾 Xem hóa đơn
+                  </button>
+                  <span style="font-size:11px; color:#95a5a6;">Bấm để điền mã & mail</span>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      async function loadPaidHistory() {
+        try {
+          const res = await fetch("/api/payment/ereceipt/history", {
+            headers: getAuthHeaders(),
+          });
+          const data = await res.json();
+          paidBillsCache = data.bills || [];
+          paidBillsCache.forEach((b) => {
+            if (Array.isArray(b.items) && b.items.length > 0) {
+              saveReceiptSnapshot(b.id, { bill: b, items: b.items });
+            }
+          });
+          renderPaidHistoryList();
+        } catch (err) {
+          console.error("Lỗi tải lịch sử hóa đơn:", err);
+        }
+      }
+
+      function selectHistoryBill(billId, email) {
+        selectedTableId = null;
+        selectedBillId = null;
+        syncedVoucherBillId = null;
+        closeVietQROverlay();
+        renderTableList();
+        renderActiveBill();
+
+        selectedHistoryBillId = billId;
+        document.getElementById("resendBillId").value = String(billId);
+        const cleanEmail = String(email || "").trim();
+        document.getElementById("resendEmail").value = cleanEmail;
+        setFieldError("resendEmail", "resendEmailError", "");
+        if (cleanEmail) {
+          validateResendEmailField(true);
+        }
+        renderPaidHistoryList();
+      }
+
+      function renderPaidHistorySelection() {
+        document
+          .querySelectorAll("#paidHistoryList .hist-card")
+          .forEach((el) => {
+            const idAttr = el.getAttribute("data-bill-id");
+            el.classList.toggle(
+              "selected-hist",
+              Number(idAttr) === Number(selectedHistoryBillId),
+            );
+          });
+      }
+
+      async function viewPaidBillReceipt(billId) {
+        const billObj = paidBillsCache.find(
+          (x) => Number(x.id) === Number(billId),
+        );
+        selectHistoryBill(billId, billObj?.customer_email || "");
+
+        let apiReceipt = null;
+        let apiItems = [];
+        try {
+          const res = await fetch(`/api/payment/ereceipt/${billId}`, {
+            headers: getAuthHeaders(),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            apiReceipt =
+              data.receipt_k80 ||
+              (data.bill ? { bill: data.bill, items: data.items || [] } : null);
+            apiItems = Array.isArray(data.items)
+              ? data.items
+              : Array.isArray(data.receipt_k80?.items)
+                ? data.receipt_k80.items
+                : [];
+          }
+        } catch (e) {}
+
+        let resolvedItems = apiItems;
+        if (!resolvedItems || resolvedItems.length === 0) {
+          resolvedItems = await fetchFallbackItemsForBill(
+            billId,
+            billObj?.table_id,
+          );
+        }
+
+        openBillOverlay(apiReceipt, billObj, resolvedItems);
+      }
+
+      async function resendEReceipt() {
+        const rawId = String(
+          document.getElementById("resendBillId").value || "",
+        ).replace(/\D+/g, "");
+        const bill_id = Number(rawId);
+        const email = (
+          document.getElementById("resendEmail").value || ""
+        ).trim();
+
+        if (!bill_id) {
+          alert("Vui lòng nhập mã hóa đơn (chỉ gồm chữ số).");
+          return;
+        }
+        if (!validateResendEmailField(true)) {
+          alert("Email phải kết thúc bằng @gmail.com (VD: nhanlai@gmail.com).");
+          return;
+        }
+
+        try {
+          const res = await fetch("/api/payment/ereceipt/resend", {
+            method: "POST",
+            headers: getAuthHeaders({
+              "Content-Type": "application/json",
+            }),
+            body: JSON.stringify({ bill_id, email }),
+          });
+          const data = await res.json();
+          if (!res.ok)
+            throw new Error(data.message || "Gửi E-Receipt thất bại");
+          const okMsg =
+            data.message || `Đã gửi Hóa đơn #${bill_id} đến ${email}`;
+          alert(okMsg);
+          await loadPaidHistory();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      applyCashierAuth(getSavedSession());
+    </script>
+  </body>
+</html>

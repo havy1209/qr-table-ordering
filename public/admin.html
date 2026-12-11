@@ -1,0 +1,3642 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quản Trị Viên — Hệ Thống & Nhân Sự</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --primary: #e67e22;
+        --primary-dark: #d35400;
+        --bg-body: #1c2833;
+        --surface: #243342;
+        --surface-elevated: #2c3e50;
+        --border: #3b4f63;
+        --text-main: #ffffff;
+        --text-muted: #bdc3c7;
+        --green: #27ae60;
+        --green-dark: #219150;
+        --blue: #2980b9;
+        --blue-dark: #1f6391;
+        --red: #e74c3c;
+        --red-dark: #c0392b;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        font-family:
+          "Inter",
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+      body {
+        background: var(--bg-body);
+        color: var(--text-main);
+        min-height: 100vh;
+      }
+
+      /* ===== LOGIN SCREEN ===== */
+      .login-wrap {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: var(--bg-body);
+      }
+      .login-box {
+        width: 100%;
+        max-width: 400px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 28px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+      }
+      .login-box h2 {
+        font-size: 20px;
+        font-weight: 800;
+        color: #ffffff;
+        margin-bottom: 6px;
+      }
+      .login-box p {
+        font-size: 13px;
+        color: var(--text-muted);
+        margin-bottom: 20px;
+      }
+
+      /* ===== LAYOUT CHÍNH (ĐỒNG BỘ POS, KDS & BÁO CÁO) ===== */
+      .app-shell {
+        display: none;
+        min-height: 100vh;
+        flex-direction: column;
+      }
+      .topbar {
+        background: var(--surface);
+        border-bottom: 2px solid var(--surface-elevated);
+        padding: 12px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+        position: sticky;
+        top: 0;
+        z-index: 20;
+      }
+      .topbar-left-col {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      .topbar-right-col {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 8px;
+        margin-left: auto;
+      }
+      .brand {
+        font-size: 16px;
+        font-weight: 800;
+        color: #ffffff;
+        letter-spacing: 0.2px;
+        white-space: nowrap;
+      }
+      .nav-tabs {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .nav-tab {
+        background: #17212b;
+        color: var(--text-muted);
+        border: 1px solid var(--border);
+        padding: 7px 12px;
+        border-radius: 9px;
+        cursor: pointer;
+        font-size: 12.5px;
+        font-weight: 700;
+        white-space: nowrap;
+        transition: 0.15s;
+      }
+      .nav-tab:hover {
+        color: #ffffff;
+        border-color: var(--primary);
+      }
+      .nav-tab.active {
+        background: var(--primary);
+        color: #ffffff;
+        border-color: var(--primary);
+      }
+
+      .account-bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 12.5px;
+        color: #ffffff;
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
+
+      #adminUserLabel {
+        color: #ffffff;
+        font-size: 12.5px;
+        font-weight: 700;
+        background: #17212b;
+        border: 1px solid #3b4f63;
+        padding: 7px 14px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+      }
+
+      .module-links {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .main-content {
+        padding: 22px 24px;
+        max-width: 1400px;
+        width: 100%;
+        margin: 0 auto;
+        flex: 1;
+      }
+
+      /* ===== CARDS & STATS ===== */
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+        margin-bottom: 22px;
+      }
+      .stat-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px;
+      }
+      .stat-label {
+        font-size: 12px;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        margin-bottom: 8px;
+      }
+      .stat-value {
+        font-size: 24px;
+        font-weight: 800;
+        color: #ffffff;
+      }
+      .stat-value.green {
+        color: #2ecc71;
+      }
+      .stat-value.blue {
+        color: #3498db;
+      }
+      .stat-value.amber {
+        color: #f39c12;
+      }
+
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 20px;
+        margin-bottom: 20px;
+      }
+      .panel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 16px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--border);
+      }
+      .panel-title {
+        font-size: 16px;
+        font-weight: 800;
+        color: #ffffff;
+      }
+
+      /* ===== FORM & INPUTS ===== */
+      .form-group {
+        margin-bottom: 14px;
+      }
+      .form-group label {
+        display: block;
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-bottom: 6px;
+        font-weight: 700;
+      }
+      input,
+      select,
+      textarea {
+        width: 100%;
+        background: #17212b;
+        border: 1px solid #475569;
+        color: #ffffff;
+        padding: 9px 12px;
+        border-radius: 10px;
+        font-size: 13px;
+        outline: none;
+        transition: border-color 0.2s;
+      }
+      input:focus,
+      select:focus,
+      textarea:focus {
+        border-color: var(--primary);
+      }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      @media (max-width: 650px) {
+        .grid-2 {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .pwd-toggle-btn {
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        background: transparent;
+        border: none;
+        color: #94a3b8;
+        cursor: pointer;
+        padding: 4px;
+        border-radius: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition:
+          color 0.15s,
+          background 0.15s;
+      }
+      .pwd-toggle-btn:hover {
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.08);
+      }
+
+      .img-preview-box {
+        position: relative;
+        width: 96px;
+        height: 96px;
+        margin-top: 10px;
+      }
+      .img-preview-box img {
+        width: 96px;
+        height: 96px;
+        object-fit: cover;
+        border-radius: 10px;
+        border: 1px solid #475569;
+        display: block;
+      }
+      .img-remove-x {
+        position: absolute;
+        top: -7px;
+        right: -7px;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: var(--red);
+        color: #ffffff;
+        border: 2px solid var(--surface);
+        font-size: 13px;
+        font-weight: 800;
+        line-height: 1;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .img-remove-x:hover {
+        background: var(--red-dark);
+      }
+
+      /* ===== BUTTONS ===== */
+      .btn {
+        padding: 8px 13px;
+        border-radius: 9px;
+        border: 1px solid transparent;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+        transition: background 0.15s;
+      }
+      .btn-primary {
+        background: var(--primary);
+        color: #ffffff;
+      }
+      .btn-primary:hover {
+        background: var(--primary-dark);
+      }
+      .btn-success {
+        background: var(--green);
+        color: #ffffff;
+      }
+      .btn-success:hover {
+        background: var(--green-dark);
+      }
+      .btn-secondary {
+        background: var(--blue);
+        color: #ffffff;
+      }
+      .btn-secondary:hover {
+        background: var(--blue-dark);
+      }
+      .btn-neutral {
+        background: var(--surface-elevated);
+        color: #ecf0f1;
+        border-color: var(--border);
+      }
+      .btn-neutral:hover {
+        background: #34495e;
+      }
+      .btn-danger {
+        background: var(--red);
+        color: #ffffff;
+      }
+      .btn-danger:hover {
+        background: var(--red-dark);
+      }
+      .btn-sm {
+        padding: 6px 10px;
+        font-size: 12px;
+        border-radius: 8px;
+      }
+
+      /* ===== TABLES ===== */
+      .table-wrap {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      th {
+        text-align: left;
+        padding: 11px 12px;
+        background: #17212b;
+        color: var(--text-muted);
+        font-weight: 700;
+        border-bottom: 1px solid var(--border);
+      }
+      td {
+        padding: 11px 12px;
+        border-bottom: 1px solid var(--border);
+        color: #ecf0f1;
+        vertical-align: middle;
+      }
+      tr:hover td {
+        background: rgba(44, 62, 80, 0.55);
+      }
+
+      .badge {
+        padding: 3px 9px;
+        border-radius: 12px;
+        font-size: 11px;
+        font-weight: 700;
+        display: inline-block;
+        color: #ffffff;
+      }
+      .badge-green {
+        background: var(--green);
+      }
+      .badge-red {
+        background: var(--red);
+      }
+      .badge-amber {
+        background: var(--primary);
+      }
+      .badge-blue {
+        background: var(--blue);
+      }
+      .badge-gray {
+        background: #7f8c8d;
+      }
+
+      /* ===== SƠ ĐỒ MẶT BẰNG 3 KHU VỰC ===== */
+      .zone-filter-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+      .zone-pills {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .zone-pill {
+        background: #17212b;
+        color: var(--text-muted);
+        border: 1px solid var(--border);
+        padding: 7px 15px;
+        border-radius: 20px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: 0.15s;
+      }
+      .zone-pill:hover {
+        border-color: var(--primary);
+        color: #ffffff;
+      }
+      .zone-pill.active {
+        background: var(--primary);
+        color: #ffffff;
+        border-color: var(--primary);
+      }
+
+      .zone-section {
+        background: rgba(23, 33, 43, 0.65);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 18px;
+        margin-bottom: 20px;
+      }
+      .zone-section-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 14px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border);
+      }
+      .zone-title {
+        font-size: 15px;
+        font-weight: 800;
+        color: #f39c12;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .tables-floor-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 14px;
+      }
+      @media (max-width: 1100px) {
+        .tables-floor-grid {
+          grid-template-columns: repeat(3, 1fr);
+        }
+      }
+      @media (max-width: 650px) {
+        .tables-floor-grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+
+      .floor-table-card {
+        background: #ecf0f1;
+        color: #2c3e50;
+        border-radius: 10px;
+        padding: 13px;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+        border-top: 7px solid #95a5a6;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .floor-table-card.empty {
+        border-top-color: #95a5a6;
+      }
+      .floor-table-card.occupied {
+        border-top-color: #e67e22;
+      }
+      .floor-table-card.billing {
+        border-top-color: #e74c3c;
+      }
+      .table-card-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px dashed #bdc3c7;
+        padding-bottom: 7px;
+        gap: 6px;
+      }
+      .table-name {
+        font-size: 16px;
+        font-weight: 800;
+        color: #184c78;
+      }
+      .table-actions {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+      }
+
+      /* ===== MODAL ===== */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 30, 0.82);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        z-index: 50;
+      }
+      .modal-box {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        width: 100%;
+        max-width: 560px;
+        max-height: 90vh;
+        overflow-y: auto;
+        padding: 22px;
+      }
+      .modal-box.wide {
+        max-width: 920px;
+      }
+      .modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 16px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border);
+      }
+      .qr-preview-box {
+        background: #ffffff;
+        color: #1c2833;
+        border-radius: 10px;
+        padding: 20px;
+        text-align: center;
+        margin: 12px auto;
+        width: fit-content;
+      }
+      .qr-preview-box #qrcode {
+        display: flex;
+        justify-content: center;
+        margin: 12px 0;
+      }
+
+      .batch-qr-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 14px;
+      }
+      .batch-qr-item {
+        background: #ffffff;
+        color: #1c2833;
+        border: 1px dashed #7f8c8d;
+        border-radius: 8px;
+        padding: 14px;
+        text-align: center;
+        page-break-inside: avoid;
+      }
+      .batch-qr-item .qr-canvas-wrap {
+        display: flex;
+        justify-content: center;
+        margin: 10px 0;
+      }
+
+      /* ===== QUẢN LÝ ĐÁNH GIÁ ===== */
+      #tab-reviews table th {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        padding: 12px 14px;
+        white-space: nowrap;
+      }
+      #tab-reviews table td {
+        padding: 14px;
+        vertical-align: top;
+        height: 1px;
+      }
+      .rev-empty-center {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        width: 100%;
+        height: 100%;
+        min-height: 44px;
+        color: #94a3b8;
+        font-size: 13px;
+        font-weight: 700;
+      }
+      .rev-time-cell {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .rev-time-text {
+        font-size: 12px;
+        color: var(--text-muted);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .rev-meta-badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+      }
+      .rev-customer-wrap {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      .rev-avatar {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: var(--surface-elevated);
+        border: 1px solid var(--border);
+        color: #f39c12;
+        font-weight: 800;
+        font-size: 12.5px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        text-transform: uppercase;
+      }
+      .rev-customer-name {
+        font-weight: 700;
+        font-size: 13px;
+        color: #ffffff;
+        word-break: break-word;
+      }
+      .rev-venue-box {
+        background: #17212b;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 9px 11px;
+      }
+      .rev-star-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .rev-stars {
+        color: #f39c12;
+        font-weight: 800;
+        letter-spacing: 1px;
+        font-size: 13.5px;
+      }
+      .rev-score-pill {
+        background: rgba(243, 156, 18, 0.14);
+        border: 1px solid rgba(243, 156, 18, 0.35);
+        color: #f39c12;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 1px 7px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .rev-venue-comment {
+        margin-top: 6px;
+        font-size: 12.5px;
+        color: #ecf0f1;
+        line-height: 1.45;
+        word-break: break-word;
+      }
+      .rev-venue-muted {
+        margin-top: 5px;
+        font-size: 11.5px;
+        color: #94a3b8;
+        font-style: italic;
+      }
+      .rev-dish-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .review-dish-pill {
+        background: #17212b;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        padding: 7px 10px;
+        font-size: 12px;
+        transition: border-color 0.15s;
+      }
+      .review-dish-pill:hover {
+        border-color: #4f677f;
+      }
+      .rev-dish-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+      }
+      .rev-dish-rating-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .rev-dish-name {
+        font-weight: 700;
+        color: #ffffff;
+        font-size: 12.5px;
+      }
+      .rev-qty-badge {
+        display: inline-block;
+        background: rgba(52, 152, 219, 0.18);
+        border: 1px solid rgba(52, 152, 219, 0.4);
+        color: #5dade2;
+        font-size: 10.5px;
+        font-weight: 800;
+        padding: 1px 6px;
+        border-radius: 6px;
+        margin-left: 5px;
+        vertical-align: middle;
+      }
+      .rev-dish-comment {
+        color: #cbd5e1;
+        margin-top: 4px;
+        font-size: 12px;
+        line-height: 1.4;
+        padding-left: 8px;
+        border-left: 2px solid var(--primary);
+      }
+      .review-reply-box {
+        background: rgba(39, 174, 96, 0.14);
+        border: 1px solid rgba(46, 204, 113, 0.32);
+        border-left: 3px solid #2ecc71;
+        padding: 8px 10px;
+        border-radius: 8px;
+        font-size: 12px;
+        color: #d1fae5;
+        line-height: 1.45;
+      }
+      .review-reply-box.auto-reply {
+        background: rgba(39, 174, 96, 0.16);
+        border-color: rgba(46, 204, 113, 0.38);
+        border-left-color: #2ecc71;
+        color: #d1fae5;
+      }
+      .review-reply-box.manual-reply {
+        background: rgba(41, 128, 185, 0.16);
+        border-color: rgba(93, 173, 226, 0.38);
+        border-left-color: #3498db;
+        color: #dbeafe;
+      }
+      .rev-reply-label {
+        font-size: 10.5px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: #2ecc71;
+        margin-bottom: 3px;
+      }
+      .review-reply-box.auto-reply .rev-reply-label {
+        color: #2ecc71;
+      }
+      .review-reply-box.manual-reply .rev-reply-label {
+        color: #5dade2;
+      }
+      .rev-actions-group {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        flex-wrap: nowrap;
+      }
+      .hidden {
+        display: none !important;
+      }
+
+      @media print {
+        body * {
+          visibility: hidden;
+        }
+        #qrPrintArea,
+        #qrPrintArea *,
+        #batchPrintArea,
+        #batchPrintArea * {
+          visibility: visible;
+        }
+        #qrPrintArea {
+          position: fixed;
+          left: 50%;
+          top: 15%;
+          transform: translateX(-50%);
+          border: 2px solid #000;
+        }
+        #batchPrintArea {
+          position: absolute;
+          left: 0;
+          top: 0;
+          width: 100%;
+          background: #fff;
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 12px;
+          padding: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 1. MÀN HÌNH ĐĂNG NHẬP -->
+    <div id="loginScreen" class="login-wrap">
+      <div class="login-box">
+        <h2>⚙️ ADMIN QUẢN TRỊ VIÊN</h2>
+        <div class="form-group">
+          <label>Tên đăng nhập</label>
+          <input
+            type="text"
+            id="loginUsername"
+            value="admin"
+            placeholder="Nhập username..."
+          />
+        </div>
+        <div class="form-group">
+          <label>Mật khẩu</label>
+          <input
+            type="password"
+            id="loginPassword"
+            value="123456"
+            placeholder="Nhập mật khẩu..."
+          />
+        </div>
+        <div
+          id="loginError"
+          style="
+            color: #e74c3c;
+            font-size: 12px;
+            margin-bottom: 12px;
+            display: none;
+          "
+        ></div>
+        <button
+          class="btn btn-primary"
+          style="width: 100%; justify-content: center"
+          onclick="handleLogin()"
+        >
+          Đăng nhập hệ thống
+        </button>
+      </div>
+    </div>
+
+    <!-- 2. GIAO DIỆN QUẢN TRỊ CHÍNH -->
+    <div id="appShell" class="app-shell">
+      <header class="topbar">
+        <div class="topbar-left-col">
+          <div class="brand">⚙️ QUẢN TRỊ VIÊN — HỆ THỐNG & NHÂN SỰ</div>
+          <div class="nav-tabs">
+            <button
+              class="nav-tab active"
+              data-tab="dashboard"
+              onclick="switchTab('dashboard')"
+            >
+              Tổng quan
+            </button>
+            <button class="nav-tab" data-tab="menu" onclick="switchTab('menu')">
+              Món ăn & Danh mục
+            </button>
+            <button
+              class="nav-tab"
+              data-tab="tables"
+              onclick="switchTab('tables')"
+            >
+              Sơ đồ bàn & Mã QR
+            </button>
+            <button
+              class="nav-tab"
+              data-tab="vouchers"
+              onclick="switchTab('vouchers')"
+            >
+              Voucher
+            </button>
+            <button
+              class="nav-tab"
+              data-tab="staff"
+              onclick="switchTab('staff')"
+            >
+              Nhân sự
+            </button>
+            <button
+              class="nav-tab"
+              data-tab="reviews"
+              onclick="switchTab('reviews')"
+            >
+              Đánh giá
+            </button>
+          </div>
+        </div>
+
+        <div class="topbar-right-col">
+          <div class="account-bar">
+            <span id="adminUserLabel">Tài khoản: admin (ADMIN)</span>
+            <button class="btn btn-danger btn-sm" onclick="handleLogout()">
+              Đăng xuất
+            </button>
+          </div>
+
+          <div class="module-links">
+            <a
+              href="/pos.html"
+              target="_blank"
+              class="btn btn-sm"
+              style="
+                text-decoration: none;
+                background: #0e7490;
+                color: #ffffff;
+                border-color: #0e7490;
+              "
+              onmouseover="
+                this.style.background = '#0c5d73';
+                this.style.borderColor = '#0c5d73';
+              "
+              onmouseout="
+                this.style.background = '#0e7490';
+                this.style.borderColor = '#0e7490';
+              "
+              >POS Phục Vụ</a
+            >
+            <a
+              href="/kds.html"
+              target="_blank"
+              class="btn btn-sm"
+              style="
+                text-decoration: none;
+                background: #b45309;
+                color: #ffffff;
+                border-color: #b45309;
+              "
+              onmouseover="
+                this.style.background = '#92400e';
+                this.style.borderColor = '#92400e';
+              "
+              onmouseout="
+                this.style.background = '#b45309';
+                this.style.borderColor = '#b45309';
+              "
+              >KDS Bếp</a
+            >
+            <a
+              href="/cashier.html"
+              target="_blank"
+              class="btn btn-secondary btn-sm"
+              style="text-decoration: none"
+              >POS Thu Ngân</a
+            >
+            <a
+              href="/report.html"
+              target="_blank"
+              class="btn btn-success btn-sm"
+              style="text-decoration: none"
+              >Báo cáo</a
+            >
+          </div>
+        </div>
+      </header>
+
+      <main class="main-content">
+        <!-- TAB 1: TỔNG QUAN -->
+        <section id="tab-dashboard">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-label">Doanh thu hôm nay</div>
+              <div class="stat-value green" id="statRevenue">0 đ</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Đơn đã thanh toán</div>
+              <div class="stat-value blue" id="statPaidOrders">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Bàn đang phục vụ</div>
+              <div class="stat-value amber" id="statOccupiedTables">0 / 30</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Món đang chế biến (KDS)</div>
+              <div class="stat-value" id="statCookingItems">0</div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">Top món bán chạy</div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="text-align: center; width: 64px">#</th>
+                    <th>Tên món</th>
+                    <th style="text-align: center">Số lượng</th>
+                    <th style="text-align: center">Doanh thu</th>
+                  </tr>
+                </thead>
+                <tbody id="topItemsBody">
+                  <tr>
+                    <td colspan="4" style="color: #bdc3c7; text-align: center">
+                      Đang tải dữ liệu...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: MÓN ĂN & DANH MỤC -->
+        <section id="tab-menu" class="hidden">
+          <div
+            class="grid-2"
+            style="grid-template-columns: 320px 1fr; align-items: start"
+          >
+            <div class="panel">
+              <div class="panel-header">
+                <div class="panel-title">Danh mục món</div>
+              </div>
+              <div style="display: flex; gap: 8px; margin-bottom: 14px">
+                <input
+                  type="text"
+                  id="newCatName"
+                  placeholder="Tên danh mục mới..."
+                />
+                <button class="btn btn-primary" onclick="createCategory()">
+                  Thêm
+                </button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Tên danh mục</th>
+                      <th style="width: 70px; text-align: right">Xóa</th>
+                    </tr>
+                  </thead>
+                  <tbody id="categoriesBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <div class="panel-title">Danh sách thực đơn</div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                  <input
+                    type="text"
+                    id="searchMenuInput"
+                    placeholder="Tìm tên món..."
+                    style="width: 220px"
+                    oninput="renderMenuTable()"
+                  />
+                  <select
+                    id="filterCatSelect"
+                    style="width: 160px"
+                    onchange="renderMenuTable()"
+                  >
+                    <option value="">Tất cả danh mục</option>
+                  </select>
+                  <button class="btn btn-primary" onclick="openMenuModal()">
+                    + Thêm món mới
+                  </button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Món ăn</th>
+                      <th>Danh mục</th>
+                      <th>Giá gốc</th>
+                      <th>Trạng thái</th>
+                      <th style="text-align: right">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="menuItemsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: SƠ ĐỒ BÀN 3 KHU VỰC & MÃ QR -->
+        <section id="tab-tables" class="hidden">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <div class="panel-title">
+                  Sơ đồ mặt bằng bàn ăn & Quản lý mã QR
+                </div>
+                <div style="font-size: 12px; color: #bdc3c7; margin-top: 4px">
+                  Tiêu chuẩn tối thiểu 30 bàn (Tầng trệt, Ngoài trời, Tầng
+                  thượng) • Có thể thêm bàn mở rộng
+                </div>
+              </div>
+              <div
+                style="
+                  display: flex;
+                  gap: 8px;
+                  flex-wrap: wrap;
+                  align-items: center;
+                "
+              >
+                <div
+                  style="
+                    display: flex;
+                    align-items: center;
+                    background: #17212b;
+                    border: 1px solid #475569;
+                    border-radius: 10px;
+                    padding-left: 12px;
+                  "
+                >
+                  <span
+                    style="
+                      color: #f39c12;
+                      font-weight: 800;
+                      font-size: 13px;
+                      white-space: nowrap;
+                    "
+                    >Bàn</span
+                  >
+                  <input
+                    type="text"
+                    id="newTableName"
+                    placeholder="T11 / N11 / S11"
+                    oninput="handleTableCodeInput(this)"
+                    style="
+                      width: 130px;
+                      border: none;
+                      background: transparent;
+                      padding-left: 6px;
+                      text-transform: uppercase;
+                    "
+                  />
+                </div>
+                <select id="newTableZone" style="width: 165px">
+                  <option value="Tầng trệt">Tầng trệt (T)</option>
+                  <option value="Ngoài trời">Ngoài trời (N)</option>
+                  <option value="Tầng thượng">Tầng thượng (S)</option>
+                </select>
+                <button class="btn btn-primary" onclick="createTable()">
+                  + Thêm bàn
+                </button>
+              </div>
+            </div>
+
+            <div class="zone-filter-bar">
+              <div class="zone-pills" id="zoneFilterPills"></div>
+              <button
+                class="btn btn-success btn-sm"
+                onclick="openBatchQrModal('ALL')"
+              >
+                Xem & In tất cả mã QR (30+ bàn)
+              </button>
+            </div>
+
+            <div id="floorMapContainer"></div>
+          </div>
+        </section>
+
+        <!-- TAB 4: QUẢN LÝ VOUCHER -->
+        <section id="tab-vouchers" class="hidden">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <div class="panel-title">Quản lý Voucher & Khuyến mãi</div>
+                <div style="font-size: 12px; color: #bdc3c7; margin-top: 4px">
+                  Tạo, cập nhật, bật/tắt hoặc xóa mã giảm giá áp dụng cho hóa
+                  đơn
+                </div>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                <button class="btn btn-primary" onclick="openVoucherModal()">
+                  + Tạo Voucher mới
+                </button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Mã Code</th>
+                    <th>Giảm (%)</th>
+                    <th>Giảm tối đa</th>
+                    <th>Đơn tối thiểu</th>
+                    <th>Hiệu lực</th>
+                    <th>Trạng thái</th>
+                    <th style="text-align: right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="vouchersBody">
+                  <tr>
+                    <td colspan="7" style="color: #bdc3c7">
+                      Đang tải danh sách voucher...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: QUẢN LÝ NHÂN SỰ & MẬT KHẨU -->
+        <section id="tab-staff" class="hidden">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <div class="panel-title">
+                  Quản lý Tài khoản Nhân sự & Mật khẩu
+                </div>
+                <div style="font-size: 12px; color: #bdc3c7; margin-top: 4px">
+                  Quản lý tài khoản nhân viên, phân quyền và cấp lại mật khẩu hệ
+                  thống
+                </div>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                <button class="btn btn-primary" onclick="openStaffModal()">
+                  + Thêm tài khoản
+                </button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tên đăng nhập</th>
+                    <th>Email</th>
+                    <th>Vai trò</th>
+                    <th>Trạng thái</th>
+                    <th style="text-align: right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="staffBody">
+                  <tr>
+                    <td colspan="5" style="color: #bdc3c7">
+                      Đang tải danh sách nhân sự...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 6: QUẢN LÝ ĐÁNH GIÁ KHÁCH HÀNG -->
+        <section id="tab-reviews" class="hidden">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-label">Tổng lượt đánh giá</div>
+              <div class="stat-value blue" id="revStatTotal">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Điểm trung bình quán</div>
+              <div class="stat-value amber" id="revStatAvg">5.0 ★</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Đánh giá 5 sao</div>
+              <div class="stat-value green" id="revStatFiveStar">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Chưa phản hồi</div>
+              <div class="stat-value" id="revStatUnreplied">0</div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <div class="panel-title">Quản lý Đánh giá Quán & Món ăn</div>
+                <div style="font-size: 12px; color: #bdc3c7; margin-top: 4px">
+                  Theo dõi nhận xét của thực khách, gửi phản hồi đại diện quán
+                  hoặc xóa đánh giá vi phạm
+                </div>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                <input
+                  type="text"
+                  id="searchReviewInput"
+                  placeholder="Tìm tên khách, nhận xét, tên món..."
+                  style="width: 240px"
+                  oninput="renderReviewsTable()"
+                />
+                <select
+                  id="filterReviewStar"
+                  style="width: 155px"
+                  onchange="renderReviewsTable()"
+                >
+                  <option value="ALL">Tất cả số sao</option>
+                  <option value="5">5 Sao ★★★★★</option>
+                  <option value="4">4 Sao ★★★★</option>
+                  <option value="3">3 Sao ★★★</option>
+                  <option value="2">2 Sao ★★</option>
+                  <option value="1">1 Sao ★</option>
+                  <option value="DISH_ONLY">Chỉ đánh giá món</option>
+                </select>
+                <select
+                  id="filterReviewReply"
+                  style="width: 165px"
+                  onchange="renderReviewsTable()"
+                >
+                  <option value="ALL">Tất cả phản hồi</option>
+                  <option value="UNREPLIED">Chưa phản hồi</option>
+                  <option value="REPLIED">Đã phản hồi</option>
+                </select>
+                <button
+                  type="button"
+                  id="autoReplyAllBtn"
+                  class="btn btn-success"
+                  onclick="autoReplyUnrepliedReviews()"
+                >
+                  Tự động phản hồi tất cả
+                </button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width: 150px">Thời gian / Bàn</th>
+                    <th style="width: 165px">Khách hàng</th>
+                    <th style="width: 245px">Không gian & Dịch vụ</th>
+                    <th style="min-width: 260px">Đánh giá Món ăn</th>
+                    <th style="width: 225px">Phản hồi từ quán</th>
+                    <th style="text-align: right; width: 175px">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="reviewsBody">
+                  <tr>
+                    <td colspan="6" style="color: #bdc3c7; text-align: center">
+                      Đang tải danh sách đánh giá...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- MODAL PHẢN HỒI ĐÁNH GIÁ -->
+    <div id="reviewReplyModal" class="modal-backdrop">
+      <div class="modal-box">
+        <div class="modal-header">
+          <div class="panel-title">💬 Phản hồi đánh giá khách hàng</div>
+          <button
+            class="btn btn-neutral btn-sm"
+            onclick="closeReviewReplyModal()"
+          >
+            Đóng
+          </button>
+        </div>
+        <input type="hidden" id="replyReviewId" />
+        <div
+          id="replyReviewSummary"
+          style="
+            background: #17212b;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 14px;
+            font-size: 13px;
+            line-height: 1.5;
+          "
+        ></div>
+        <div class="form-group">
+          <label
+            >Nội dung phản hồi của quán (để trống nếu muốn gỡ phản hồi)</label
+          >
+          <textarea
+            id="replyReviewText"
+            rows="3"
+            placeholder="VD: VRES cảm ơn quý khách đã ủng hộ và góp ý..."
+          ></textarea>
+        </div>
+        <div
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 14px;
+          "
+        >
+          <div style="display: flex; gap: 8px; margin-left: auto">
+            <button class="btn btn-neutral" onclick="closeReviewReplyModal()">
+              Hủy
+            </button>
+            <button class="btn btn-primary" onclick="saveReviewReply()">
+              Lưu phản hồi
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL THÊM / SỬA MÓN ĂN -->
+    <div id="menuModal" class="modal-backdrop">
+      <div class="modal-box">
+        <div class="modal-header">
+          <div class="panel-title" id="menuModalTitle">Thêm món ăn mới</div>
+          <button class="btn btn-neutral btn-sm" onclick="closeMenuModal()">
+            Đóng
+          </button>
+        </div>
+        <input type="hidden" id="editItemId" />
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Tên món ăn *</label>
+            <input type="text" id="itemName" placeholder="VD: Trà sữa Oolong" />
+          </div>
+          <div class="form-group">
+            <label>Danh mục *</label>
+            <select id="itemCategory"></select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Giá bán (VNĐ) — bước nhảy 1.000đ *</label>
+            <input
+              type="number"
+              id="itemPrice"
+              step="1000"
+              min="0"
+              placeholder="35000"
+              onchange="normalizePriceStep(this)"
+            />
+          </div>
+          <div class="form-group">
+            <label>Trạng thái phục vụ</label>
+            <select id="itemAvailable">
+              <option value="1">Đang bán (Còn hàng)</option>
+              <option value="0">Tạm hết hàng</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Hình ảnh món ăn (Tải ảnh từ máy)</label>
+          <input
+            type="file"
+            id="itemImageFile"
+            accept="image/*"
+            onchange="handleImageFileSelect(event)"
+            style="padding: 6px; cursor: pointer"
+          />
+          <input type="hidden" id="itemImage" />
+          <div
+            id="imagePreviewWrap"
+            class="img-preview-box"
+            style="display: none"
+          >
+            <img id="imagePreview" src="" alt="Xem trước ảnh món" />
+            <button
+              type="button"
+              class="img-remove-x"
+              title="Gỡ ảnh"
+              onclick="removeMenuImage()"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Mô tả món</label>
+          <textarea
+            id="itemDesc"
+            rows="2"
+            placeholder="Mô tả ngắn gọn thành phần, hương vị..."
+          ></textarea>
+        </div>
+
+        <div
+          style="
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 18px;
+          "
+        >
+          <button class="btn btn-neutral" onclick="closeMenuModal()">
+            Hủy
+          </button>
+          <button class="btn btn-primary" onclick="saveMenuItem()">
+            Lưu món ăn
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL THÊM / SỬA VOUCHER -->
+    <div id="voucherModal" class="modal-backdrop">
+      <div class="modal-box">
+        <div class="modal-header">
+          <div class="panel-title" id="voucherModalTitle">Tạo Voucher mới</div>
+          <button class="btn btn-neutral btn-sm" onclick="closeVoucherModal()">
+            Đóng
+          </button>
+        </div>
+        <input type="hidden" id="editVoucherId" />
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Mã Voucher *</label>
+            <input
+              type="text"
+              id="voucherCode"
+              placeholder="VD: VRES30"
+              style="text-transform: uppercase"
+            />
+          </div>
+          <div class="form-group">
+            <label>Phần trăm giảm (%) *</label>
+            <input
+              type="number"
+              id="voucherPercent"
+              min="1"
+              max="100"
+              placeholder="10"
+            />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Giảm tối đa (VNĐ)</label>
+            <input
+              type="number"
+              id="voucherMaxDiscount"
+              min="0"
+              step="1000"
+              placeholder="30000"
+              onchange="normalizePriceStep(this)"
+            />
+          </div>
+          <div class="form-group">
+            <label>Đơn tối thiểu (VNĐ)</label>
+            <input
+              type="number"
+              id="voucherMinBill"
+              min="0"
+              step="1000"
+              placeholder="50000"
+              onchange="normalizePriceStep(this)"
+            />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Hiệu lực từ</label>
+            <input
+              type="text"
+              id="voucherValidFrom"
+              placeholder="2026-01-01 00:00:00"
+            />
+          </div>
+          <div class="form-group">
+            <label>Hiệu lực đến</label>
+            <input
+              type="text"
+              id="voucherValidTo"
+              placeholder="2026-12-31 23:59:59"
+            />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Trạng thái</label>
+          <select id="voucherActive">
+            <option value="1">Đang kích hoạt</option>
+            <option value="0">Tạm khóa</option>
+          </select>
+        </div>
+        <div
+          style="
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 16px;
+          "
+        >
+          <button class="btn btn-neutral" onclick="closeVoucherModal()">
+            Hủy
+          </button>
+          <button class="btn btn-primary" onclick="saveVoucher()">
+            Lưu Voucher
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL THÊM / SỬA NHÂN SỰ & CẤP LẠI MẬT KHẨU -->
+    <div id="staffModal" class="modal-backdrop">
+      <div class="modal-box">
+        <div class="modal-header">
+          <div class="panel-title" id="staffModalTitle">
+            Thêm tài khoản nhân sự
+          </div>
+          <button class="btn btn-neutral btn-sm" onclick="closeStaffModal()">
+            Đóng
+          </button>
+        </div>
+        <input type="hidden" id="editStaffId" />
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Tên đăng nhập *</label>
+            <input type="text" id="staffUsername" placeholder="VD: thungan01" />
+          </div>
+          <div class="form-group">
+            <label>Email</label>
+            <input
+              type="text"
+              id="staffEmail"
+              placeholder="VD: thungan01@vres.local"
+            />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Vai trò</label>
+            <select id="staffRole">
+              <option value="CASHIER">Thu ngân (CASHIER)</option>
+              <option value="KITCHEN">Bếp (KITCHEN)</option>
+              <option value="STAFF">Nhân viên (STAFF)</option>
+              <option value="ADMIN">Quản trị viên (ADMIN)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Trạng thái tài khoản</label>
+            <select id="staffActive">
+              <option value="1">Hoạt động</option>
+              <option value="0">Tạm khóa</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Mật khẩu (bắt buộc khi tạo mới)</label>
+          <div style="position: relative">
+            <input
+              type="password"
+              id="staffPassword"
+              placeholder="Nhập mật khẩu mới..."
+              style="padding-right: 40px"
+            />
+            <button
+              type="button"
+              id="toggleStaffPwdBtn"
+              class="pwd-toggle-btn"
+              title="Hiện / Ẩn mật khẩu"
+              onclick="toggleStaffPassword()"
+            >
+              <svg
+                id="eyeIconSvg"
+                xmlns="http://www.w3.org/2000/svg"
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#94a3b8"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                <path
+                  d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"
+                />
+                <path
+                  d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"
+                />
+                <line x1="2" y1="2" x2="22" y2="22" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div
+          style="
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 16px;
+          "
+        >
+          <button class="btn btn-neutral" onclick="closeStaffModal()">
+            Hủy
+          </button>
+          <button class="btn btn-primary" onclick="saveStaff()">
+            Lưu tài khoản
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL HIỂN THỊ & IN MÃ QR 1 BÀN -->
+    <div id="qrModal" class="modal-backdrop">
+      <div class="modal-box" style="max-width: 400px; text-align: center">
+        <div class="modal-header">
+          <div class="panel-title">Mã QR Đặt Món Tại Bàn</div>
+          <button class="btn btn-neutral btn-sm" onclick="closeQrModal()">
+            Đóng
+          </button>
+        </div>
+        <div id="qrPrintArea" class="qr-preview-box">
+          <div
+            style="font-weight: 800; font-size: 18px; color: #184c78"
+            id="qrTableTitle"
+          >
+            BÀN T01
+          </div>
+          <div style="font-size: 12px; color: #7f8c8d" id="qrTableZone">
+            Khu vực: Tầng trệt
+          </div>
+          <div id="qrcode"></div>
+          <div style="font-size: 12px; font-weight: 700">
+            Quét mã bằng camera để xem menu & gọi món
+          </div>
+        </div>
+        <div
+          style="
+            font-size: 12px;
+            color: #bdc3c7;
+            word-break: break-all;
+            margin: 10px 0;
+          "
+          id="qrUrlText"
+        ></div>
+        <div
+          style="
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 14px;
+          "
+        >
+          <a
+            id="qrTestLink"
+            href="#"
+            target="_blank"
+            class="btn btn-primary"
+            style="text-decoration: none"
+            >Mở trang khách test thử</a
+          >
+          <button class="btn btn-success" onclick="window.print()">
+            In mã QR dán bàn
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL HIỂN THỊ & IN QR THEO KHU VỰC (BATCH QR) -->
+    <div id="batchQrModal" class="modal-backdrop">
+      <div class="modal-box wide">
+        <div class="modal-header">
+          <div class="panel-title" id="batchQrTitle">
+            Danh sách mã QR khu vực
+          </div>
+          <div style="display: flex; gap: 8px">
+            <button class="btn btn-success btn-sm" onclick="window.print()">
+              In toàn bộ trang này
+            </button>
+            <button
+              class="btn btn-neutral btn-sm"
+              onclick="closeBatchQrModal()"
+            >
+              Đóng
+            </button>
+          </div>
+        </div>
+        <div id="batchPrintArea" class="batch-qr-grid"></div>
+      </div>
+    </div>
+
+    <script>
+      let authToken = localStorage.getItem("admin_token") || "";
+      let allCategories = [];
+      let allMenuItems = [];
+      let allTables = [];
+      let allVouchers = [];
+      let allStaff = [];
+      let allReviews = [];
+      let selectedZoneFilter = "ALL";
+      let adminSocket = null;
+      let autoSyncTimer = null;
+      const VALID_TABS = [
+        "dashboard",
+        "menu",
+        "tables",
+        "vouchers",
+        "staff",
+        "reviews",
+      ];
+
+      function formatMoney(num) {
+        return Math.round(Number(num || 0)).toLocaleString("vi-VN") + " đ";
+      }
+
+      function normalizePriceStep(inputEl) {
+        if (!inputEl || inputEl.value === "") return;
+        const val = Math.max(
+          0,
+          Math.round(Number(inputEl.value) / 1000) * 1000,
+        );
+        inputEl.value = val;
+      }
+
+      function removeVietnameseDiacritics(str) {
+        return String(str || "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/đ/g, "d")
+          .replace(/Đ/g, "D")
+          .toLowerCase()
+          .trim();
+      }
+
+      function escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function setEyeIcon(isVisible) {
+        const svg = document.getElementById("eyeIconSvg");
+        if (!svg) return;
+        svg.setAttribute("stroke", isVisible ? "#f39c12" : "#94a3b8");
+        if (isVisible) {
+          svg.innerHTML = `
+            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+            <circle cx="12" cy="12" r="3" />
+          `;
+        } else {
+          svg.innerHTML = `
+            <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+            <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+            <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+            <line x1="2" y1="2" x2="22" y2="22" />
+          `;
+        }
+      }
+
+      async function apiFetch(url, options = {}) {
+        const headers = {
+          "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
+          ...(options.headers || {}),
+        };
+        if (authToken) headers["Authorization"] = "Bearer " + authToken;
+        const res = await fetch(url, { ...options, headers });
+        const rawText = await res.text();
+        let data;
+        try {
+          data = JSON.parse(rawText);
+        } catch (e) {
+          throw new Error(
+            `API ${url} trả về trang HTML (lỗi ${res.status}). Hãy kiểm tra route backend!`,
+          );
+        }
+        if (!res.ok) throw new Error(data.message || "Lỗi kết nối API");
+        return data;
+      }
+
+      let adminRefreshDebounceTimer = null;
+
+      function refreshAllAdminData() {
+        if (!authToken) return;
+        loadDashboard();
+        loadCategoriesAndMenu();
+        loadTables();
+        loadVouchers();
+        loadStaff();
+        loadReviews();
+      }
+
+      function refreshActiveTabData() {
+        if (!authToken) return;
+        const currentTab = getHashTab();
+        if (currentTab === "dashboard") loadDashboard();
+        if (currentTab === "menu") loadCategoriesAndMenu();
+        if (currentTab === "tables") loadTables();
+        if (currentTab === "vouchers") loadVouchers();
+        if (currentTab === "staff") loadStaff();
+        if (currentTab === "reviews") loadReviews();
+      }
+
+      function scheduleAdminRealtimeRefresh() {
+        if (!authToken) return;
+        if (adminRefreshDebounceTimer) clearTimeout(adminRefreshDebounceTimer);
+        adminRefreshDebounceTimer = setTimeout(() => {
+          refreshAllAdminData();
+        }, 120);
+      }
+
+      function joinAdminRooms() {
+        if (!adminSocket) return;
+        adminSocket.emit("join:room", "pos_cashier");
+        adminSocket.emit("join:room", "kitchen_room");
+        adminSocket.emit("join:room", "kitchen");
+        adminSocket.emit("join:room", "pos");
+        adminSocket.emit("join:room", "admin_room");
+      }
+
+      function initAdminSocket() {
+        if (!adminSocket && typeof io !== "undefined") {
+          adminSocket = io({
+            transports: ["polling", "websocket"],
+            reconnection: true,
+            reconnectionDelay: 1000,
+            extraHeaders: {
+              "ngrok-skip-browser-warning": "true",
+            },
+          });
+
+          joinAdminRooms();
+
+          adminSocket.on("connect", () => {
+            joinAdminRooms();
+            scheduleAdminRealtimeRefresh();
+          });
+
+          [
+            "kds:new_order",
+            "kds:table_changed",
+            "order:created",
+            "order:updated",
+            "order:status_updated",
+            "order:item_updated",
+            "order:item_cancelled",
+            "table:updated",
+            "table:order_synced",
+            "table:merged",
+            "table:transferred",
+            "bill:updated",
+            "bill:split",
+            "payment:success",
+            "menu:updated",
+            "menu:availability_changed",
+            "voucher:updated",
+            "staff:updated",
+            "user:updated",
+            "review:created",
+            "review:updated",
+            "review:deleted",
+          ].forEach((evName) => {
+            adminSocket.on(evName, () => {
+              if (authToken) loadReviews();
+              scheduleAdminRealtimeRefresh();
+            });
+          });
+        }
+
+        if (!autoSyncTimer) {
+          autoSyncTimer = setInterval(() => {
+            if (authToken && document.visibilityState === "visible") {
+              refreshAllAdminData();
+            }
+          }, 2500);
+        }
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && authToken) {
+          scheduleAdminRealtimeRefresh();
+        }
+      });
+
+      function getHashTab() {
+        const raw = (window.location.hash || "")
+          .replace(/^#/, "")
+          .toLowerCase();
+        return VALID_TABS.includes(raw) ? raw : "dashboard";
+      }
+
+      function isAuthorizedAdminUser(user) {
+        const role = String(user?.role || "")
+          .trim()
+          .toUpperCase();
+        return role === "ADMIN";
+      }
+
+      async function handleLogin() {
+        const username = document.getElementById("loginUsername").value.trim();
+        const password = document.getElementById("loginPassword").value.trim();
+        const errEl = document.getElementById("loginError");
+        errEl.style.display = "none";
+
+        try {
+          const res = await apiFetch("/api/admin/login", {
+            method: "POST",
+            body: JSON.stringify({ username, password }),
+          });
+          if (!isAuthorizedAdminUser(res.user)) {
+            throw new Error(
+              "Truy cập bị từ chối! Chỉ admin mới được vào trang này.",
+            );
+          }
+          authToken = res.token;
+          localStorage.setItem("admin_token", authToken);
+          localStorage.setItem("admin_user", JSON.stringify(res.user));
+          showApp();
+        } catch (err) {
+          errEl.textContent = err.message;
+          errEl.style.display = "block";
+        }
+      }
+
+      function handleLogout() {
+        authToken = "";
+        localStorage.removeItem("admin_token");
+        localStorage.removeItem("admin_user");
+        document.getElementById("appShell").style.display = "none";
+        document.getElementById("loginScreen").style.display = "flex";
+      }
+
+      function renderAdminUserLabel() {
+        const user = JSON.parse(localStorage.getItem("admin_user") || "{}");
+        if (user.username) {
+          document.getElementById("adminUserLabel").textContent =
+            `Tài khoản: ${user.username} (${user.role || "ADMIN"})`;
+        }
+      }
+
+      function showApp() {
+        const savedUser = JSON.parse(
+          localStorage.getItem("admin_user") || "{}",
+        );
+        if (!authToken || !isAuthorizedAdminUser(savedUser)) {
+          handleLogout();
+          const errEl = document.getElementById("loginError");
+          if (errEl && savedUser && savedUser.username) {
+            errEl.textContent =
+              "Truy cập bị từ chối! Chỉ admin mới được vào trang này.";
+            errEl.style.display = "block";
+          }
+          return;
+        }
+        document.getElementById("loginScreen").style.display = "none";
+        document.getElementById("appShell").style.display = "flex";
+        renderAdminUserLabel();
+        initAdminSocket();
+        switchTab(getHashTab());
+      }
+
+      function switchTab(tabName) {
+        const target = VALID_TABS.includes(tabName) ? tabName : "dashboard";
+        if (window.location.hash !== "#" + target) {
+          history.replaceState(null, "", "#" + target);
+        }
+        document.querySelectorAll(".nav-tab").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.tab === target);
+        });
+        VALID_TABS.forEach((t) => {
+          document
+            .getElementById("tab-" + t)
+            .classList.toggle("hidden", t !== target);
+        });
+        if (target === "dashboard") loadDashboard();
+        if (target === "menu") loadCategoriesAndMenu();
+        if (target === "tables") loadTables();
+        if (target === "vouchers") loadVouchers();
+        if (target === "staff") loadStaff();
+        if (target === "reviews") loadReviews();
+      }
+
+      window.addEventListener("hashchange", () => {
+        if (authToken) switchTab(getHashTab());
+      });
+
+      // ===== 2. DASHBOARD =====
+      async function loadDashboard() {
+        try {
+          const res = await apiFetch("/api/admin/dashboard");
+          const data = res.data || res;
+          const sum = data.summary || data;
+
+          const revenue = sum.today_paid_revenue ?? data.todayRevenue ?? 0;
+          const paidBills = sum.today_paid_bills ?? data.paidOrdersCount ?? 0;
+          const occupied = sum.occupied_tables ?? data.occupiedTables ?? 0;
+          const totalTables = sum.total_tables ?? data.totalTables ?? 0;
+          const cooking = sum.active_dishes ?? data.cookingItemsCount ?? 0;
+          const topList = data.top_dishes || data.topItems || [];
+
+          document.getElementById("statRevenue").textContent =
+            formatMoney(revenue);
+          document.getElementById("statPaidOrders").textContent = paidBills;
+          document.getElementById("statOccupiedTables").textContent =
+            `${occupied} / ${totalTables}`;
+          document.getElementById("statCookingItems").textContent = cooking;
+
+          const tbody = document.getElementById("topItemsBody");
+          if (!topList.length) {
+            tbody.innerHTML =
+              '<tr><td colspan="4" style="color:#bdc3c7; text-align:center;">Chưa có dữ liệu đơn hàng hôm nay</td></tr>';
+            return;
+          }
+
+          tbody.innerHTML = topList
+            .map((item, idx) => {
+              const qty = Math.round(
+                Number(item.total_sold ?? item.total_qty ?? 0),
+              );
+              const rev = item.total_revenue ?? 0;
+              return `
+          <tr>
+            <td style="text-align:center;"><strong>#${idx + 1}</strong></td>
+            <td>${item.name}</td>
+            <td style="text-align:center;"><span class="badge badge-blue">${qty} phần</span></td>
+            <td style="text-align:center; color:#2ecc71; font-weight:700;">${formatMoney(rev)}</td>
+          </tr>
+        `;
+            })
+            .join("");
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      // ===== 3. CATEGORIES & MENU =====
+      async function loadCategoriesAndMenu() {
+        try {
+          const data = await apiFetch("/api/menu");
+          allCategories = data.categories || [];
+          allMenuItems = data.menu || [];
+          const prevFilterCat =
+            document.getElementById("filterCatSelect")?.value || "";
+          const prevItemCat =
+            document.getElementById("itemCategory")?.value || "";
+          renderCategories();
+          if (document.getElementById("filterCatSelect")) {
+            document.getElementById("filterCatSelect").value = prevFilterCat;
+          }
+          if (document.getElementById("itemCategory") && prevItemCat) {
+            document.getElementById("itemCategory").value = prevItemCat;
+          }
+          renderMenuTable();
+        } catch (err) {
+          console.error("Lỗi tải thực đơn:", err.message);
+        }
+      }
+
+      function renderCategories() {
+        const tbody = document.getElementById("categoriesBody");
+        tbody.innerHTML = allCategories
+          .map(
+            (c) => `
+        <tr>
+          <td>${c.name}</td>
+          <td style="text-align:right;">
+            <button class="btn btn-danger btn-sm" onclick="deleteCategory(${c.id})">Xóa</button>
+          </td>
+        </tr>
+      `,
+          )
+          .join("");
+
+        const filterSel = document.getElementById("filterCatSelect");
+        const itemSel = document.getElementById("itemCategory");
+        const opts = allCategories
+          .map((c) => `<option value="${c.id}">${c.name}</option>`)
+          .join("");
+        filterSel.innerHTML =
+          '<option value="">Tất cả danh mục</option>' + opts;
+        itemSel.innerHTML = opts;
+      }
+
+      async function createCategory() {
+        const name = document.getElementById("newCatName").value.trim();
+        if (!name) return alert("Vui lòng nhập tên danh mục");
+        try {
+          await apiFetch("/api/menu/categories", {
+            method: "POST",
+            body: JSON.stringify({ name }),
+          });
+          document.getElementById("newCatName").value = "";
+          loadCategoriesAndMenu();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      async function deleteCategory(id) {
+        if (!confirm("Xóa danh mục này?")) return;
+        try {
+          await apiFetch("/api/menu/categories/" + id, { method: "DELETE" });
+          loadCategoriesAndMenu();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      function renderMenuTable() {
+        const keywordNorm = removeVietnameseDiacritics(
+          document.getElementById("searchMenuInput").value,
+        );
+        const catId = document.getElementById("filterCatSelect").value;
+
+        const filtered = allMenuItems.filter((item) => {
+          const nameNorm = removeVietnameseDiacritics(item.name);
+          const descNorm = removeVietnameseDiacritics(item.description || "");
+          const matchName =
+            !keywordNorm ||
+            nameNorm.includes(keywordNorm) ||
+            descNorm.includes(keywordNorm);
+          const matchCat = !catId || String(item.category_id) === String(catId);
+          return matchName && matchCat;
+        });
+
+        const tbody = document.getElementById("menuItemsBody");
+        if (filtered.length === 0) {
+          tbody.innerHTML =
+            '<tr><td colspan="5" style="color:#bdc3c7;">Không tìm thấy món ăn phù hợp</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = filtered
+          .map((item) => {
+            return `
+          <tr>
+            <td>
+              <div style="display:flex; align-items:center; gap:10px;">
+                ${
+                  item.image_url
+                    ? `<img src="${item.image_url}" style="width:42px; height:42px; object-fit:cover; border-radius:8px; border:1px solid #3b4f63;" />`
+                    : ""
+                }
+                <div>
+                  <strong>${item.name}</strong>
+                  ${item.description ? `<div style="font-size:12px; color:#bdc3c7;">${item.description}</div>` : ""}
+                </div>
+              </div>
+            </td>
+            <td>${item.category_name || "Chưa phân loại"}</td>
+            <td style="font-weight:700; color:#f39c12;">${formatMoney(item.price)}</td>
+            <td>
+              ${
+                item.is_available
+                  ? '<span class="badge badge-green">Đang bán</span>'
+                  : '<span class="badge badge-red">Hết hàng</span>'
+              }
+            </td>
+            <td style="text-align:right; white-space:nowrap;">
+              <button class="btn btn-secondary btn-sm" onclick="openMenuModal(${item.id})">Sửa</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteMenuItem(${item.id})">Xóa</button>
+            </td>
+          </tr>
+        `;
+          })
+          .join("");
+      }
+
+      function updateImagePreview(url) {
+        const wrap = document.getElementById("imagePreviewWrap");
+        const img = document.getElementById("imagePreview");
+        if (url && url.trim()) {
+          img.src = url.trim();
+          wrap.style.display = "block";
+        } else {
+          img.src = "";
+          wrap.style.display = "none";
+        }
+      }
+
+      function removeMenuImage() {
+        if (!confirm("Bạn có muốn gỡ ảnh món ăn này không?")) return;
+        document.getElementById("itemImage").value = "";
+        const fileInput = document.getElementById("itemImageFile");
+        if (fileInput) fileInput.value = "";
+        updateImagePreview("");
+      }
+
+      function handleImageFileSelect(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        if (file.size > 5 * 1024 * 1024) {
+          alert("Vui lòng chọn ảnh có dung lượng nhỏ hơn 5MB!");
+          event.target.value = "";
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = async function (e) {
+          const base64 = e.target.result;
+          updateImagePreview(base64);
+          try {
+            const res = await apiFetch("/api/menu/upload-image", {
+              method: "POST",
+              body: JSON.stringify({
+                imageBase64: base64,
+                fileName: file.name,
+              }),
+            });
+            document.getElementById("itemImage").value = res.image_url;
+          } catch (err) {
+            alert("Tải ảnh lên thất bại: " + err.message);
+          }
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function openMenuModal(itemId = null) {
+        const fileInput = document.getElementById("itemImageFile");
+        if (fileInput) fileInput.value = "";
+
+        if (itemId) {
+          const item = allMenuItems.find((i) => i.id === itemId);
+          document.getElementById("menuModalTitle").textContent =
+            "Cập nhật món ăn";
+          document.getElementById("editItemId").value = item.id;
+          document.getElementById("itemName").value = item.name;
+          document.getElementById("itemCategory").value = item.category_id;
+          document.getElementById("itemPrice").value = Math.round(
+            Number(item.price || 0),
+          );
+          document.getElementById("itemAvailable").value = item.is_available
+            ? "1"
+            : "0";
+          document.getElementById("itemImage").value = item.image_url || "";
+          updateImagePreview(item.image_url || "");
+          document.getElementById("itemDesc").value = item.description || "";
+        } else {
+          document.getElementById("menuModalTitle").textContent =
+            "Thêm món ăn mới";
+          document.getElementById("editItemId").value = "";
+          document.getElementById("itemName").value = "";
+          document.getElementById("itemPrice").value = "";
+          document.getElementById("itemAvailable").value = "1";
+          document.getElementById("itemImage").value = "";
+          updateImagePreview("");
+          document.getElementById("itemDesc").value = "";
+        }
+        document.getElementById("menuModal").style.display = "flex";
+      }
+
+      function closeMenuModal() {
+        document.getElementById("menuModal").style.display = "none";
+      }
+
+      async function saveMenuItem() {
+        const id = document.getElementById("editItemId").value;
+        const priceInput = document.getElementById("itemPrice");
+        normalizePriceStep(priceInput);
+        const rawPrice = priceInput.value;
+
+        const payload = {
+          name: document.getElementById("itemName").value.trim(),
+          category_id: Number(document.getElementById("itemCategory").value),
+          price: Math.round(Number(rawPrice)),
+          is_available: document.getElementById("itemAvailable").value === "1",
+          image_url: document.getElementById("itemImage").value.trim(),
+          description: document.getElementById("itemDesc").value.trim(),
+          options: [],
+        };
+
+        if (!payload.name || rawPrice === "" || Number(payload.price) < 0)
+          return alert("Vui lòng nhập đầy đủ Tên món và Giá bán hợp lệ");
+
+        try {
+          if (id) {
+            await apiFetch("/api/menu/" + id, {
+              method: "PUT",
+              body: JSON.stringify(payload),
+            });
+          } else {
+            await apiFetch("/api/menu", {
+              method: "POST",
+              body: JSON.stringify(payload),
+            });
+          }
+          closeMenuModal();
+          loadCategoriesAndMenu();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      async function deleteMenuItem(id) {
+        if (!confirm("Bạn chắc chắn muốn xóa món ăn này?")) return;
+        try {
+          await apiFetch("/api/menu/" + id, { method: "DELETE" });
+          loadCategoriesAndMenu();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      // ===== 4. SƠ ĐỒ BÀN 3 KHU VỰC & MÃ QR =====
+      async function loadTables() {
+        try {
+          const res = await apiFetch("/api/table");
+          allTables = Array.isArray(res) ? res : res.tables || [];
+          renderFloorMap();
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      function setZoneFilter(zone) {
+        selectedZoneFilter = zone;
+        renderFloorMap();
+      }
+
+      function renderFloorMap() {
+        const defaultZones = ["Tầng trệt", "Ngoài trời", "Tầng thượng"];
+        const dynamicZones = [
+          ...new Set(allTables.map((t) => t.zone || "Tầng trệt")),
+        ];
+        const allZones = [...new Set([...defaultZones, ...dynamicZones])];
+
+        const pillsEl = document.getElementById("zoneFilterPills");
+        const totalOccupied = allTables.filter(
+          (t) => t.status !== "EMPTY",
+        ).length;
+        let pillsHtml = `
+          <button class="zone-pill ${selectedZoneFilter === "ALL" ? "active" : ""}" onclick="setZoneFilter('ALL')">
+            Tất cả khu (${totalOccupied}/${allTables.length} có khách)
+          </button>
+        `;
+        allZones.forEach((z) => {
+          const zTables = allTables.filter(
+            (t) => (t.zone || "Tầng trệt") === z,
+          );
+          const zOcc = zTables.filter((t) => t.status !== "EMPTY").length;
+          pillsHtml += `
+            <button class="zone-pill ${selectedZoneFilter === z ? "active" : ""}" onclick="setZoneFilter('${z}')">
+              ${z} (${zOcc}/${zTables.length})
+            </button>
+          `;
+        });
+        pillsEl.innerHTML = pillsHtml;
+
+        const zonesToRender =
+          selectedZoneFilter === "ALL" ? allZones : [selectedZoneFilter];
+        const container = document.getElementById("floorMapContainer");
+        const canDelete = allTables.length > 30;
+
+        container.innerHTML = zonesToRender
+          .map((zone) => {
+            const zTables = allTables.filter(
+              (t) => (t.zone || "Tầng trệt") === zone,
+            );
+            const zOcc = zTables.filter((t) => t.status !== "EMPTY").length;
+
+            const cardsHtml =
+              zTables.length === 0
+                ? `<div style="color:#bdc3c7; font-size:13px;">Chưa có bàn nào ở khu vực này.</div>`
+                : zTables
+                    .map((t) => {
+                      const isBilling = t.status === "BILLING";
+                      const isOccupied = t.status !== "EMPTY";
+                      const cardClass = isBilling
+                        ? "billing"
+                        : isOccupied
+                          ? "occupied"
+                          : "empty";
+                      const badgeClass = isBilling
+                        ? "badge-red"
+                        : isOccupied
+                          ? "badge-amber"
+                          : "badge-gray";
+                      const statusText = isBilling
+                        ? "Chờ tính tiền"
+                        : isOccupied
+                          ? "Có khách"
+                          : "Trống";
+
+                      const displayName = t.table_number || t.table_name;
+                      const safeTableData = JSON.stringify({
+                        id: t.id,
+                        table_number: displayName,
+                        zone: t.zone,
+                        qr_token: t.qr_token,
+                      });
+                      return `
+                        <div class="floor-table-card ${cardClass}">
+                          <div class="table-card-top">
+                            <div class="table-name">${displayName}</div>
+                            <span class="badge ${badgeClass}">${statusText}</span>
+                          </div>
+                          <div class="table-actions">
+                            <button class="btn btn-primary btn-sm" onclick='showQrModal(${safeTableData})'>QR / Test</button>
+                            <button class="btn btn-secondary btn-sm" onclick="regenerateQr('${t.id}')" title="Tạo mã QR mới">Đổi mã</button>
+                            ${canDelete ? `<button class="btn btn-danger btn-sm" onclick="deleteTable('${t.id}')">Xóa</button>` : ""}
+                          </div>
+                        </div>
+                      `;
+                    })
+                    .join("");
+
+            return `
+              <div class="zone-section">
+                <div class="zone-section-header">
+                  <div class="zone-title">
+                    <span>📍 KHU VỰC: ${zone.toUpperCase()}</span>
+                    <span class="badge badge-blue">${zTables.length} bàn • ${zTables.length - zOcc} trống</span>
+                  </div>
+                  <button class="btn btn-neutral btn-sm" onclick="openBatchQrModal('${zone}')">
+                    Hiển thị / In QR khu ${zone}
+                  </button>
+                </div>
+                <div class="tables-floor-grid">
+                  ${cardsHtml}
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      function handleTableCodeInput(inputEl) {
+        const val = inputEl.value.toUpperCase();
+        inputEl.value = val;
+        if (val.startsWith("T")) {
+          document.getElementById("newTableZone").value = "Tầng trệt";
+        } else if (val.startsWith("N")) {
+          document.getElementById("newTableZone").value = "Ngoài trời";
+        } else if (val.startsWith("S")) {
+          document.getElementById("newTableZone").value = "Tầng thượng";
+        }
+      }
+
+      async function createTable() {
+        let rawCode = document
+          .getElementById("newTableName")
+          .value.trim()
+          .toUpperCase();
+
+        rawCode = rawCode.replace(/^BÀN\s*/i, "").trim();
+
+        if (!rawCode) {
+          return alert("Vui lòng nhập mã bàn (VD: T11, N11 hoặc S11)");
+        }
+
+        const match = rawCode.match(/^([TNS])\s*-?\s*(\d{1,3})$/);
+        if (!match) {
+          return alert(
+            "Mã bàn chỉ được thuộc 3 khu vực T (Tầng trệt), N (Ngoài trời) hoặc S (Tầng thượng) kèm số thứ tự!\nVí dụ: T11, N11, S11",
+          );
+        }
+
+        const prefix = match[1];
+        const numPart = match[2].padStart(2, "0");
+        const normalizedCode = `${prefix}${numPart}`;
+        const table_number = `Bàn ${normalizedCode}`;
+
+        const zoneMap = {
+          T: "Tầng trệt",
+          N: "Ngoài trời",
+          S: "Tầng thượng",
+        };
+        const zone = zoneMap[prefix];
+        document.getElementById("newTableZone").value = zone;
+
+        const isDuplicate = allTables.some((t) => {
+          const existing = (t.table_number || t.table_name || "")
+            .trim()
+            .toUpperCase();
+          return (
+            existing === table_number.toUpperCase() ||
+            existing === normalizedCode
+          );
+        });
+
+        if (isDuplicate) {
+          return alert(
+            `"${table_number}" đã tồn tại trong sơ đồ! Vui lòng nhập số bàn khác.`,
+          );
+        }
+
+        try {
+          await apiFetch("/api/table", {
+            method: "POST",
+            body: JSON.stringify({ table_number, zone }),
+          });
+          document.getElementById("newTableName").value = "";
+          loadTables();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      async function regenerateQr(id) {
+        if (
+          !confirm(
+            "Tạo lại mã QR mới cho bàn này? Mã cũ dán trên bàn sẽ hết hiệu lực.",
+          )
+        )
+          return;
+        try {
+          await apiFetch(`/api/table/${id}/regenerate-qr`, { method: "POST" });
+          loadTables();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      async function deleteTable(id) {
+        if (allTables.length <= 30) {
+          return alert(
+            "Quán cần duy trì tối thiểu 30 bàn tiêu chuẩn, không thể xóa thêm!",
+          );
+        }
+        if (!confirm("Xóa bàn mở rộng này khỏi hệ thống?")) return;
+        try {
+          await apiFetch("/api/table/" + id, { method: "DELETE" });
+          loadTables();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      function showQrModal(table) {
+        const displayName = table.table_number || table.table_name;
+        const orderUrl = `${window.location.origin}/diner.html?table_id=${table.id}&token=${table.qr_token}`;
+        document.getElementById("qrTableTitle").textContent =
+          displayName.toUpperCase();
+        document.getElementById("qrTableZone").textContent =
+          `Khu vực: ${table.zone || "Tầng trệt"}`;
+        document.getElementById("qrUrlText").textContent = orderUrl;
+        document.getElementById("qrTestLink").href = orderUrl;
+
+        const qrContainer = document.getElementById("qrcode");
+        qrContainer.innerHTML = "";
+        new QRCode(qrContainer, { text: orderUrl, width: 180, height: 180 });
+
+        document.getElementById("qrModal").style.display = "flex";
+      }
+
+      function closeQrModal() {
+        document.getElementById("qrModal").style.display = "none";
+      }
+
+      function openBatchQrModal(zoneFilter) {
+        const targetTables =
+          zoneFilter === "ALL"
+            ? allTables
+            : allTables.filter((t) => (t.zone || "Tầng trệt") === zoneFilter);
+
+        document.getElementById("batchQrTitle").textContent =
+          zoneFilter === "ALL"
+            ? `Toàn bộ mã QR của quán (${targetTables.length} bàn)`
+            : `Mã QR khu vực: ${zoneFilter} (${targetTables.length} bàn)`;
+
+        const area = document.getElementById("batchPrintArea");
+        area.innerHTML = targetTables
+          .map((t) => {
+            const displayName = t.table_number || t.table_name;
+            return `
+              <div class="batch-qr-item">
+                <div style="font-weight: 800; font-size: 15px; color: #184c78">${displayName.toUpperCase()}</div>
+                <div style="font-size: 11px; color: #7f8c8d">${t.zone || "Tầng trệt"}</div>
+                <div class="qr-canvas-wrap" id="batch-qr-${t.id}"></div>
+                <a
+                  href="${window.location.origin}/diner.html?table_id=${t.id}&token=${t.qr_token}"
+                  target="_blank"
+                  style="font-size: 11px; color: #e67e22; text-decoration: none; font-weight: 700"
+                >
+                  Mở trang gọi món bàn này
+                </a>
+              </div>
+            `;
+          })
+          .join("");
+
+        document.getElementById("batchQrModal").style.display = "flex";
+
+        targetTables.forEach((t) => {
+          const url = `${window.location.origin}/diner.html?table_id=${t.id}&token=${t.qr_token}`;
+          const el = document.getElementById(`batch-qr-${t.id}`);
+          if (el) new QRCode(el, { text: url, width: 120, height: 120 });
+        });
+      }
+
+      function closeBatchQrModal() {
+        document.getElementById("batchQrModal").style.display = "none";
+      }
+
+      // ===== 5. VOUCHER =====
+      async function loadVouchers() {
+        const tbody = document.getElementById("vouchersBody");
+        try {
+          const res = await apiFetch("/api/admin/vouchers");
+          allVouchers = Array.isArray(res)
+            ? res
+            : res.vouchers || res.data || [];
+          renderVouchersTable();
+        } catch (err) {
+          tbody.innerHTML = `<tr><td colspan="7" style="color:#f39c12;">Chưa kết nối được API voucher (${err.message}). Kiểm tra route voucher ở backend.</td></tr>`;
+        }
+      }
+
+      function renderVouchersTable() {
+        const tbody = document.getElementById("vouchersBody");
+        if (!allVouchers.length) {
+          tbody.innerHTML =
+            '<tr><td colspan="7" style="color:#bdc3c7;">Chưa có mã voucher nào.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = allVouchers
+          .map((v) => {
+            const active =
+              v.is_active === undefined ? true : Boolean(v.is_active);
+            const fromTxt = (v.valid_from || "").slice(0, 10) || "-";
+            const toTxt = (v.valid_to || "").slice(0, 10) || "-";
+            const pct = Math.round(Number(v.discount_percent ?? 0));
+            return `
+          <tr>
+            <td><strong>${v.code}</strong></td>
+            <td><span class="badge badge-blue">${pct}%</span></td>
+            <td>${formatMoney(v.max_discount_amount)}</td>
+            <td>${formatMoney(v.min_bill_amount)}</td>
+            <td style="font-size:12px;">${fromTxt} → ${toTxt}</td>
+            <td>
+              ${
+                active
+                  ? '<span class="badge badge-green">Hoạt động</span>'
+                  : '<span class="badge badge-red">Tạm khóa</span>'
+              }
+            </td>
+            <td style="text-align:right; white-space:nowrap;">
+              <button class="btn btn-secondary btn-sm" onclick="openVoucherModal('${v.id}')">Sửa</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteVoucher('${v.id}')">Xóa</button>
+            </td>
+          </tr>
+        `;
+          })
+          .join("");
+      }
+
+      function openVoucherModal(id = null) {
+        if (id) {
+          const v = allVouchers.find((item) => String(item.id) === String(id));
+          if (!v) return;
+          document.getElementById("voucherModalTitle").textContent =
+            "Cập nhật Voucher";
+          document.getElementById("editVoucherId").value = v.id;
+          document.getElementById("voucherCode").value = v.code || "";
+          document.getElementById("voucherPercent").value = Math.round(
+            Number(v.discount_percent ?? 10),
+          );
+          document.getElementById("voucherMaxDiscount").value = Math.round(
+            Number(v.max_discount_amount ?? 0),
+          );
+          document.getElementById("voucherMinBill").value = Math.round(
+            Number(v.min_bill_amount ?? 0),
+          );
+          document.getElementById("voucherValidFrom").value =
+            v.valid_from || "2026-01-01 00:00:00";
+          document.getElementById("voucherValidTo").value =
+            v.valid_to || "2026-12-31 23:59:59";
+          document.getElementById("voucherActive").value =
+            v.is_active === false || v.is_active === 0 ? "0" : "1";
+        } else {
+          document.getElementById("voucherModalTitle").textContent =
+            "Tạo Voucher mới";
+          document.getElementById("editVoucherId").value = "";
+          document.getElementById("voucherCode").value = "";
+          document.getElementById("voucherPercent").value = "10";
+          document.getElementById("voucherMaxDiscount").value = "30000";
+          document.getElementById("voucherMinBill").value = "50000";
+          document.getElementById("voucherValidFrom").value =
+            "2026-01-01 00:00:00";
+          document.getElementById("voucherValidTo").value =
+            "2026-12-31 23:59:59";
+          document.getElementById("voucherActive").value = "1";
+        }
+        document.getElementById("voucherModal").style.display = "flex";
+      }
+
+      function closeVoucherModal() {
+        document.getElementById("voucherModal").style.display = "none";
+      }
+
+      async function saveVoucher() {
+        const id = document.getElementById("editVoucherId").value;
+        const payload = {
+          code: document
+            .getElementById("voucherCode")
+            .value.trim()
+            .toUpperCase(),
+          discount_percent: Math.round(
+            Number(document.getElementById("voucherPercent").value || 0),
+          ),
+          max_discount_amount: Math.round(
+            Number(document.getElementById("voucherMaxDiscount").value || 0),
+          ),
+          min_bill_amount: Math.round(
+            Number(document.getElementById("voucherMinBill").value || 0),
+          ),
+          valid_from: document.getElementById("voucherValidFrom").value.trim(),
+          valid_to: document.getElementById("voucherValidTo").value.trim(),
+          is_active: document.getElementById("voucherActive").value === "1",
+        };
+        if (!payload.code || payload.discount_percent <= 0) {
+          return alert("Vui lòng nhập Mã Voucher và % giảm hợp lệ");
+        }
+        try {
+          if (id) {
+            await apiFetch("/api/admin/vouchers/" + id, {
+              method: "PUT",
+              body: JSON.stringify(payload),
+            });
+          } else {
+            await apiFetch("/api/admin/vouchers", {
+              method: "POST",
+              body: JSON.stringify(payload),
+            });
+          }
+          closeVoucherModal();
+          loadVouchers();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      async function deleteVoucher(id) {
+        if (!confirm("Xóa voucher này?")) return;
+        try {
+          await apiFetch("/api/admin/vouchers/" + id, { method: "DELETE" });
+          loadVouchers();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      // ===== 6. NHÂN SỰ & MẬT KHẨU =====
+      function getActiveAdminCount() {
+        return allStaff.filter(
+          (u) =>
+            String(u.role || "").toUpperCase() === "ADMIN" &&
+            (u.is_active === undefined
+              ? true
+              : typeof u.is_active === "boolean"
+                ? u.is_active
+                : Boolean(Number(u.is_active))),
+        ).length;
+      }
+
+      function toggleStaffPassword() {
+        const input = document.getElementById("staffPassword");
+        if (input.type === "password") {
+          input.type = "text";
+          setEyeIcon(true);
+        } else {
+          input.type = "password";
+          setEyeIcon(false);
+        }
+      }
+
+      async function loadStaff() {
+        const tbody = document.getElementById("staffBody");
+        try {
+          const res = await apiFetch("/api/admin/users");
+          allStaff = Array.isArray(res) ? res : res.users || res.data || [];
+          renderStaffTable();
+        } catch (err) {
+          tbody.innerHTML = `<tr><td colspan="5" style="color:#f39c12;">Chưa kết nối được API nhân sự (${err.message}). Kiểm tra route quản lý tài khoản ở backend.</td></tr>`;
+        }
+      }
+
+      function renderStaffTable() {
+        const tbody = document.getElementById("staffBody");
+        if (!allStaff.length) {
+          tbody.innerHTML =
+            '<tr><td colspan="5" style="color:#bdc3c7;">Chưa có tài khoản nhân sự nào.</td></tr>';
+          return;
+        }
+
+        const activeAdminCount = getActiveAdminCount();
+
+        tbody.innerHTML = allStaff
+          .map((u) => {
+            const isActive =
+              u.is_active === undefined ? true : Boolean(Number(u.is_active));
+            const isLastActiveAdmin =
+              String(u.role || "").toUpperCase() === "ADMIN" &&
+              isActive &&
+              activeAdminCount <= 1;
+
+            return `
+          <tr>
+            <td><strong>${u.username}</strong></td>
+            <td>${u.email || "-"}</td>
+            <td><span class="badge badge-amber">${u.role || "STAFF"}</span></td>
+            <td>
+              ${
+                isActive
+                  ? '<span class="badge badge-green">Hoạt động</span>'
+                  : '<span class="badge badge-red">Tạm khóa</span>'
+              }
+            </td>
+            <td style="text-align:right; white-space:nowrap;">
+              <button class="btn btn-secondary btn-sm" onclick="openStaffModal('${u.id}')">Sửa / Đổi MK</button>
+              <button
+                class="btn btn-danger btn-sm"
+                ${isLastActiveAdmin ? 'disabled style="opacity:0.45; cursor:not-allowed;" title="Phải giữ ít nhất 1 tài khoản ADMIN"' : `onclick="deleteStaff('${u.id}')"`}
+              >Xóa</button>
+            </td>
+          </tr>
+        `;
+          })
+          .join("");
+      }
+
+      function openStaffModal(id = null) {
+        const activeSelect = document.getElementById("staffActive");
+        const roleSelect = document.getElementById("staffRole");
+        const pwdInput = document.getElementById("staffPassword");
+        activeSelect.disabled = false;
+        roleSelect.disabled = false;
+        if (pwdInput) pwdInput.type = "password";
+        setEyeIcon(false);
+
+        if (id) {
+          const u = allStaff.find((item) => String(item.id) === String(id));
+          if (!u) return;
+          const isActive =
+            u.is_active === undefined ? true : Boolean(Number(u.is_active));
+          const isLastActiveAdmin =
+            String(u.role || "").toUpperCase() === "ADMIN" &&
+            isActive &&
+            getActiveAdminCount() <= 1;
+
+          document.getElementById("staffModalTitle").textContent =
+            "Cập nhật tài khoản / Cấp lại mật khẩu";
+          document.getElementById("editStaffId").value = u.id;
+          document.getElementById("staffUsername").value = u.username || "";
+          document.getElementById("staffEmail").value = u.email || "";
+          roleSelect.value = u.role || "STAFF";
+          activeSelect.value = isActive ? "1" : "0";
+          document.getElementById("staffPassword").value = "";
+
+          if (isLastActiveAdmin) {
+            activeSelect.disabled = true;
+            roleSelect.disabled = true;
+          }
+        } else {
+          document.getElementById("staffModalTitle").textContent =
+            "Thêm tài khoản nhân sự";
+          document.getElementById("editStaffId").value = "";
+          document.getElementById("staffUsername").value = "";
+          document.getElementById("staffEmail").value = "";
+          roleSelect.value = "CASHIER";
+          activeSelect.value = "1";
+          document.getElementById("staffPassword").value = "";
+        }
+        document.getElementById("staffModal").style.display = "flex";
+      }
+
+      function closeStaffModal() {
+        document.getElementById("staffModal").style.display = "none";
+      }
+
+      async function saveStaff() {
+        const id = document.getElementById("editStaffId").value;
+        const username = document.getElementById("staffUsername").value.trim();
+        const email = document.getElementById("staffEmail").value.trim();
+        const role = document.getElementById("staffRole").value;
+        const is_active = document.getElementById("staffActive").value === "1";
+        const password = document.getElementById("staffPassword").value.trim();
+
+        if (!username) {
+          return alert("Vui lòng nhập Tên đăng nhập");
+        }
+        if (!id && !password) {
+          return alert("Vui lòng nhập mật khẩu cho tài khoản mới");
+        }
+
+        const payload = { username, email, role, is_active };
+        if (password) payload.password = password;
+
+        try {
+          if (id) {
+            await apiFetch("/api/admin/users/" + id, {
+              method: "PUT",
+              body: JSON.stringify(payload),
+            });
+          } else {
+            await apiFetch("/api/admin/users", {
+              method: "POST",
+              body: JSON.stringify(payload),
+            });
+          }
+          const currentUser = JSON.parse(
+            localStorage.getItem("admin_user") || "{}",
+          );
+          if (
+            (id && String(currentUser.id) === String(id)) ||
+            currentUser.username === username
+          ) {
+            localStorage.setItem(
+              "admin_user",
+              JSON.stringify({
+                ...currentUser,
+                username,
+                email,
+                role,
+                is_active,
+              }),
+            );
+            renderAdminUserLabel();
+          }
+          closeStaffModal();
+          loadStaff();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      async function deleteStaff(id) {
+        if (!confirm("Xóa tài khoản nhân sự này?")) return;
+        try {
+          await apiFetch("/api/admin/users/" + id, { method: "DELETE" });
+          loadStaff();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      // ===== 7. QUẢN LÝ ĐÁNH GIÁ =====
+      function formatReviewDateTime(val) {
+        if (!val) return "-";
+        const d = new Date(val);
+        if (Number.isNaN(d.getTime())) return String(val);
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mm = String(d.getMinutes()).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        const mo = String(d.getMonth() + 1).padStart(2, "0");
+        const yy = d.getFullYear();
+        return `${hh}:${mm} • ${dd}/${mo}/${yy}`;
+      }
+
+      function renderStarBadges(score) {
+        const s = Math.max(1, Math.min(5, Math.round(Number(score || 5))));
+        return `<span class="rev-stars">${"★".repeat(s)}${"☆".repeat(5 - s)}</span>`;
+      }
+
+      function groupDishReviewsForDisplay(items) {
+        if (!Array.isArray(items) || !items.length) return [];
+        const grouped = [];
+        const map = new Map();
+        for (const ir of items) {
+          const dName = String(ir.item_name || ir.name || "Món ăn").trim();
+          const rating = Math.max(
+            1,
+            Math.min(5, Math.round(Number(ir.rating || 5))),
+          );
+          const comment = String(ir.comment || "").trim();
+          const key = `${dName.toLowerCase()}||${rating}||${comment}`;
+          if (map.has(key)) {
+            map.get(key).count += 1;
+          } else {
+            const entry = { name: dName, rating, comment, count: 1 };
+            map.set(key, entry);
+            grouped.push(entry);
+          }
+        }
+        return grouped;
+      }
+
+      function resolveTableLabel(tableIdVal) {
+        if (!tableIdVal) return "Khách lẻ / QR";
+        const rawStr = String(tableIdVal).trim();
+        const cleanedRaw = rawStr.replace(/^Bàn\s*/i, "").trim();
+
+        const found = allTables.find((t) => {
+          const idMatch =
+            String(t.id ?? "").trim() === rawStr ||
+            String(t.id ?? "").trim() === cleanedRaw;
+          const numMatch =
+            String(t.table_number ?? "")
+              .trim()
+              .toLowerCase() === rawStr.toLowerCase() ||
+            String(t.table_number ?? "")
+              .trim()
+              .toLowerCase() === `bàn ${cleanedRaw}`.toLowerCase();
+          const nameMatch =
+            String(t.table_name ?? "")
+              .trim()
+              .toLowerCase() === rawStr.toLowerCase() ||
+            String(t.table_name ?? "")
+              .trim()
+              .toLowerCase() === `bàn ${cleanedRaw}`.toLowerCase();
+          return idMatch || numMatch || nameMatch;
+        });
+
+        if (found) {
+          const label = String(
+            found.table_number || found.table_name || "",
+          ).trim();
+          return /^Bàn\s+/i.test(label) ? label : `Bàn ${label}`;
+        }
+
+        const dashCount = (cleanedRaw.match(/-/g) || []).length;
+        const looksLikeUuidOrHash =
+          dashCount >= 3 ||
+          /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(cleanedRaw) ||
+          (cleanedRaw.length > 16 && !/\s/.test(cleanedRaw));
+
+        if (looksLikeUuidOrHash) {
+          return "Khách QR";
+        }
+
+        if (/^Bàn\s+/i.test(rawStr)) {
+          return rawStr;
+        }
+        return `Bàn ${cleanedRaw || rawStr}`;
+      }
+
+      function getNormalizedVenueRating(rev) {
+        if (!rev || typeof rev !== "object") return null;
+        const candidates = [
+          rev.order_rating,
+          rev.venue_rating,
+          rev.space_rating,
+          rev.service_rating,
+        ];
+        for (const val of candidates) {
+          if (val !== null && val !== undefined && String(val).trim() !== "") {
+            const num = Number(val);
+            if (!Number.isNaN(num) && num > 0) return num;
+          }
+        }
+        const items = Array.isArray(rev.item_reviews) ? rev.item_reviews : [];
+        if (
+          items.length === 0 &&
+          rev.rating !== null &&
+          rev.rating !== undefined &&
+          String(rev.rating).trim() !== ""
+        ) {
+          const num = Number(rev.rating);
+          if (!Number.isNaN(num) && num > 0) return num;
+        }
+        return null;
+      }
+
+      function getNormalizedVenueComment(rev) {
+        if (!rev || typeof rev !== "object") return "";
+        return String(
+          rev.order_comment ??
+            rev.venue_comment ??
+            rev.space_comment ??
+            rev.comment ??
+            "",
+        ).trim();
+      }
+
+      function normalizeAndPropagateTableVenueReviews(reviewsList) {
+        const list = Array.isArray(reviewsList) ? reviewsList : [];
+        const normalized = list.map((r) => ({
+          ...r,
+          order_rating: getNormalizedVenueRating(r),
+          order_comment: getNormalizedVenueComment(r),
+        }));
+
+        // Nếu 1 bàn có nhiều hóa đơn nhưng khách đã đánh giá Không gian & Dịch vụ (VD: 5*),
+        // tự động đồng bộ đánh giá Không gian & Dịch vụ đó cho các đơn cùng bàn/khách trong cùng phiên
+        const latestVenueByTable = new Map();
+        normalized.forEach((r) => {
+          const tKey = String(r.table_id ?? "").trim();
+          if (!tKey) return;
+          if (r.order_rating !== null && r.order_rating !== undefined) {
+            const prev = latestVenueByTable.get(tKey);
+            const rTime = new Date(r.created_at || 0).getTime();
+            const pTime = prev ? new Date(prev.created_at || 0).getTime() : -1;
+            if (!prev || rTime >= pTime) {
+              latestVenueByTable.set(tKey, {
+                order_rating: r.order_rating,
+                order_comment: r.order_comment,
+                reviewer_name: String(r.reviewer_name || "").trim(),
+                created_at: r.created_at,
+              });
+            }
+          }
+        });
+
+        return normalized.map((r) => {
+          if (r.order_rating !== null && r.order_rating !== undefined) return r;
+          const tKey = String(r.table_id ?? "").trim();
+          if (!tKey || !latestVenueByTable.has(tKey)) return r;
+          const shared = latestVenueByTable.get(tKey);
+          const sameGuest =
+            !shared.reviewer_name ||
+            !r.reviewer_name ||
+            shared.reviewer_name.toLowerCase() ===
+              String(r.reviewer_name).trim().toLowerCase();
+          const timeDiffMs = Math.abs(
+            new Date(r.created_at || 0).getTime() -
+              new Date(shared.created_at || 0).getTime(),
+          );
+          if (sameGuest && timeDiffMs <= 6 * 60 * 60 * 1000) {
+            return {
+              ...r,
+              order_rating: shared.order_rating,
+              order_comment: r.order_comment || shared.order_comment,
+              _inherited_venue: true,
+            };
+          }
+          return r;
+        });
+      }
+
+      async function loadReviews() {
+        const tbody = document.getElementById("reviewsBody");
+        try {
+          const res = await apiFetch("/api/admin/reviews");
+          const rawList = Array.isArray(res)
+            ? res
+            : res.reviews || res.data || [];
+          allReviews = normalizeAndPropagateTableVenueReviews(rawList);
+          updateReviewStats();
+          renderReviewsTable();
+        } catch (err) {
+          if (tbody) {
+            tbody.innerHTML = `<tr><td colspan="6" style="color:#f39c12; text-align:center;">Lỗi tải đánh giá: ${escapeHtml(err.message)}</td></tr>`;
+          }
+        }
+      }
+
+      function updateReviewStats() {
+        const total = allReviews.length;
+        const venueRated = allReviews.filter(
+          (r) => r.order_rating !== null && r.order_rating !== undefined,
+        );
+        const avg =
+          venueRated.length > 0
+            ? (
+                venueRated.reduce(
+                  (acc, r) => acc + Number(r.order_rating || 5),
+                  0,
+                ) / venueRated.length
+              ).toFixed(1)
+            : "5.0";
+        const fiveStarCount = venueRated.filter(
+          (r) => Math.round(Number(r.order_rating || 0)) === 5,
+        ).length;
+        const unrepliedCount = allReviews.filter(
+          (r) => !String(r.shop_reply || "").trim(),
+        ).length;
+
+        const elTotal = document.getElementById("revStatTotal");
+        const elAvg = document.getElementById("revStatAvg");
+        const elFive = document.getElementById("revStatFiveStar");
+        const elUnrep = document.getElementById("revStatUnreplied");
+
+        if (elTotal) elTotal.textContent = total;
+        if (elAvg) elAvg.textContent = `${avg} ★`;
+        if (elFive) elFive.textContent = fiveStarCount;
+        if (elUnrep) elUnrep.textContent = unrepliedCount;
+      }
+
+      function renderReviewsTable() {
+        const tbody = document.getElementById("reviewsBody");
+        if (!tbody) return;
+
+        const qNorm = removeVietnameseDiacritics(
+          document.getElementById("searchReviewInput")?.value || "",
+        );
+        const starFilter =
+          document.getElementById("filterReviewStar")?.value || "ALL";
+        const replyFilter =
+          document.getElementById("filterReviewReply")?.value || "ALL";
+
+        const filtered = allReviews.filter((r) => {
+          const hasVenueRating =
+            r.order_rating !== null && r.order_rating !== undefined;
+          const roundedStar = hasVenueRating
+            ? Math.max(1, Math.min(5, Math.round(Number(r.order_rating || 5))))
+            : 0;
+
+          if (starFilter === "DISH_ONLY") {
+            if (hasVenueRating) return false;
+          } else if (["5", "4", "3", "2", "1"].includes(starFilter)) {
+            if (!hasVenueRating || roundedStar !== Number(starFilter))
+              return false;
+          }
+
+          const hasReply = Boolean(String(r.shop_reply || "").trim());
+          if (replyFilter === "REPLIED" && !hasReply) return false;
+          if (replyFilter === "UNREPLIED" && hasReply) return false;
+
+          if (qNorm) {
+            const items = Array.isArray(r.item_reviews) ? r.item_reviews : [];
+            const dishText = items
+              .map(
+                (ir) => `${ir.item_name || ir.name || ""} ${ir.comment || ""}`,
+              )
+              .join(" ");
+            const hay = removeVietnameseDiacritics(
+              `${r.reviewer_name || ""} ${r.order_comment || ""} ${r.shop_reply || ""} ${dishText} ${resolveTableLabel(r.table_id)}`,
+            );
+            if (!hay.includes(qNorm)) return false;
+          }
+
+          return true;
+        });
+
+        if (!filtered.length) {
+          tbody.innerHTML =
+            '<tr><td colspan="6" style="color:#bdc3c7; text-align:center;">Không có đánh giá nào phù hợp bộ lọc.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = filtered
+          .map((r) => {
+            const hasVenueRating =
+              r.order_rating !== null && r.order_rating !== undefined;
+            const venueComment = String(r.order_comment || "").trim();
+            const items = Array.isArray(r.item_reviews) ? r.item_reviews : [];
+            const groupedItems = groupDishReviewsForDisplay(items);
+            const replyText = String(r.shop_reply || "").trim();
+            const tableTxt = resolveTableLabel(r.table_id);
+            const customerName = String(r.reviewer_name || "Quý khách").trim();
+            const avatarChar = customerName.charAt(0) || "K";
+
+            const venueHtml =
+              hasVenueRating || venueComment
+                ? `
+                  <div class="rev-venue-box">
+                    ${
+                      hasVenueRating
+                        ? `<div class="rev-star-row">${renderStarBadges(r.order_rating)} <span class="rev-score-pill">${escapeHtml(String(r.order_rating))}/5</span></div>`
+                        : ""
+                    }
+                    ${
+                      venueComment
+                        ? `<div class="rev-venue-comment">${escapeHtml(venueComment)}</div>`
+                        : `<div class="rev-venue-muted">Không có bình luận thêm</div>`
+                    }
+                  </div>
+                `
+                : `<div class="rev-empty-center">—</div>`;
+
+            const dishesHtml =
+              groupedItems.length > 0
+                ? `<div class="rev-dish-list">${groupedItems
+                    .map((ir) => {
+                      return `
+                        <div class="review-dish-pill">
+                          <div class="rev-dish-top">
+                            <span class="rev-dish-name">${escapeHtml(ir.name)}</span>
+                            <div class="rev-dish-rating-group">
+                              ${renderStarBadges(ir.rating)}
+                              <span class="rev-score-pill">${escapeHtml(String(ir.rating))}/5</span>
+                            </div>
+                          </div>
+                          ${ir.comment ? `<div class="rev-dish-comment">"${escapeHtml(ir.comment)}"</div>` : ""}
+                        </div>
+                      `;
+                    })
+                    .join("")}</div>`
+                : `<div class="rev-empty-center">—</div>`;
+
+            const isAutoReply =
+              replyText.startsWith("VRES chân thành cảm ơn ") ||
+              replyText.startsWith("VRES cảm ơn ") ||
+              replyText.startsWith("VRES thành thật xin lỗi ");
+            const replyModeClass = isAutoReply ? "auto-reply" : "manual-reply";
+            const replyLabelText = isAutoReply
+              ? "Tự động phản hồi"
+              : "Phản hồi";
+            const replyHtml = replyText
+              ? `<div class="review-reply-box ${replyModeClass}"><div class="rev-reply-label">${replyLabelText}</div>${escapeHtml(replyText)}</div>`
+              : `<div class="rev-empty-center"><span class="badge badge-amber">Chưa phản hồi</span></div>`;
+
+            return `
+              <tr>
+                <td>
+                  <div class="rev-time-cell">
+                    <div class="rev-time-text">${formatReviewDateTime(r.created_at)}</div>
+                    <div class="rev-meta-badges">
+                      <span class="badge badge-blue">${escapeHtml(tableTxt)}</span>
+                      ${r.bill_id ? `<span class="badge badge-gray">HĐ #${r.bill_id}</span>` : ""}
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <div class="rev-customer-wrap">
+                    <span class="rev-customer-name">${escapeHtml(customerName)}</span>
+                  </div>
+                </td>
+                <td>${venueHtml}</td>
+                <td>${dishesHtml}</td>
+                <td>${replyHtml}</td>
+                <td style="text-align:right; white-space:nowrap;">
+                  <div class="rev-actions-group">
+                    <button class="btn btn-success btn-sm" onclick="quickAutoReplyReview('${r.id}')" title="Tự động phản hồi theo số sao">
+                      Tự động PH
+                    </button>
+                    <button class="btn btn-secondary btn-sm" onclick="openReviewReplyModal('${r.id}')">
+                      ${replyText ? "Sửa PH" : "Phản hồi"}
+                    </button>
+                    <button class="btn btn-danger btn-sm" onclick="deleteReview('${r.id}')">
+                      Xóa
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+
+      async function quickAutoReplyReview(reviewId) {
+        const rev = allReviews.find((r) => String(r.id) === String(reviewId));
+        if (!rev) return;
+        const shop_reply = buildAutoShopReply(rev);
+        try {
+          await apiFetch(`/api/admin/reviews/${rev.id}/reply`, {
+            method: "PUT",
+            body: JSON.stringify({ shop_reply }),
+          });
+          await loadReviews();
+        } catch (err) {
+          alert("Lỗi tự động phản hồi: " + err.message);
+        }
+      }
+
+      function openReviewReplyModal(reviewId) {
+        const rev = allReviews.find((r) => String(r.id) === String(reviewId));
+        if (!rev) return;
+        document.getElementById("replyReviewId").value = rev.id;
+        const items = Array.isArray(rev.item_reviews) ? rev.item_reviews : [];
+        const dishNames = items
+          .map((i) => `${i.item_name || i.name || "Món"} (${i.rating || 5}★)`)
+          .join(", ");
+
+        document.getElementById("replyReviewSummary").innerHTML = `
+          <div><strong>Khách hàng:</strong> ${escapeHtml(rev.reviewer_name || "Quý khách")} (${escapeHtml(resolveTableLabel(rev.table_id))})</div>
+          ${rev.order_rating ? `<div><strong>Đánh giá quán:</strong> ${rev.order_rating}★ ${rev.order_comment ? `- "${escapeHtml(rev.order_comment)}"` : ""}</div>` : ""}
+          ${dishNames ? `<div><strong>Món đã đánh giá:</strong> ${escapeHtml(dishNames)}</div>` : ""}
+        `;
+        document.getElementById("replyReviewText").value = rev.shop_reply || "";
+        document.getElementById("reviewReplyModal").style.display = "flex";
+      }
+
+      function closeReviewReplyModal() {
+        document.getElementById("reviewReplyModal").style.display = "none";
+      }
+
+      async function saveReviewReply() {
+        const id = document.getElementById("replyReviewId").value;
+        const shop_reply = document
+          .getElementById("replyReviewText")
+          .value.trim();
+        try {
+          await apiFetch(`/api/admin/reviews/${id}/reply`, {
+            method: "PUT",
+            body: JSON.stringify({ shop_reply }),
+          });
+          closeReviewReplyModal();
+          loadReviews();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      function buildAutoShopReply(rev) {
+        const rawName = String(rev?.reviewer_name || "").trim();
+        const customerLabel =
+          !rawName || rawName.toLowerCase() === "quý khách"
+            ? "Quý khách"
+            : `bạn ${rawName}`;
+
+        const items = Array.isArray(rev?.item_reviews) ? rev.item_reviews : [];
+        let effectiveRating =
+          rev?.order_rating !== null && rev?.order_rating !== undefined
+            ? Number(rev.order_rating)
+            : 0;
+
+        if (!effectiveRating && items.length > 0) {
+          const sumDish = items.reduce(
+            (acc, it) => acc + Number(it.rating || 5),
+            0,
+          );
+          effectiveRating = Math.round(sumDish / items.length);
+        }
+        if (!effectiveRating) effectiveRating = 5;
+
+        const dishNames = [
+          ...new Set(
+            items
+              .map((it) => String(it.item_name || it.name || "").trim())
+              .filter(Boolean),
+          ),
+        ];
+        const dishMention =
+          dishNames.length > 0
+            ? ` với món ${dishNames.slice(0, 2).join(", ")}`
+            : "";
+
+        if (effectiveRating >= 5) {
+          return `VRES chân thành cảm ơn ${customerLabel} đã dành tặng đánh giá 5 sao${dishMention}! Rất vui khi mang lại trải nghiệm hài lòng và hẹn sớm được phục vụ ${customerLabel} trong những lần tới ạ.`;
+        }
+        if (effectiveRating === 4) {
+          return `VRES cảm ơn ${customerLabel} đã tin tưởng ủng hộ và đánh giá tích cực${dishMention}. Quán sẽ tiếp tục nâng cao chất lượng món ăn và phục vụ để mang lại trải nghiệm trọn vẹn hơn nữa ạ!`;
+        }
+        if (effectiveRating === 3) {
+          return `VRES cảm ơn ${customerLabel} đã trải nghiệm${dishMention} và chia sẻ góp ý. Quán xin ghi nhận để cải thiện hương vị và chất lượng phục vụ tốt hơn trong lần tới ạ.`;
+        }
+        return `VRES thành thật xin lỗi ${customerLabel} vì trải nghiệm chưa trọn vẹn${dishMention}. Quán đã ghi nhận phản hồi để kiểm tra và khắc phục ngay, rất mong có cơ hội phục vụ ${customerLabel} chu đáo hơn ạ.`;
+      }
+
+      function fillSuggestedReplyInModal() {
+        const id = document.getElementById("replyReviewId").value;
+        const rev = allReviews.find((r) => String(r.id) === String(id));
+        if (!rev) return;
+        document.getElementById("replyReviewText").value =
+          buildAutoShopReply(rev);
+      }
+
+      async function autoReplyUnrepliedReviews() {
+        const unreplied = allReviews.filter(
+          (r) => !String(r.shop_reply || "").trim(),
+        );
+        if (!unreplied.length) {
+          return alert("Tất cả đánh giá hiện tại đều đã được quán phản hồi!");
+        }
+        if (
+          !confirm(
+            `Tự động tạo và gửi phản hồi phù hợp theo số sao cho ${unreplied.length} đánh giá chưa phản hồi?`,
+          )
+        ) {
+          return;
+        }
+
+        const btn = document.getElementById("autoReplyAllBtn");
+        const prevText = btn ? btn.textContent : "";
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Đang gửi phản hồi...";
+        }
+
+        try {
+          let successCount = 0;
+          for (const rev of unreplied) {
+            const shop_reply = buildAutoShopReply(rev);
+            await apiFetch(`/api/admin/reviews/${rev.id}/reply`, {
+              method: "PUT",
+              body: JSON.stringify({ shop_reply }),
+            });
+            successCount += 1;
+          }
+          await loadReviews();
+          alert(`Đã tự động phản hồi xong ${successCount} đánh giá!`);
+        } catch (err) {
+          alert("Có lỗi khi tự động phản hồi: " + err.message);
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = prevText || "Tự động phản hồi tất cả";
+          }
+        }
+      }
+
+      async function deleteReview(id) {
+        if (
+          !confirm(
+            "Xóa đánh giá này? Điểm sao trung bình của các món liên quan sẽ được tính lại.",
+          )
+        )
+          return;
+        try {
+          await apiFetch(`/api/admin/reviews/${id}`, { method: "DELETE" });
+          loadReviews();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      if (authToken) {
+        showApp();
+      }
+    </script>
+  </body>
+</html>

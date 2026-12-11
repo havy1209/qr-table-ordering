@@ -1,0 +1,1305 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Bếp & Bar — Điều Phối Chế Biến</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family:
+          "Inter",
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        background: #1c2833;
+        color: white;
+        padding: 18px;
+      }
+      .login-overlay {
+        min-height: calc(100vh - 36px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .login-card {
+        width: 100%;
+        max-width: 390px;
+        background: #243342;
+        border: 1px solid #3b4f63;
+        border-radius: 14px;
+        padding: 26px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      }
+      .login-card h2 {
+        color: #f39c12;
+        margin-bottom: 6px;
+        font-size: 20px;
+        font-weight: 800;
+      }
+      .login-card p {
+        color: #bdc3c7;
+        font-size: 13px;
+        margin-bottom: 18px;
+      }
+      .login-field {
+        margin-bottom: 14px;
+      }
+      .login-field label {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        color: #ecf0f1;
+        margin-bottom: 6px;
+      }
+      .login-field input {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid #475569;
+        background: #17212b;
+        color: #fff;
+        font-size: 14px;
+        outline: none;
+      }
+      .login-field input:focus {
+        border-color: #f39c12;
+      }
+      .login-error {
+        color: #e74c3c;
+        font-size: 12px;
+        margin-bottom: 12px;
+        display: none;
+      }
+      .login-btn {
+        width: 100%;
+        padding: 10px;
+        border: none;
+        border-radius: 10px;
+        background: #f39c12;
+        color: #fff;
+        font-weight: 700;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      .login-btn:hover {
+        background: #d68910;
+      }
+      .kds-app {
+        display: none;
+      }
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 2px solid #2c3e50;
+        padding-bottom: 12px;
+        margin-bottom: 18px;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .header-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-left: auto;
+      }
+      .staff-badge {
+        font-size: 13px;
+        color: #f8fafc;
+        background: #243342;
+        border: 1px solid #3b4f63;
+        padding: 6px 12px;
+        border-radius: 10px;
+        font-weight: 600;
+      }
+      .btn-logout {
+        background: #e74c3c;
+        color: #fff;
+        border: none;
+        padding: 7px 12px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .btn-logout:hover {
+        background: #c0392b;
+      }
+      .stock-box {
+        background: #243342;
+        border: 1px solid #3b4f63;
+        padding: 14px 16px;
+        border-radius: 12px;
+        margin-bottom: 16px;
+      }
+      .stock-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+        flex-wrap: wrap;
+      }
+      .stock-title {
+        font-size: 13px;
+        color: #f1c40f;
+        font-weight: 700;
+      }
+      .stock-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .btn-restock-all {
+        background: rgba(39, 174, 96, 0.14);
+        color: #58d68d;
+        border: 1px solid #2ecc71;
+        padding: 7px 12px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        transition:
+          background 0.18s ease,
+          color 0.18s ease;
+      }
+      .btn-restock-all:hover {
+        background: #27ae60;
+        border-color: #27ae60;
+        color: #ffffff;
+      }
+      .stock-list {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        max-height: 78px;
+        overflow-y: auto;
+        padding-right: 4px;
+        scrollbar-width: thin;
+        scrollbar-color: #475569 #17212b;
+      }
+      .stock-list::-webkit-scrollbar {
+        width: 6px;
+      }
+      .stock-list::-webkit-scrollbar-track {
+        background: #17212b;
+        border-radius: 8px;
+      }
+      .stock-list::-webkit-scrollbar-thumb {
+        background: #475569;
+        border-radius: 8px;
+      }
+      .stock-list::-webkit-scrollbar-thumb:hover {
+        background: #64748b;
+      }
+      .toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 16px;
+        flex-wrap: wrap;
+      }
+      .filter-bar {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .search-bar {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .search-input {
+        background: #17212b;
+        color: white;
+        border: 1px solid #475569;
+        padding: 7px 12px;
+        border-radius: 8px;
+        font-size: 13px;
+        min-width: 190px;
+        outline: none;
+      }
+      .toolbar .search-input {
+        background: #243342;
+        padding: 8px 12px;
+      }
+      .search-input::placeholder {
+        color: #95a5a6;
+      }
+      .search-input:focus {
+        border-color: #3498db;
+      }
+      .btn-clear-filter {
+        background: #334155;
+        color: #ecf0f1;
+        border: 1px solid #475569;
+        padding: 8px 12px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .btn-clear-filter:hover {
+        background: #e74c3c;
+        border-color: #e74c3c;
+      }
+      .filter-btn {
+        background: #243342;
+        color: #ecf0f1;
+        border: 1px solid #3b4f63;
+        padding: 8px 14px;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 13px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+      .filter-btn:hover {
+        background: #334155;
+      }
+      .filter-btn.active {
+        background: #3498db;
+        border-color: #3498db;
+        color: white;
+      }
+      .filter-btn.active[data-filter="PENDING"] {
+        background: #2980b9;
+        border-color: #2980b9;
+      }
+      .filter-btn.active[data-filter="COOKING"] {
+        background: #d68910;
+        border-color: #d68910;
+      }
+      .empty-state {
+        grid-column: 1 / -1;
+        text-align: center;
+        padding: 36px 16px;
+        background: #243342;
+        border: 1px solid #3b4f63;
+        border-radius: 10px;
+        color: #bdc3c7;
+        font-size: 15px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 11px;
+        align-items: stretch;
+      }
+      @media (max-width: 1180px) {
+        .grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 840px) {
+        .grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 540px) {
+        .grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .ticket {
+        background: #ffffff;
+        color: #1e293b;
+        border-radius: 10px;
+        padding: 10px 11px;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+        border-top: 4px solid #3498db;
+        transition: all 0.2s ease;
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        height: 100%;
+        min-height: 134px;
+      }
+      .ticket.is-pending {
+        border-top-color: #3498db;
+      }
+      .ticket.is-cooking {
+        border-top-color: #f1c40f;
+      }
+      .ticket-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        border-bottom: 1.5px dashed #cbd5e1;
+        padding-bottom: 6px;
+        margin-bottom: 8px;
+        gap: 6px;
+      }
+      .ticket-table-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1px;
+        min-width: 0;
+      }
+      .ticket-table {
+        font-size: 15px;
+        font-weight: 800;
+        color: #184c78;
+        white-space: nowrap;
+        line-height: 1.2;
+        letter-spacing: -0.2px;
+      }
+      .dining-badge {
+        font-size: 11.5px;
+        font-weight: 700;
+        padding: 0;
+        border: none;
+        background: transparent;
+        white-space: nowrap;
+        line-height: 1.2;
+      }
+      .dining-badge.dine-in {
+        color: #334e68;
+      }
+      .dining-badge.takeaway {
+        color: #c2410c;
+      }
+      .ticket-time {
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #64748b;
+        white-space: nowrap;
+        margin-left: auto;
+        line-height: 1.2;
+      }
+      .ticket-body {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+      }
+      .item-row {
+        margin: 0;
+        font-size: 14.5px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .item-name-col {
+        flex: 1;
+        min-width: 0;
+        font-weight: 800;
+        color: #0f172a;
+        line-height: 1.3;
+        word-break: break-word;
+      }
+      .qty-badge {
+        background: #2980b9;
+        color: white;
+        padding: 2px 8px;
+        border-radius: 7px;
+        font-weight: 800;
+        font-size: 13.5px;
+        flex-shrink: 0;
+      }
+      .item-note {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #b91c1c;
+        background: #fee2e2;
+        padding: 3px 7px;
+        border-radius: 5px;
+        display: inline-block;
+        margin-top: 6px;
+        align-self: flex-start;
+        line-height: 1.25;
+      }
+      .action-group {
+        display: flex;
+        gap: 6px;
+        margin-top: auto;
+        padding-top: 8px;
+      }
+      .btn-act {
+        flex: 1;
+        padding: 7px 8px;
+        border: none;
+        border-radius: 7px;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+        color: white;
+      }
+      .btn-act:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+      .btn-cook {
+        background: #f39c12;
+      }
+      .btn-ready {
+        background: #27ae60;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="kdsLoginScreen" class="login-overlay">
+      <div class="login-card">
+        <h2>👨‍🍳 ĐĂNG NHẬP BẾP (KDS)</h2>
+        <div class="login-field">
+          <label>Tên đăng nhập</label>
+          <input id="kdsUsername" type="text" placeholder="VD: kitchen01" />
+        </div>
+        <div class="login-field">
+          <label>Mật khẩu</label>
+          <input
+            id="kdsPassword"
+            type="password"
+            placeholder="Nhập mật khẩu..."
+          />
+        </div>
+        <div id="kdsLoginError" class="login-error"></div>
+        <button type="button" class="login-btn" onclick="loginKds()">
+          Đăng nhập màn hình bếp
+        </button>
+      </div>
+    </div>
+
+    <div id="kdsApp" class="kds-app">
+      <div class="header">
+        <div>
+          <h2>👨‍🍳 BẾP & BAR — ĐIỀU PHỐI CHẾ BIẾN</h2>
+        </div>
+        <div class="header-right">
+          <span id="kdsStaffInfo" class="staff-badge">Bếp</span>
+          <button type="button" class="btn-logout" onclick="logoutKds()">
+            Đăng xuất
+          </button>
+        </div>
+      </div>
+
+      <div class="stock-box">
+        <div class="stock-header">
+          <div class="stock-title">
+            ⚠️ BÁO HẾT MÓN (<span id="stockOutCount">0 hết</span> /
+            <span id="stockTotalCount">0 món</span>):
+          </div>
+          <div class="stock-actions">
+            <button
+              type="button"
+              id="btnRestockAll"
+              class="btn-restock-all"
+              style="display: none"
+              onclick="restockAllOutItems()"
+            >
+              ↻ Mở lại tất cả (0)
+            </button>
+            <input
+              type="text"
+              id="searchStockDishInput"
+              class="search-input"
+              placeholder="🔍 Tìm món..."
+              oninput="renderStockButtons()"
+            />
+          </div>
+        </div>
+        <div id="stockControlList" class="stock-list"></div>
+      </div>
+
+      <div class="toolbar">
+        <div class="filter-bar" id="statusFilterBar">
+          <button
+            type="button"
+            class="filter-btn active"
+            data-filter="ALL"
+            onclick="setStatusFilter('ALL')"
+          >
+            Tất cả (<span id="countAll">0</span>)
+          </button>
+          <button
+            type="button"
+            class="filter-btn"
+            data-filter="PENDING"
+            onclick="setStatusFilter('PENDING')"
+          >
+            🔵 Chờ nấu (<span id="countPending">0</span>)
+          </button>
+          <button
+            type="button"
+            class="filter-btn"
+            data-filter="COOKING"
+            onclick="setStatusFilter('COOKING')"
+          >
+            🟡 Đang nấu (<span id="countCooking">0</span>)
+          </button>
+        </div>
+
+        <div class="search-bar">
+          <input
+            type="text"
+            id="searchDishInput"
+            class="search-input"
+            placeholder="🔍 Tìm món / ghi chú..."
+            oninput="handleSearchChange()"
+          />
+          <input
+            type="text"
+            id="searchOrderInput"
+            class="search-input"
+            placeholder="🪑 Tìm bàn (VD: t01, T02)..."
+            oninput="handleSearchChange()"
+          />
+          <button
+            type="button"
+            class="btn-clear-filter"
+            onclick="resetFilters()"
+          >
+            Xóa lọc
+          </button>
+        </div>
+      </div>
+
+      <div class="grid" id="ticketList"></div>
+    </div>
+
+    <script>
+      const KDS_SESSION_KEY = "vres_kds_session_v1";
+      let kdsSession = null;
+      let kdsStarted = false;
+
+      const socket = io({
+        transports: ["polling", "websocket"],
+        extraHeaders: {
+          "ngrok-skip-browser-warning": "true",
+        },
+      });
+
+      function resolveDiningType(item, fallbackType = "") {
+        const noteStr = String(item?.custom_notes || "").trim();
+        if (/^\[\s*mang\s*v[eề]\s*\]/i.test(noteStr)) {
+          return "TAKEAWAY";
+        }
+        if (/^\[\s*t[aạ]i\s*ch[oỗ]\s*\]/i.test(noteStr)) {
+          return "DINE_IN";
+        }
+        const raw = String(item?.dining_type || fallbackType || "")
+          .trim()
+          .toUpperCase();
+        if (raw === "TAKEAWAY" || raw === "TAKE_AWAY" || raw === "MANG_VE") {
+          return "TAKEAWAY";
+        }
+        return "DINE_IN";
+      }
+
+      function cleanDisplayNote(rawNote) {
+        return String(rawNote || "")
+          .replace(/^\[\s*(mang\s*v[eề]|t[aạ]i\s*ch[oỗ])\s*\]\s*/i, "")
+          .trim();
+      }
+
+      function getSavedKdsSession() {
+        try {
+          const raw = sessionStorage.getItem(KDS_SESSION_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function applyKdsAuthView(session) {
+        kdsSession = session;
+        const loginEl = document.getElementById("kdsLoginScreen");
+        const appEl = document.getElementById("kdsApp");
+        if (session && session.username) {
+          loginEl.style.display = "none";
+          appEl.style.display = "block";
+          document.getElementById("kdsStaffInfo").innerText =
+            `Tài khoản: ${session.username} (${session.role || "KITCHEN"})`;
+          socket.emit("join:room", "kitchen_room");
+          if (!kdsStarted) {
+            kdsStarted = true;
+            setInterval(() => {
+              document.querySelectorAll(".ticket").forEach((ticket) => {
+                if (ticket.dataset.status !== "COOKING") return;
+                let orderIds = [];
+                try {
+                  orderIds = JSON.parse(ticket.dataset.orderIds || "[]");
+                } catch (e) {}
+                const startMs = getOrInitCookingStart(
+                  orderIds,
+                  ticket.dataset.groupKey,
+                );
+                const elapsed = formatElapsed(startMs);
+                const timerEl = ticket.querySelector(".ticket-time");
+                if (timerEl) {
+                  timerEl.innerText = elapsed.text;
+                  if (elapsed.isLate) timerEl.style.color = "#E74C3C";
+                }
+              });
+            }, 1000);
+            setInterval(() => {
+              if (kdsSession) loadKitchenMenuStock();
+            }, 10000);
+          }
+          loadKitchenMenuStock();
+          loadActiveTickets();
+        } else {
+          loginEl.style.display = "flex";
+          appEl.style.display = "none";
+        }
+      }
+
+      async function loginKds() {
+        const username = (
+          document.getElementById("kdsUsername").value || ""
+        ).trim();
+        const password = (
+          document.getElementById("kdsPassword").value || ""
+        ).trim();
+        const errEl = document.getElementById("kdsLoginError");
+        errEl.style.display = "none";
+
+        if (!username || !password) {
+          errEl.innerText = "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.";
+          errEl.style.display = "block";
+          return;
+        }
+
+        try {
+          const res = await fetch("/api/admin/login", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "ngrok-skip-browser-warning": "true",
+            },
+            body: JSON.stringify({ username, password }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.message || "Sai tài khoản hoặc mật khẩu");
+          }
+          const role = String(data.user?.role || "")
+            .trim()
+            .toUpperCase();
+          if (!["ADMIN", "STAFF", "KITCHEN", "BEP", "CHEF"].includes(role)) {
+            throw new Error(
+              "Truy cập bị từ chối! Chỉ admin/nhân viên/bếp mới được vào trang này.",
+            );
+          }
+          const sessionData = {
+            username: data.user?.username || username,
+            role: role || "KITCHEN",
+            token: data.token || "",
+          };
+          sessionStorage.setItem(KDS_SESSION_KEY, JSON.stringify(sessionData));
+          applyKdsAuthView(sessionData);
+        } catch (err) {
+          errEl.innerText = err.message;
+          errEl.style.display = "block";
+        }
+      }
+
+      function logoutKds() {
+        sessionStorage.removeItem(KDS_SESSION_KEY);
+        applyKdsAuthView(null);
+      }
+
+      socket.on("connect", () => {
+        if (!kdsSession) return;
+        socket.emit("join:room", "kitchen_room");
+        loadActiveTickets();
+        loadKitchenMenuStock();
+      });
+
+      const activeItemsMap = new Map();
+      const COOKING_TIMERS_KEY = "vres_kds_cooking_starts_v1";
+      const COOKING_BATCHES_KEY = "vres_kds_cooking_batches_v1";
+      let currentStatusFilter = "ALL";
+      let dishQuery = "";
+      let orderQuery = "";
+      let menuItemsCache = [];
+
+      function loadCookingStartMap() {
+        try {
+          const raw = sessionStorage.getItem(COOKING_TIMERS_KEY);
+          const obj = raw ? JSON.parse(raw) : {};
+          return new Map(Object.entries(obj).map(([k, v]) => [k, Number(v)]));
+        } catch (e) {
+          return new Map();
+        }
+      }
+
+      function saveCookingStartMap() {
+        try {
+          const obj = Object.fromEntries(cookingStartTimes.entries());
+          sessionStorage.setItem(COOKING_TIMERS_KEY, JSON.stringify(obj));
+        } catch (e) {}
+      }
+
+      function loadCookingBatchMap() {
+        try {
+          const raw = sessionStorage.getItem(COOKING_BATCHES_KEY);
+          const obj = raw ? JSON.parse(raw) : {};
+          return new Map(Object.entries(obj));
+        } catch (e) {
+          return new Map();
+        }
+      }
+
+      function saveCookingBatchMap() {
+        try {
+          const obj = Object.fromEntries(cookingBatches.entries());
+          sessionStorage.setItem(COOKING_BATCHES_KEY, JSON.stringify(obj));
+        } catch (e) {}
+      }
+
+      const cookingStartTimes = loadCookingStartMap();
+      const cookingBatches = loadCookingBatchMap();
+
+      function getDishSignature(item) {
+        const diningType = resolveDiningType(item);
+        const normalizedNote = cleanDisplayNote(
+          item.custom_notes,
+        ).toLowerCase();
+        const normalizedName = String(item.name || "")
+          .trim()
+          .toLowerCase();
+        return `${item.table_id}__${diningType}__${normalizedName}__${normalizedNote}`;
+      }
+
+      function hasAnyCookingForDish(item, excludeOrderIds = new Set()) {
+        const sig = getDishSignature(item);
+        for (const [id, activeItem] of activeItemsMap.entries()) {
+          if (excludeOrderIds.has(id)) continue;
+          if (
+            activeItem.status === "COOKING" &&
+            getDishSignature(activeItem) === sig
+          ) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function buildTicketGroupKey(item, status) {
+        const sig = getDishSignature(item);
+        if (status === "COOKING") {
+          const batchId =
+            cookingBatches.get(`order_${item.id}`) || `single_${item.id}`;
+          return `${sig}__COOKING__${batchId}`;
+        }
+        return `${sig}__PENDING`;
+      }
+
+      function cleanupStaleCookingTimers() {
+        const validOrderKeys = new Set();
+        const validGroupKeys = new Set();
+
+        activeItemsMap.forEach((item) => {
+          if (item.status === "READY") return;
+          const status = item.status === "COOKING" ? "COOKING" : "PENDING";
+          const groupKey = buildTicketGroupKey(item, status);
+
+          validOrderKeys.add(`order_${item.id}`);
+          validGroupKeys.add(groupKey);
+        });
+
+        let timerChanged = false;
+        for (const key of Array.from(cookingStartTimes.keys())) {
+          if (!validOrderKeys.has(key) && !validGroupKeys.has(key)) {
+            cookingStartTimes.delete(key);
+            timerChanged = true;
+          }
+        }
+        if (timerChanged) {
+          saveCookingStartMap();
+        }
+
+        let batchChanged = false;
+        for (const key of Array.from(cookingBatches.keys())) {
+          if (!validOrderKeys.has(key)) {
+            cookingBatches.delete(key);
+            batchChanged = true;
+          }
+        }
+        if (batchChanged) {
+          saveCookingBatchMap();
+        }
+      }
+
+      function setStatusFilter(filter) {
+        currentStatusFilter = filter;
+        document.querySelectorAll(".filter-btn").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.filter === filter);
+        });
+        renderAllTickets();
+      }
+
+      function handleSearchChange() {
+        dishQuery = (document.getElementById("searchDishInput").value || "")
+          .trim()
+          .toLowerCase();
+        orderQuery = (document.getElementById("searchOrderInput").value || "")
+          .trim()
+          .toLowerCase();
+        renderAllTickets();
+      }
+
+      function resetFilters() {
+        currentStatusFilter = "ALL";
+        dishQuery = "";
+        orderQuery = "";
+        document.getElementById("searchDishInput").value = "";
+        document.getElementById("searchOrderInput").value = "";
+        document.querySelectorAll(".filter-btn").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.filter === "ALL");
+        });
+        renderAllTickets();
+      }
+
+      function getTableCode(tableNumber, tableId) {
+        const raw = String(tableNumber || tableId || "").trim();
+        const codeMatch = raw.match(/([a-zA-Z]?\d+)/);
+        if (codeMatch) {
+          const token = codeMatch[1].toUpperCase();
+          return /^\d+$/.test(token) ? `T${token.padStart(2, "0")}` : token;
+        }
+        return raw
+          .replace(/^bàn\s*/i, "")
+          .trim()
+          .toUpperCase();
+      }
+
+      function formatBanTCode(tableNumber, tableId) {
+        const code = getTableCode(tableNumber, tableId);
+        return code ? `Bàn ${code}` : "Bàn";
+      }
+
+      function formatElapsed(startMs) {
+        const diffSec = Math.max(0, Math.floor((Date.now() - startMs) / 1000));
+        const mins = String(Math.floor(diffSec / 60)).padStart(2, "0");
+        const secs = String(diffSec % 60).padStart(2, "0");
+        return { text: `⏱ Đã nấu: ${mins}:${secs}`, isLate: diffSec >= 600 };
+      }
+
+      function getOrInitCookingStart(orderIds, fallbackKey) {
+        const ids = Array.isArray(orderIds) ? orderIds : [];
+        let earliest = null;
+
+        ids.forEach((id) => {
+          const k = `order_${id}`;
+          if (cookingStartTimes.has(k)) {
+            const ts = cookingStartTimes.get(k);
+            if (earliest === null || ts < earliest) earliest = ts;
+          }
+        });
+
+        if (earliest !== null) return earliest;
+        if (fallbackKey && cookingStartTimes.has(fallbackKey)) {
+          return cookingStartTimes.get(fallbackKey);
+        }
+
+        const nowMs = Date.now();
+        ids.forEach((id) => cookingStartTimes.set(`order_${id}`, nowMs));
+        if (fallbackKey) cookingStartTimes.set(fallbackKey, nowMs);
+        saveCookingStartMap();
+        return nowMs;
+      }
+
+      function renderAllTickets() {
+        const container = document.getElementById("ticketList");
+        container.innerHTML = "";
+
+        const grouped = {};
+        activeItemsMap.forEach((item) => {
+          if (item.status === "READY") return;
+          const status = item.status === "COOKING" ? "COOKING" : "PENDING";
+          const diningType = resolveDiningType(item);
+          const displayNote = cleanDisplayNote(item.custom_notes);
+          const groupKey = buildTicketGroupKey(item, status);
+
+          if (!grouped[groupKey]) {
+            grouped[groupKey] = {
+              groupKey,
+              table_id: item.table_id,
+              table_number: item.table_number || item.table_id,
+              dining_type: diningType,
+              name: item.name,
+              custom_notes: displayNote,
+              status,
+              total_qty: 0,
+              order_ids: [],
+            };
+          }
+          grouped[groupKey].total_qty += Number(item.quantity);
+          grouped[groupKey].order_ids.push(item.id);
+        });
+
+        const allTickets = Object.values(grouped);
+        const pendingCount = allTickets.filter(
+          (t) => t.status === "PENDING",
+        ).length;
+        const cookingCount = allTickets.filter(
+          (t) => t.status === "COOKING",
+        ).length;
+
+        document.getElementById("countAll").innerText = allTickets.length;
+        document.getElementById("countPending").innerText = pendingCount;
+        document.getElementById("countCooking").innerText = cookingCount;
+
+        const visibleTickets = allTickets.filter((ticket) => {
+          if (
+            currentStatusFilter !== "ALL" &&
+            ticket.status !== currentStatusFilter
+          ) {
+            return false;
+          }
+
+          if (dishQuery) {
+            const diningLabel =
+              ticket.dining_type === "TAKEAWAY" ? "mang ve" : "tai cho";
+            const dishHaystack =
+              `${ticket.name || ""} ${ticket.custom_notes || ""} ${diningLabel}`.toLowerCase();
+            if (!dishHaystack.includes(dishQuery)) {
+              return false;
+            }
+          }
+
+          if (orderQuery) {
+            const tableCode = getTableCode(
+              ticket.table_number,
+              ticket.table_id,
+            ).toLowerCase();
+            if (!tableCode.includes(orderQuery)) {
+              return false;
+            }
+          }
+
+          return true;
+        });
+
+        if (visibleTickets.length === 0) {
+          const hasSearchOrFilter =
+            currentStatusFilter !== "ALL" || dishQuery || orderQuery;
+          const emptyMsg =
+            allTickets.length === 0
+              ? "Hiện chưa có món nào cần chế biến."
+              : hasSearchOrFilter
+                ? "Không tìm thấy vé phù hợp với bộ lọc hoặc từ khóa."
+                : "Không có vé nào ở trạng thái đang lọc.";
+          container.innerHTML = `<div class="empty-state">${emptyMsg}</div>`;
+          return;
+        }
+
+        visibleTickets.forEach((ticket) => {
+          const ticketEl = document.createElement("div");
+          const isCooking = ticket.status === "COOKING";
+          ticketEl.className = `ticket ${isCooking ? "is-cooking" : "is-pending"}`;
+          ticketEl.dataset.groupKey = ticket.groupKey;
+          ticketEl.dataset.status = ticket.status;
+          ticketEl.dataset.orderIds = JSON.stringify(ticket.order_ids);
+
+          let timeLabel = "⏱ Chờ nấu";
+          let timeColor = "#2980b9";
+
+          if (isCooking) {
+            timeColor = "#b7791f";
+            const startMs = getOrInitCookingStart(
+              ticket.order_ids,
+              ticket.groupKey,
+            );
+            const elapsed = formatElapsed(startMs);
+            timeLabel = elapsed.text;
+            if (elapsed.isLate) timeColor = "#E74C3C";
+          }
+
+          const orderIdsJson = JSON.stringify(ticket.order_ids);
+          const displayTable = formatBanTCode(
+            ticket.table_number,
+            ticket.table_id,
+          ).toUpperCase();
+          const isTakeaway = ticket.dining_type === "TAKEAWAY";
+          const diningTagHtml = isTakeaway
+            ? `<span class="dining-badge takeaway">[Mang về]</span>`
+            : `<span class="dining-badge dine-in">[Tại chỗ]</span>`;
+
+          ticketEl.innerHTML = `
+            <div class="ticket-header">
+              <div class="ticket-table-wrap">
+                <span class="ticket-table">${displayTable}</span>
+                ${diningTagHtml}
+              </div>
+              <span class="ticket-time" style="color:${timeColor}">${timeLabel}</span>
+            </div>
+            <div class="ticket-body">
+              <div class="item-row">
+                <b class="item-name-col">${ticket.name}</b>
+                <span class="qty-badge">x${ticket.total_qty}</span>
+              </div>
+              ${ticket.custom_notes ? `<div class="item-note">Ghi chú: ${ticket.custom_notes}</div>` : ""}
+            </div>
+            <div class="action-group">
+              <button type="button" class="btn-act btn-cook" ${isCooking ? "disabled" : ""} onclick='changeStatus(${orderIdsJson}, "${ticket.table_id}", "COOKING")'>Đang Nấu</button>
+              <button type="button" class="btn-act btn-ready" ${!isCooking ? "disabled" : ""} onclick='changeStatus(${orderIdsJson}, "${ticket.table_id}", "READY", this)'>Xong</button>
+            </div>
+          `;
+          container.appendChild(ticketEl);
+        });
+      }
+
+      socket.on("kds:new_order", (data) => {
+        if (!kdsSession) return;
+        playBeep();
+        (data.items || []).forEach((item) => {
+          const resolvedType = resolveDiningType(item, data.dining_type);
+          activeItemsMap.set(item.id, {
+            ...item,
+            table_number: data.table_number || item.table_number,
+            dining_type: resolvedType,
+            status: "PENDING",
+          });
+        });
+        renderAllTickets();
+      });
+
+      socket.on("kds:table_changed", () => {
+        if (!kdsSession) return;
+        loadActiveTickets();
+      });
+
+      socket.on("table:order_synced", () => {
+        if (!kdsSession) return;
+        loadActiveTickets();
+      });
+
+      socket.on("payment:success", () => {
+        if (!kdsSession) return;
+        loadActiveTickets();
+      });
+
+      socket.on("menu:availability_changed", () => {
+        if (!kdsSession) return;
+        loadKitchenMenuStock();
+      });
+
+      function changeStatus(orderIds, tableId, status, btnEl) {
+        if (status === "READY") {
+          const allCooking = orderIds.every((id) => {
+            const item = activeItemsMap.get(id);
+            return item && item.status === "COOKING";
+          });
+          if (!allCooking) {
+            alert("Hãy bấm Đang Nấu trước khi bấm Xong!");
+            return;
+          }
+        }
+
+        const nowMs = Date.now();
+        const selectedSet = new Set(orderIds);
+        const ticketCard = btnEl ? btnEl.closest(".ticket") : null;
+        const oldGroupKey = ticketCard ? ticketCard.dataset.groupKey : null;
+
+        const sharedBatchId = `batch_${nowMs}_${Math.random().toString(36).slice(2, 7)}`;
+
+        orderIds.forEach((orderId, idx) => {
+          socket.emit("kds:update_status", {
+            order_id: orderId,
+            table_id: tableId,
+            status,
+          });
+
+          const existing = activeItemsMap.get(orderId);
+
+          if (status === "COOKING") {
+            const alreadyCookingOtherPart = existing
+              ? hasAnyCookingForDish(existing, selectedSet)
+              : false;
+
+            const itemBatchId = alreadyCookingOtherPart
+              ? `late_${nowMs}_${orderId}_${idx}`
+              : sharedBatchId;
+
+            cookingStartTimes.set(`order_${orderId}`, nowMs);
+            cookingBatches.set(`order_${orderId}`, itemBatchId);
+          } else if (status === "READY") {
+            cookingStartTimes.delete(`order_${orderId}`);
+            cookingBatches.delete(`order_${orderId}`);
+          }
+
+          if (existing) {
+            if (status === "READY") {
+              activeItemsMap.delete(orderId);
+            } else {
+              existing.status = status;
+              activeItemsMap.set(orderId, existing);
+            }
+          }
+        });
+
+        if (status === "READY" && oldGroupKey) {
+          cookingStartTimes.delete(oldGroupKey);
+        }
+
+        if (status === "COOKING" || status === "READY") {
+          saveCookingStartMap();
+          saveCookingBatchMap();
+        }
+
+        if (status === "READY" && ticketCard) {
+          ticketCard.style.borderTopColor = "#27AE60";
+          ticketCard.style.opacity = "0.6";
+          setTimeout(() => renderAllTickets(), 1200);
+          return;
+        }
+        renderAllTickets();
+      }
+
+      async function loadActiveTickets() {
+        try {
+          const res = await fetch("/api/orders/active", {
+            headers: { "ngrok-skip-browser-warning": "true" },
+          });
+          const data = await res.json();
+          activeItemsMap.clear();
+          (data.items || []).forEach((item) => {
+            activeItemsMap.set(item.id, {
+              ...item,
+              dining_type: resolveDiningType(item),
+            });
+          });
+          cleanupStaleCookingTimers();
+          renderAllTickets();
+        } catch (err) {
+          console.error("Lỗi tải danh sách vé KDS:", err);
+        }
+      }
+
+      function playBeep() {
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = ctx.createOscillator();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(800, ctx.currentTime);
+          osc.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.2);
+        } catch (e) {}
+      }
+
+      async function restockAllOutItems() {
+        const outItems = menuItemsCache.filter((m) => !m.is_available);
+        if (outItems.length === 0) return;
+
+        await Promise.all(
+          outItems.map((item) =>
+            fetch(`/api/menu/${item.id}/availability`, {
+              method: "PATCH",
+              headers: {
+                "Content-Type": "application/json",
+                "ngrok-skip-browser-warning": "true",
+              },
+              body: JSON.stringify({ is_available: true }),
+            }),
+          ),
+        );
+        loadKitchenMenuStock();
+      }
+
+      function renderStockButtons() {
+        const wrap = document.getElementById("stockControlList");
+        const btnRestockAll = document.getElementById("btnRestockAll");
+        const outCountEl = document.getElementById("stockOutCount");
+        const totalCountEl = document.getElementById("stockTotalCount");
+        const query = (
+          document.getElementById("searchStockDishInput")?.value || ""
+        )
+          .trim()
+          .toLowerCase();
+
+        const outItems = menuItemsCache.filter((m) => !m.is_available);
+        outCountEl.innerText = `${outItems.length} hết`;
+        totalCountEl.innerText = `${menuItemsCache.length} món`;
+
+        if (btnRestockAll) {
+          btnRestockAll.style.display =
+            outItems.length > 0 ? "inline-block" : "none";
+          btnRestockAll.innerText = `↻ Mở lại tất cả (${outItems.length})`;
+        }
+
+        const filteredMenu = menuItemsCache
+          .filter((item) => {
+            if (!query) return true;
+            return String(item.name || "")
+              .toLowerCase()
+              .includes(query);
+          })
+          .sort(
+            (a, b) =>
+              Number(Boolean(a.is_available)) - Number(Boolean(b.is_available)),
+          );
+
+        wrap.innerHTML = "";
+
+        if (filteredMenu.length === 0) {
+          wrap.innerHTML = `<span style="font-size:12px; color:#95a5a6;">Không tìm thấy món nào.</span>`;
+          return;
+        }
+
+        filteredMenu.forEach((item) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.style.cssText = `padding:6px 12px; border:none; border-radius:8px; cursor:pointer; font-weight:600; font-size:12px; color:white; background:${item.is_available ? "#27AE60" : "#E74C3C"}`;
+          btn.innerText = item.is_available
+            ? `✅ ${item.name}`
+            : `🚫 Hết: ${item.name}`;
+          btn.onclick = async () => {
+            await fetch(`/api/menu/${item.id}/availability`, {
+              method: "PATCH",
+              headers: {
+                "Content-Type": "application/json",
+                "ngrok-skip-browser-warning": "true",
+              },
+              body: JSON.stringify({ is_available: !item.is_available }),
+            });
+            loadKitchenMenuStock();
+          };
+          wrap.appendChild(btn);
+        });
+      }
+
+      async function loadKitchenMenuStock() {
+        try {
+          const res = await fetch("/api/menu", {
+            headers: { "ngrok-skip-browser-warning": "true" },
+          });
+          const data = await res.json();
+          menuItemsCache = data.menu || [];
+          renderStockButtons();
+        } catch (err) {
+          console.error("Lỗi tải danh sách món KDS:", err);
+        }
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && kdsSession) {
+          loadKitchenMenuStock();
+          loadActiveTickets();
+        }
+      });
+
+      applyKdsAuthView(getSavedKdsSession());
+    </script>
+  </body>
+</html>

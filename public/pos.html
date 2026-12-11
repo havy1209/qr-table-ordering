@@ -1,0 +1,1374 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>POS Phục Vụ — Sơ Đồ Bàn & Điều Phối</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --primary: #e67e22;
+        --primary-dark: #d35400;
+        --bg-body: #1c2833;
+        --surface: #243342;
+        --surface-elevated: #2c3e50;
+        --border: #3b4f63;
+        --text-main: #ffffff;
+        --text-muted: #bdc3c7;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family:
+          "Inter",
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        background: var(--bg-body);
+        color: var(--text-main);
+        min-height: 100vh;
+      }
+
+      .login-overlay {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .login-card {
+        width: 100%;
+        max-width: 390px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 26px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      }
+      .login-card h2 {
+        color: var(--primary);
+        margin-bottom: 6px;
+        font-size: 20px;
+        font-weight: 800;
+      }
+      .login-card p {
+        color: var(--text-muted);
+        font-size: 13px;
+        margin-bottom: 18px;
+      }
+      .login-field {
+        margin-bottom: 14px;
+      }
+      .login-field label {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--text-main);
+        margin-bottom: 6px;
+      }
+      .login-field input {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid #475569;
+        background: #17212b;
+        color: #fff;
+        font-size: 14px;
+        outline: none;
+      }
+      .login-field input:focus {
+        border-color: var(--primary);
+      }
+      .login-error {
+        color: #e74c3c;
+        font-size: 12px;
+        margin-bottom: 12px;
+        display: none;
+      }
+      .pos-shell {
+        display: none;
+        min-height: 100vh;
+        width: 100%;
+      }
+      .pos-shell.active {
+        display: flex;
+      }
+
+      .main-area {
+        flex: 1;
+        padding: 18px 22px;
+        overflow-y: auto;
+        height: 100vh;
+      }
+
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 2px solid var(--surface-elevated);
+        padding-bottom: 12px;
+        margin-bottom: 18px;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      .header-left {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      .title-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-left: auto;
+      }
+      .staff-badge {
+        font-size: 13px;
+        color: #f8fafc;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        padding: 6px 12px;
+        border-radius: 10px;
+        font-weight: 600;
+      }
+
+      .toolbar {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        padding: 16px 22px;
+        border-radius: 16px;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+      }
+      .toolbar-selects {
+        flex: 1;
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        justify-content: flex-start;
+        flex-wrap: wrap;
+      }
+      .toolbar-label {
+        font-size: 14.5px;
+        font-weight: 700;
+        color: var(--text-main);
+        white-space: nowrap;
+      }
+      .toolbar-arrow {
+        font-size: 16px;
+        color: #e67e22;
+        font-weight: 800;
+      }
+      .toolbar-selects select {
+        flex: 1;
+        min-width: 195px;
+        max-width: 255px;
+        height: 44px;
+        padding: 0 14px;
+        border-radius: 12px;
+        border: 1px solid #475569;
+        background: #17212b;
+        color: #f8fafc;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .toolbar-selects select:hover {
+        border-color: #64748b;
+      }
+
+      .toolbar-actions-col {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        width: 144px;
+        flex-shrink: 0;
+      }
+      .toolbar-actions-col button {
+        width: 100%;
+        height: 38px;
+        padding: 0 14px;
+        border-radius: 10px;
+        font-size: 13.5px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .zone-tabs {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 18px;
+      }
+      .zone-tab {
+        background: var(--surface);
+        color: #cbd5e1;
+        border: 1px solid var(--border);
+        padding: 8px 16px;
+        border-radius: 20px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: 0.15s;
+      }
+      .zone-tab:hover {
+        border-color: #e67e22;
+        color: #ffffff;
+      }
+      .zone-tab.active {
+        background: #e67e22;
+        border-color: #e67e22;
+        color: #ffffff;
+      }
+
+      .zone-block {
+        background: rgba(36, 51, 66, 0.55);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 16px 18px;
+        margin-bottom: 20px;
+      }
+      .zone-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-bottom: 10px;
+        margin-bottom: 14px;
+        border-bottom: 1px solid var(--border);
+      }
+      .zone-title {
+        font-size: 15px;
+        font-weight: 800;
+        color: #f39c12;
+        letter-spacing: 0.4px;
+        text-transform: uppercase;
+      }
+      .zone-stat {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #cbd5e1;
+        background: #17212b;
+        padding: 4px 12px;
+        border-radius: 14px;
+        border: 1px solid var(--border);
+      }
+
+      select,
+      input[type="text"],
+      input[type="number"] {
+        padding: 9px 14px;
+        border-radius: 10px;
+        border: 1px solid #475569;
+        background: #17212b;
+        color: white;
+        font-family: inherit;
+        font-size: 13px;
+        outline: none;
+        transition: border-color 0.2s;
+      }
+      select:focus,
+      input[type="text"]:focus,
+      input[type="number"]:focus {
+        border-color: var(--primary);
+      }
+
+      button {
+        padding: 9px 14px;
+        border: none;
+        border-radius: 10px;
+        font-family: inherit;
+        font-weight: 700;
+        font-size: 13px;
+        cursor: pointer;
+        color: white;
+        transition: background 0.18s;
+      }
+      .btn-primary {
+        background: #e67e22;
+        color: #ffffff;
+      }
+      .btn-primary:hover {
+        background: #d35400;
+      }
+      .btn-dark {
+        background: #2980b9;
+        color: #ffffff;
+      }
+      .btn-dark:hover {
+        background: #1f6391;
+      }
+      .btn-warn {
+        background: #e67e22;
+        color: #ffffff;
+      }
+      .btn-warn:hover {
+        background: #d35400;
+      }
+      .btn-ok {
+        background: #27ae60;
+      }
+      .btn-ok:hover {
+        background: #219150;
+      }
+      .btn-danger {
+        background: #e74c3c;
+        color: #ffffff;
+        padding: 7px 12px;
+        border-radius: 8px;
+        font-size: 12px;
+      }
+      .btn-danger:hover {
+        background: #c0392b;
+      }
+      .btn-refresh-chat {
+        background: #334155;
+        color: #f8fafc;
+        border: 1px solid #475569;
+        padding: 5px 10px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .btn-refresh-chat:hover {
+        background: #475569;
+      }
+
+      .table-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+        gap: 14px;
+      }
+
+      .table-card {
+        background: #ecf0f1;
+        color: #2c3e50;
+        border-radius: 10px;
+        padding: 15px;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+        border-top: 8px solid #95a5a6;
+        cursor: pointer;
+        transition: transform 0.18s;
+      }
+      .table-card:hover {
+        transform: translateY(-2px);
+      }
+      .table-card.EMPTY {
+        border-top-color: #95a5a6;
+      }
+      .table-card.OCCUPIED {
+        border-top-color: #e67e22;
+      }
+      .table-card.BILLING {
+        border-top-color: #e74c3c;
+      }
+      .table-card.selected {
+        outline: 3px solid #e67e22;
+        transform: translateY(-2px);
+      }
+
+      .card-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px dashed #bdc3c7;
+        padding-bottom: 8px;
+        margin-bottom: 10px;
+        gap: 6px;
+      }
+
+      .table-name {
+        font-size: 18px;
+        font-weight: 800;
+        color: #184c78;
+      }
+
+      .badge {
+        padding: 3px 9px;
+        border-radius: 12px;
+        font-size: 11px;
+        font-weight: 700;
+        color: white;
+        white-space: nowrap;
+      }
+      .EMPTY .badge {
+        background: #7f8c8d;
+      }
+      .OCCUPIED .badge {
+        background: #e67e22;
+      }
+      .BILLING .badge {
+        background: #e74c3c;
+      }
+
+      .table-zone {
+        font-size: 12px;
+        color: #7f8c8d;
+      }
+      .table-total {
+        margin-top: 10px;
+        font-size: 15px;
+        font-weight: 800;
+        color: #2c3e50;
+      }
+
+      .sidebar {
+        width: 390px;
+        background: var(--surface);
+        border-left: 2px solid var(--surface-elevated);
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+      }
+
+      .panel-box {
+        padding: 16px;
+        border-bottom: 2px solid var(--surface-elevated);
+        max-height: 55%;
+        overflow-y: auto;
+      }
+
+      .bill-group {
+        margin-bottom: 10px;
+        padding: 8px 10px;
+        background: var(--bg-body);
+        border-radius: 8px;
+        border: 1px solid var(--border);
+      }
+
+      .bill-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 700;
+        color: #f39c12;
+        margin-bottom: 6px;
+      }
+
+      .bill-select-actions {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 6px;
+      }
+      .btn-bill-mini {
+        background: #334155;
+        color: #e2e8f0;
+        border: 1px solid #475569;
+        padding: 3px 8px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .btn-bill-mini:hover {
+        background: #475569;
+        color: #ffffff;
+      }
+
+      .bill-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        padding: 7px 0;
+        border-bottom: 1px dashed var(--border);
+        font-size: 13px;
+        gap: 8px;
+      }
+      .bill-row:last-child {
+        border-bottom: none;
+      }
+
+      .pos-item-meta {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 3px;
+      }
+      .pos-dining-tag {
+        display: inline-block;
+        font-size: 10.5px;
+        font-weight: 600;
+        padding: 1px 6px;
+        border-radius: 5px;
+      }
+      .pos-dining-tag.takeaway {
+        background: rgba(230, 126, 34, 0.16);
+        color: #f59e0b;
+      }
+      .pos-dining-tag.dine-in {
+        background: rgba(148, 163, 184, 0.14);
+        color: #cbd5e1;
+      }
+      .pos-item-note {
+        font-size: 11px;
+        color: #f39c12;
+      }
+
+      .chat-box {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        padding: 16px;
+        overflow: hidden;
+      }
+
+      .chat-box-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .staff-call-banner {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        background: #d35400;
+        color: #ffffff;
+        padding: 10px 14px;
+        border-radius: 10px;
+        margin-top: 10px;
+        font-size: 13px;
+        font-weight: 700;
+        box-shadow: 0 4px 12px rgba(211, 84, 0, 0.35);
+      }
+      .staff-call-banner.show {
+        display: flex;
+      }
+      .btn-dismiss-call {
+        background: rgba(255, 255, 255, 0.2);
+        color: #ffffff;
+        border: none;
+        border-radius: 6px;
+        padding: 3px 8px;
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      .chat-messages {
+        flex: 1;
+        overflow-y: auto;
+        background: var(--bg-body);
+        border: 1px solid var(--border);
+        padding: 12px;
+        border-radius: 10px;
+        margin: 10px 0;
+        font-size: 13px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .msg {
+        padding: 8px 12px;
+        border-radius: 10px;
+        max-width: 86%;
+        line-height: 1.4;
+        word-break: break-word;
+      }
+      .msg.CUSTOMER {
+        background: #2980b9;
+        color: white;
+        align-self: flex-start;
+      }
+      .msg.STAFF {
+        background: #27ae60;
+        color: white;
+        align-self: flex-end;
+        text-align: right;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="posLoginScreen" class="login-overlay">
+      <div class="login-card">
+        <h2>🖥️ ĐĂNG NHẬP POS STAFF</h2>
+        <div class="login-field">
+          <label>Tên đăng nhập</label>
+          <input
+            id="posUsername"
+            type="text"
+            placeholder="Nhập tài khoản nhân sự..."
+          />
+        </div>
+        <div class="login-field">
+          <label>Mật khẩu</label>
+          <input
+            id="posPassword"
+            type="password"
+            placeholder="Nhập mật khẩu..."
+          />
+        </div>
+        <div id="posLoginError" class="login-error"></div>
+        <button
+          type="button"
+          class="btn-primary"
+          style="width: 100%"
+          onclick="loginPos()"
+        >
+          Đăng nhập màn hình nhân viên
+        </button>
+      </div>
+    </div>
+
+    <div id="posShell" class="pos-shell">
+      <div class="main-area">
+        <div class="header">
+          <div class="header-left">
+            <div class="title-row">
+              <h2>💁‍♀️ POS PHỤC VỤ — SƠ ĐỒ BÀN & ĐIỀU PHỐI</h2>
+            </div>
+          </div>
+          <div class="header-actions">
+            <span id="posStaffInfo" class="staff-badge">Nhân sự</span>
+            <button type="button" class="btn-danger" onclick="logoutPos()">
+              Đăng xuất
+            </button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="toolbar-selects">
+            <span class="toolbar-label">Gộp / Chuyển bàn:</span>
+            <select id="srcTable"></select>
+            <span class="toolbar-arrow">➔</span>
+            <select id="tgtTable"></select>
+          </div>
+          <div class="toolbar-actions-col">
+            <button class="btn-primary" onclick="mergeTables()">Gộp bàn</button>
+            <button class="btn-dark" onclick="transferTable()">
+              Chuyển bàn
+            </button>
+          </div>
+        </div>
+
+        <div class="zone-tabs" id="zoneTabs"></div>
+        <div id="zonesContainer"></div>
+      </div>
+
+      <div class="sidebar">
+        <div class="panel-box">
+          <h3 id="selectedTableTitle">📋 Chọn bàn để xem & Tách Bill</h3>
+          <div
+            id="tableItemsList"
+            style="margin: 10px 0; font-size: 13px; color: #bdc3c7"
+          >
+            Chưa chọn bàn nào.
+          </div>
+          <button
+            class="btn-warn"
+            id="btnSplitBill"
+            style="display: none; width: 100%"
+            onclick="splitSelectedItems()"
+          >
+            Tách các món/ly đã chọn ra Bill mới
+          </button>
+        </div>
+
+        <div class="chat-box">
+          <div class="chat-box-header">
+            <h3>💬 Live Chat Hỗ Trợ Bàn</h3>
+            <button
+              type="button"
+              class="btn-refresh-chat"
+              onclick="clearPosChatHistory()"
+              title="Xóa lịch sử chat hiện tại"
+            >
+              🔄 Làm mới
+            </button>
+          </div>
+          <div id="staffCallAlertBanner" class="staff-call-banner">
+            <span id="staffCallAlertText">🔔 Bàn S02 gọi nhân viên</span>
+            <button
+              type="button"
+              class="btn-dismiss-call"
+              onclick="dismissStaffCallBanner()"
+            >
+              Đã rõ
+            </button>
+          </div>
+          <div class="chat-messages" id="chatMessages"></div>
+          <div style="display: flex; gap: 8px">
+            <input
+              type="text"
+              id="chatInput"
+              placeholder="Nhập phản hồi cho khách..."
+              style="flex: 1"
+              onkeydown="if (event.key === 'Enter') sendStaffChat();"
+            />
+            <button class="btn-ok" onclick="sendStaffChat()">Gửi</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const POS_SESSION_KEY = "vres_pos_session_v1";
+      let posSession = null;
+
+      const socket = io({
+        transports: ["polling", "websocket"],
+        extraHeaders: {
+          "ngrok-skip-browser-warning": "true",
+        },
+      });
+
+      function resolveDiningType(item) {
+        const raw = String(item?.dining_type || "")
+          .trim()
+          .toUpperCase();
+        if (raw === "TAKEAWAY" || raw === "TAKE_AWAY" || raw === "MANG_VE") {
+          return "TAKEAWAY";
+        }
+        if (
+          /^\[\s*mang\s*v[eề]\s*\]/i.test(
+            String(item?.custom_notes || "").trim(),
+          )
+        ) {
+          return "TAKEAWAY";
+        }
+        return "DINE_IN";
+      }
+
+      function cleanDisplayNote(rawNote) {
+        return String(rawNote || "")
+          .replace(/^\[\s*(mang\s*v[eề]|t[aạ]i\s*ch[oỗ])\s*\]\s*/i, "")
+          .trim();
+      }
+
+      function joinPosRooms() {
+        socket.emit("join:room", "pos_cashier");
+        socket.emit("join:room", "kitchen_room");
+        socket.emit("join:room", "admin_room");
+      }
+
+      function getSavedPosSession() {
+        try {
+          const raw = sessionStorage.getItem(POS_SESSION_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function applyPosAuthView(session) {
+        posSession = session;
+        const loginEl = document.getElementById("posLoginScreen");
+        const shellEl = document.getElementById("posShell");
+        if (session && session.username) {
+          loginEl.style.display = "none";
+          shellEl.classList.add("active");
+          document.getElementById("posStaffInfo").innerText =
+            `Tài khoản: ${session.username} (${session.role || "STAFF"})`;
+          joinPosRooms();
+          restorePosChatHistory();
+          loadTables();
+        } else {
+          loginEl.style.display = "flex";
+          shellEl.classList.remove("active");
+        }
+      }
+
+      async function loginPos() {
+        const username = (
+          document.getElementById("posUsername").value || ""
+        ).trim();
+        const password = (
+          document.getElementById("posPassword").value || ""
+        ).trim();
+        const errEl = document.getElementById("posLoginError");
+        errEl.style.display = "none";
+
+        if (!username || !password) {
+          errEl.innerText = "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.";
+          errEl.style.display = "block";
+          return;
+        }
+
+        try {
+          const res = await fetch("/api/admin/login", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "ngrok-skip-browser-warning": "true",
+            },
+            body: JSON.stringify({ username, password }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.message || "Sai tài khoản hoặc mật khẩu");
+          }
+          const role = String(data.user?.role || "STAFF").toUpperCase();
+          const sessionData = {
+            username: data.user?.username || username,
+            role,
+            token: data.token || "",
+          };
+          sessionStorage.setItem(POS_SESSION_KEY, JSON.stringify(sessionData));
+          applyPosAuthView(sessionData);
+        } catch (err) {
+          errEl.innerText = err.message;
+          errEl.style.display = "block";
+        }
+      }
+
+      function logoutPos() {
+        sessionStorage.removeItem(POS_SESSION_KEY);
+        applyPosAuthView(null);
+      }
+
+      socket.on("connect", () => {
+        if (!posSession) return;
+        joinPosRooms();
+        loadTables();
+      });
+
+      let tablesData = [];
+      let selectedTableId = null;
+      let activeZoneFilter = "ALL";
+      const ZONE_ORDER = ["Tầng trệt", "Ngoài trời", "Tầng thượng"];
+
+      const POS_CHAT_STORAGE_KEY = "vres_pos_chat_history";
+      const posRenderedChatIds = new Set();
+      let staffCallBannerTimer = null;
+
+      let posAudioCtx = null;
+      function unlockPosAudio() {
+        try {
+          if (!posAudioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) posAudioCtx = new Ctx();
+          }
+          if (posAudioCtx && posAudioCtx.state === "suspended") {
+            posAudioCtx.resume();
+          }
+        } catch (e) {}
+      }
+      document.addEventListener("click", unlockPosAudio, { once: true });
+
+      function playPosCustomerAlertSound() {
+        try {
+          unlockPosAudio();
+          if (!posAudioCtx) return;
+          const now = posAudioCtx.currentTime;
+
+          const osc1 = posAudioCtx.createOscillator();
+          const gain1 = posAudioCtx.createGain();
+          osc1.type = "triangle";
+          osc1.frequency.setValueAtTime(659.25, now);
+          gain1.gain.setValueAtTime(0.001, now);
+          gain1.gain.exponentialRampToValueAtTime(0.3, now + 0.015);
+          gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc1.connect(gain1);
+          gain1.connect(posAudioCtx.destination);
+          osc1.start(now);
+          osc1.stop(now + 0.2);
+
+          const osc2 = posAudioCtx.createOscillator();
+          const gain2 = posAudioCtx.createGain();
+          osc2.type = "triangle";
+          osc2.frequency.setValueAtTime(880, now + 0.16);
+          gain2.gain.setValueAtTime(0.001, now + 0.16);
+          gain2.gain.exponentialRampToValueAtTime(0.32, now + 0.18);
+          gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+          osc2.connect(gain2);
+          gain2.connect(posAudioCtx.destination);
+          osc2.start(now + 0.16);
+          osc2.stop(now + 0.48);
+        } catch (e) {}
+      }
+
+      function formatTableShortLabel(rawLabel, fallbackId) {
+        const raw = String(rawLabel || fallbackId || "").trim();
+        const m = raw.match(/([TNS]?\d+)/i);
+        if (m) {
+          const token = m[1].toUpperCase();
+          const code = /^\d+$/.test(token)
+            ? `T${token.padStart(2, "0")}`
+            : token;
+          return `Bàn ${code}`;
+        }
+        return raw.toLowerCase().startsWith("bàn") ? raw : `Bàn ${raw}`;
+      }
+
+      function showStaffCallBanner(tableNumber, fallbackId) {
+        const shortCode = formatTableShortLabel(
+          tableNumber,
+          fallbackId,
+        ).replace(/^Bàn\s+/i, "");
+        const banner = document.getElementById("staffCallAlertBanner");
+        const textEl = document.getElementById("staffCallAlertText");
+        if (!banner || !textEl) return;
+        textEl.innerText = `🔔 Bàn ${shortCode} gọi nhân viên`;
+        banner.classList.add("show");
+        if (staffCallBannerTimer) clearTimeout(staffCallBannerTimer);
+        staffCallBannerTimer = setTimeout(() => {
+          banner.classList.remove("show");
+        }, 8000);
+      }
+
+      function dismissStaffCallBanner() {
+        if (staffCallBannerTimer) clearTimeout(staffCallBannerTimer);
+        const banner = document.getElementById("staffCallAlertBanner");
+        if (banner) banner.classList.remove("show");
+      }
+
+      function renderSinglePosChatBubble(data) {
+        const box = document.getElementById("chatMessages");
+        if (!box) return;
+
+        const timeStr =
+          data.time ||
+          new Date().toLocaleTimeString("vi-VN", {
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+        const tableLabel = formatTableShortLabel(
+          data.table_number,
+          data.table_id,
+        );
+        const isStaff = data.sender === "STAFF";
+
+        const bubble = document.createElement("div");
+        bubble.className = `msg ${isStaff ? "STAFF" : "CUSTOMER"}`;
+        bubble.innerHTML = `<b>[${tableLabel} • ${timeStr}]:</b> `;
+        bubble.appendChild(document.createTextNode(data.message));
+
+        box.appendChild(bubble);
+        box.scrollTop = box.scrollHeight;
+      }
+
+      function restorePosChatHistory() {
+        const box = document.getElementById("chatMessages");
+        if (box) box.innerHTML = "";
+        posRenderedChatIds.clear();
+        const saved = JSON.parse(
+          localStorage.getItem(POS_CHAT_STORAGE_KEY) || "[]",
+        );
+        saved.forEach((data) => {
+          const uniqueKey =
+            data.msg_id ||
+            `${data.table_id}_${data.sender}_${data.message}_${data.time || ""}`;
+          if (posRenderedChatIds.has(uniqueKey)) return;
+          posRenderedChatIds.add(uniqueKey);
+          renderSinglePosChatBubble(data);
+        });
+      }
+
+      function clearPosChatHistory() {
+        localStorage.removeItem(POS_CHAT_STORAGE_KEY);
+        posRenderedChatIds.clear();
+        dismissStaffCallBanner();
+        const box = document.getElementById("chatMessages");
+        if (box) box.innerHTML = "";
+      }
+
+      const refreshPosRealtime = () => {
+        if (posSession) loadTables();
+      };
+      socket.on("table:updated", refreshPosRealtime);
+      socket.on("table:order_synced", refreshPosRealtime);
+      socket.on("kds:new_order", refreshPosRealtime);
+      socket.on("kds:table_changed", refreshPosRealtime);
+      socket.on("order:status_updated", refreshPosRealtime);
+      socket.on("payment:success", refreshPosRealtime);
+
+      socket.off("chat:receive_message");
+      socket.on("chat:receive_message", (data) => {
+        if (!posSession) return;
+        const timeStr =
+          data.time ||
+          new Date().toLocaleTimeString("vi-VN", {
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+        const enrichedData = { ...data, time: timeStr };
+
+        const uniqueKey =
+          enrichedData.msg_id ||
+          `${enrichedData.table_id}_${enrichedData.sender}_${enrichedData.message}_${timeStr}`;
+
+        if (posRenderedChatIds.has(uniqueKey)) return;
+        posRenderedChatIds.add(uniqueKey);
+
+        const saved = JSON.parse(
+          localStorage.getItem(POS_CHAT_STORAGE_KEY) || "[]",
+        );
+        saved.push(enrichedData);
+        localStorage.setItem(POS_CHAT_STORAGE_KEY, JSON.stringify(saved));
+
+        renderSinglePosChatBubble(enrichedData);
+
+        if (data.sender === "CUSTOMER") {
+          playPosCustomerAlertSound();
+          const isCallStaff =
+            Boolean(data.is_call_staff) ||
+            /đang gọi nhân viên hỗ trợ/i.test(String(data.message || ""));
+          if (isCallStaff) {
+            showStaffCallBanner(data.table_number, data.table_id);
+          }
+          if (data.table_id) {
+            selectedTableId = data.table_id;
+            selectTable(selectedTableId);
+          }
+        }
+      });
+
+      function getOrderedZones() {
+        const existingZones = [
+          ...new Set(tablesData.map((t) => t.zone || "Tầng trệt")),
+        ];
+        return [
+          ...ZONE_ORDER.filter((z) => existingZones.includes(z)),
+          ...existingZones.filter((z) => !ZONE_ORDER.includes(z)),
+        ];
+      }
+
+      function setZoneFilter(zone) {
+        activeZoneFilter = zone;
+        renderZoneLayout();
+      }
+
+      async function loadTables() {
+        const prevSrc = document.getElementById("srcTable").value;
+        const prevTgt = document.getElementById("tgtTable").value;
+
+        const res = await fetch("/api/table", {
+          headers: { "ngrok-skip-browser-warning": "true" },
+        });
+        const data = await res.json();
+        tablesData = Array.isArray(data) ? data : data.tables || [];
+
+        const orderedZones = getOrderedZones();
+        const srcSel = document.getElementById("srcTable");
+        const tgtSel = document.getElementById("tgtTable");
+
+        const groupedOptionsHtml = orderedZones
+          .map((zone) => {
+            const zTables = tablesData.filter(
+              (t) => (t.zone || "Tầng trệt") === zone,
+            );
+            const opts = zTables
+              .map((t) => {
+                const statusLabel =
+                  t.status === "EMPTY"
+                    ? "Trống"
+                    : t.status === "BILLING"
+                      ? "Chờ tính tiền"
+                      : "Đang phục vụ";
+                return `<option value="${t.id}">${t.table_number} (${statusLabel})</option>`;
+              })
+              .join("");
+            return `<optgroup label="— ${zone} —">${opts}</optgroup>`;
+          })
+          .join("");
+
+        srcSel.innerHTML = groupedOptionsHtml;
+        tgtSel.innerHTML = groupedOptionsHtml;
+        if (prevSrc) srcSel.value = prevSrc;
+        if (prevTgt) tgtSel.value = prevTgt;
+
+        renderZoneLayout();
+        if (selectedTableId) selectTable(selectedTableId);
+      }
+
+      function renderZoneLayout() {
+        const orderedZones = getOrderedZones();
+        const totalBusy = tablesData.filter((t) => t.status !== "EMPTY").length;
+
+        const tabsEl = document.getElementById("zoneTabs");
+        let tabsHtml = `
+          <button class="zone-tab ${activeZoneFilter === "ALL" ? "active" : ""}" onclick="setZoneFilter('ALL')">
+            Tất cả khu vực (${totalBusy}/${tablesData.length} có khách)
+          </button>
+        `;
+        orderedZones.forEach((zone) => {
+          const zTables = tablesData.filter(
+            (t) => (t.zone || "Tầng trệt") === zone,
+          );
+          const zBusy = zTables.filter((t) => t.status !== "EMPTY").length;
+          tabsHtml += `
+            <button class="zone-tab ${activeZoneFilter === zone ? "active" : ""}" onclick="setZoneFilter('${zone}')">
+              ${zone} (${zBusy}/${zTables.length})
+            </button>
+          `;
+        });
+        tabsEl.innerHTML = tabsHtml;
+
+        const zonesToRender =
+          activeZoneFilter === "ALL" ? orderedZones : [activeZoneFilter];
+        const container = document.getElementById("zonesContainer");
+        container.innerHTML = "";
+
+        zonesToRender.forEach((zone) => {
+          const zTables = tablesData.filter(
+            (t) => (t.zone || "Tầng trệt") === zone,
+          );
+          const zBusy = zTables.filter((t) => t.status !== "EMPTY").length;
+          const zEmpty = zTables.length - zBusy;
+
+          const zoneBlock = document.createElement("div");
+          zoneBlock.className = "zone-block";
+          zoneBlock.innerHTML = `
+            <div class="zone-header">
+              <div class="zone-title">📍 Khu vực: ${zone}</div>
+              <div class="zone-stat">Tổng ${zTables.length} bàn • ${zEmpty} trống • ${zBusy} đang phục vụ</div>
+            </div>
+            <div class="table-grid"></div>
+          `;
+
+          const grid = zoneBlock.querySelector(".table-grid");
+          zTables.forEach((t) => {
+            const statusLabel =
+              t.status === "EMPTY"
+                ? "Trống"
+                : t.status === "BILLING"
+                  ? "Chờ tính tiền"
+                  : "Đang phục vụ";
+            const billBadge =
+              t.bills && t.bills.length > 1 ? ` • ${t.bills.length} bill` : "";
+            const total =
+              Number(t.totalAmount || 0).toLocaleString("vi-VN") + "đ";
+
+            const card = document.createElement("div");
+            card.className = `table-card ${t.status} ${String(selectedTableId) === String(t.id) ? "selected" : ""}`;
+            card.dataset.tableId = t.id;
+            card.innerHTML = `
+              <div class="card-top">
+                <span class="table-name">${t.table_number}</span>
+                <span class="badge">${statusLabel}${billBadge}</span>
+              </div>
+              <div class="table-zone">Khu vực: ${t.zone || "Tầng trệt"}</div>
+              <div class="table-total">Tạm tính: ${total}</div>
+            `;
+            card.onclick = () => selectTable(t.id);
+            grid.appendChild(card);
+          });
+
+          container.appendChild(zoneBlock);
+        });
+      }
+
+      function toggleBillCheckboxes(billId, checked) {
+        document
+          .querySelectorAll(`.split-chk[data-bill-id="${billId}"]`)
+          .forEach((chk) => {
+            chk.checked = checked;
+            const id = Number(chk.value);
+            const qtyInput = document.getElementById(`split-qty-${id}`);
+            if (qtyInput && checked) {
+              qtyInput.value = qtyInput.max || 1;
+            }
+          });
+      }
+
+      function selectTable(tableId) {
+        selectedTableId = tableId;
+        document.querySelectorAll(".table-card").forEach((c) => {
+          c.classList.toggle("selected", c.dataset.tableId === String(tableId));
+        });
+
+        const table = tablesData.find((t) => String(t.id) === String(tableId));
+        if (!table) return;
+
+        document.getElementById("selectedTableTitle").innerText =
+          `📋 Chi tiết ${table.table_number} (${table.zone || "Tầng trệt"})`;
+        const listEl = document.getElementById("tableItemsList");
+        const btnSplit = document.getElementById("btnSplitBill");
+
+        const allItems = (table.bills || []).flatMap((b) => b.items || []);
+        if (allItems.length === 0) {
+          listEl.innerHTML = "Bàn đang trống, chưa có món gọi.";
+          btnSplit.style.display = "none";
+          return;
+        }
+
+        btnSplit.style.display = "block";
+        listEl.innerHTML = table.bills
+          .map((bill, idx) => {
+            const itemsSum = (bill.items || []).reduce(
+              (acc, it) =>
+                acc + Number(it.price || 0) * Number(it.quantity || 1),
+              0,
+            );
+            const rawAmount =
+              bill.final_amount ?? bill.total_amount ?? bill.total ?? itemsSum;
+            const billAmount = Number(rawAmount || 0);
+            const safeBillId = bill.id ?? bill.bill_id ?? "";
+
+            return `
+                <div class="bill-group">
+                    <div class="bill-header">
+                        <span>Hóa đơn ${safeBillId ? `#${safeBillId}` : ""} ${idx === 0 ? "(Gốc)" : "(Đã tách)"}</span>
+                        <span>${billAmount.toLocaleString("vi-VN")}đ</span>
+                    </div>
+                    <div class="bill-select-actions">
+                        <button type="button" class="btn-bill-mini" onclick="toggleBillCheckboxes('${safeBillId}', true)">Chọn tất cả</button>
+                        <button type="button" class="btn-bill-mini" onclick="toggleBillCheckboxes('${safeBillId}', false)">Hủy chọn tất cả</button>
+                    </div>
+                    ${(bill.items || [])
+                      .map((item) => {
+                        const dType = resolveDiningType(item);
+                        const dBadge =
+                          dType === "TAKEAWAY"
+                            ? `<span class="pos-dining-tag takeaway">Mang về</span>`
+                            : `<span class="pos-dining-tag dine-in">Tại chỗ</span>`;
+                        const cleanNote = cleanDisplayNote(item.custom_notes);
+                        return `
+                        <div class="bill-row">
+                            <label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer; flex:1; min-width:0;">
+                                <input type="checkbox" class="split-chk" value="${item.id}" data-bill-id="${safeBillId}" style="margin-top:3px; flex-shrink:0;">
+                                <div style="min-width:0;">
+                                  <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.name} <b>x${item.quantity}</b></div>
+                                  <div class="pos-item-meta">
+                                    ${dBadge}
+                                    ${cleanNote ? `<span class="pos-item-note">• ${cleanNote}</span>` : ""}
+                                  </div>
+                                </div>
+                            </label>
+                            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                                ${
+                                  item.quantity > 1
+                                    ? `<input type="number" id="split-qty-${item.id}" min="1" max="${item.quantity}" value="1" style="width:48px; padding:4px 6px; text-align:center;" title="Số lượng ly/món muốn tách">`
+                                    : ""
+                                }
+                                <b>${(Number(item.price) * item.quantity).toLocaleString("vi-VN")}đ</b>
+                            </div>
+                        </div>
+                    `;
+                      })
+                      .join("")}
+                </div>
+            `;
+          })
+          .join("");
+      }
+
+      async function mergeTables() {
+        const source_table_id = document.getElementById("srcTable").value;
+        const target_table_id = document.getElementById("tgtTable").value;
+        const res = await fetch("/api/table/merge", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "ngrok-skip-browser-warning": "true",
+          },
+          body: JSON.stringify({ source_table_id, target_table_id }),
+        });
+        const data = await res.json();
+        alert(data.message);
+        loadTables();
+      }
+
+      async function transferTable() {
+        const source_table_id = document.getElementById("srcTable").value;
+        const target_table_id = document.getElementById("tgtTable").value;
+        const res = await fetch("/api/table/transfer", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "ngrok-skip-browser-warning": "true",
+          },
+          body: JSON.stringify({ source_table_id, target_table_id }),
+        });
+        const data = await res.json();
+        alert(data.message);
+        loadTables();
+      }
+
+      async function splitSelectedItems() {
+        const checked = Array.from(
+          document.querySelectorAll(".split-chk:checked"),
+        );
+        if (checked.length === 0)
+          return alert("Hãy tích chọn các món/ly cần tách!");
+
+        const itemsByBill = new Map();
+        checked.forEach((c) => {
+          const billId = Number(c.dataset.billId);
+          const id = Number(c.value);
+          const qtyInput = document.getElementById(`split-qty-${id}`);
+          const quantity = qtyInput ? Number(qtyInput.value) : 1;
+          if (!itemsByBill.has(billId)) {
+            itemsByBill.set(billId, []);
+          }
+          itemsByBill.get(billId).push({ id, quantity });
+        });
+
+        const messages = [];
+        for (const [bill_id, split_items] of itemsByBill.entries()) {
+          const res = await fetch("/api/table/split-bill", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "ngrok-skip-browser-warning": "true",
+            },
+            body: JSON.stringify({
+              table_id: selectedTableId,
+              bill_id,
+              split_items,
+            }),
+          });
+          const data = await res.json();
+          if (data && data.message) {
+            messages.push(
+              itemsByBill.size > 1
+                ? `Hóa đơn #${bill_id}: ${data.message}`
+                : data.message,
+            );
+          }
+        }
+
+        alert(messages.join("\n") || "Tách hóa đơn thành công!");
+        loadTables();
+      }
+
+      function sendStaffChat() {
+        const input = document.getElementById("chatInput");
+        const msg = input.value.trim();
+        if (!msg) return;
+
+        const targetTable =
+          tablesData.find((t) => String(t.id) === String(selectedTableId)) ||
+          tablesData[0];
+        if (!targetTable) return;
+
+        socket.emit("chat:send_message", {
+          msg_id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          table_id: targetTable.id,
+          table_number: targetTable.table_number,
+          sender: "STAFF",
+          message: msg,
+        });
+        input.value = "";
+      }
+
+      applyPosAuthView(getSavedPosSession());
+    </script>
+  </body>
+</html>

@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mã QR Bàn — Tạo & In Mã Gọi Món</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --primary: #ea580c;
+        --primary-dark: #c2410c;
+        --bg-body: #0f172a;
+        --surface: #1e293b;
+        --border: #334155;
+        --text-main: #f8fafc;
+        --text-muted: #94a3b8;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family:
+          "Inter",
+          -apple-system,
+          BlinkMacSystemFont,
+          sans-serif;
+        background: var(--bg-body);
+        color: var(--text-main);
+        padding: 20px;
+        min-height: 100vh;
+      }
+
+      .page-wrap {
+        max-width: 1120px;
+        margin: 0 auto;
+      }
+
+      .top-bar {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 18px 20px;
+        margin-bottom: 16px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .top-bar h1 {
+        font-size: 20px;
+        font-weight: 800;
+      }
+
+      .top-bar h1 span {
+        color: var(--primary);
+      }
+
+      .top-bar p {
+        font-size: 13px;
+        color: var(--text-muted);
+        margin-top: 4px;
+      }
+
+      .origin-box {
+        background: #0f172a;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 8px 12px;
+        font-size: 12.5px;
+        color: #fbbf24;
+        font-weight: 600;
+        max-width: 100%;
+        word-break: break-all;
+      }
+
+      .btn-print {
+        background: var(--primary);
+        color: #ffffff;
+        border: none;
+        padding: 10px 16px;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .btn-print:hover {
+        background: var(--primary-dark);
+      }
+
+      .zone-tabs {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 18px;
+      }
+
+      .zone-tab {
+        background: var(--surface);
+        color: var(--text-muted);
+        border: 1px solid var(--border);
+        padding: 8px 14px;
+        border-radius: 20px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .zone-tab.active {
+        background: var(--primary);
+        color: #ffffff;
+        border-color: var(--primary);
+      }
+
+      .zone-section {
+        margin-bottom: 24px;
+      }
+
+      .zone-heading {
+        font-size: 15px;
+        font-weight: 800;
+        color: #fb923c;
+        margin-bottom: 12px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .qr-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 14px;
+      }
+
+      .qr-card {
+        background: #ffffff;
+        color: #0f172a;
+        border-radius: 14px;
+        padding: 16px;
+        text-align: center;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .qr-table-name {
+        font-size: 18px;
+        font-weight: 800;
+        color: #0f172a;
+      }
+
+      .qr-zone-label {
+        font-size: 12px;
+        color: #64748b;
+        font-weight: 600;
+      }
+
+      .qr-img {
+        width: 170px;
+        height: 170px;
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+        padding: 6px;
+        background: #ffffff;
+      }
+
+      .qr-link-text {
+        font-size: 11px;
+        color: #475569;
+        word-break: break-all;
+        background: #f8fafc;
+        padding: 6px 8px;
+        border-radius: 8px;
+        width: 100%;
+        border: 1px solid #e2e8f0;
+      }
+
+      .card-btns {
+        display: flex;
+        gap: 6px;
+        width: 100%;
+        margin-top: 2px;
+      }
+
+      .btn-copy,
+      .btn-open {
+        flex: 1;
+        border: none;
+        padding: 7px 8px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .btn-copy {
+        background: #e2e8f0;
+        color: #0f172a;
+      }
+
+      .btn-open {
+        background: #0f172a;
+        color: #ffffff;
+      }
+
+      @media print {
+        body {
+          background: #ffffff;
+          color: #0f172a;
+          padding: 0;
+        }
+        .top-bar,
+        .zone-tabs,
+        .card-btns {
+          display: none !important;
+        }
+        .qr-card {
+          box-shadow: none;
+          border: 1px solid #cbd5e1;
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page-wrap">
+      <div class="top-bar">
+        <div>
+          <h1>📱 MÃ QR BÀN — TẠO & IN MÃ GỌI MÓN</h1>
+          <div style="margin-top: 8px" class="origin-box" id="originDisplay">
+            Đang nhận địa chỉ...
+          </div>
+        </div>
+        <button class="btn-print" onclick="window.print()">
+          🖨️ In / Lưu PDF QR
+        </button>
+      </div>
+
+      <div class="zone-tabs" id="zoneTabs"></div>
+      <div id="qrContainer">
+        <div
+          style="text-align: center; padding: 30px; color: var(--text-muted)"
+        >
+          Đang tải danh sách bàn...
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const ZONE_ORDER = ["Tầng trệt", "Ngoài trời", "Tầng thượng"];
+      let tables = [];
+      let activeZone = "ALL";
+
+      function normalizeCode(rawVal, fallbackId) {
+        const raw = String(rawVal || fallbackId || "").trim();
+        const match = raw.match(/([TNS]?\d+)/i);
+        if (!match) return raw;
+        const token = match[1].toUpperCase();
+        return /^\d+$/.test(token) ? `T${token.padStart(2, "0")}` : token;
+      }
+
+      function getTableQrUrl(table) {
+        const code = normalizeCode(table.table_number, table.id);
+        return `${window.location.origin}/b/${encodeURIComponent(code)}`;
+      }
+
+      function getQrImageUrl(targetUrl) {
+        return `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=${encodeURIComponent(targetUrl)}`;
+      }
+
+      function copyLink(url) {
+        navigator.clipboard.writeText(url).then(() => {
+          alert("Đã sao chép link: " + url);
+        });
+      }
+
+      function setZone(zone) {
+        activeZone = zone;
+        renderZones();
+      }
+
+      function renderZones() {
+        const existingZones = [
+          ...new Set(tables.map((t) => t.zone || "Tầng trệt")),
+        ];
+        const orderedZones = [
+          ...ZONE_ORDER.filter((z) => existingZones.includes(z)),
+          ...existingZones.filter((z) => !ZONE_ORDER.includes(z)),
+        ];
+
+        const tabsEl = document.getElementById("zoneTabs");
+        tabsEl.innerHTML =
+          `<button class="zone-tab ${activeZone === "ALL" ? "active" : ""}" onclick="setZone('ALL')">Tất cả (${tables.length} bàn)</button>` +
+          orderedZones
+            .map((z) => {
+              const count = tables.filter(
+                (t) => (t.zone || "Tầng trệt") === z,
+              ).length;
+              return `<button class="zone-tab ${activeZone === z ? "active" : ""}" onclick="setZone('${z}')">${z} (${count})</button>`;
+            })
+            .join("");
+
+        const listToShow = activeZone === "ALL" ? orderedZones : [activeZone];
+        const container = document.getElementById("qrContainer");
+
+        container.innerHTML = listToShow
+          .map((zone) => {
+            const zTables = tables.filter(
+              (t) => (t.zone || "Tầng trệt") === zone,
+            );
+            const cardsHtml = zTables
+              .map((t) => {
+                const shortCode = normalizeCode(t.table_number, t.id);
+                const qrUrl = getTableQrUrl(t);
+                const qrImg = getQrImageUrl(qrUrl);
+
+                return `
+                  <div class="qr-card">
+                    <div class="qr-table-name">${t.table_number || `Bàn ${shortCode}`}</div>
+                    <div class="qr-zone-label">📍 ${zone}</div>
+                    <img class="qr-img" src="${qrImg}" alt="QR ${shortCode}" loading="lazy" />
+                    <div class="qr-link-text">${qrUrl}</div>
+                    <div class="card-btns">
+                      <button class="btn-copy" onclick="copyLink('${qrUrl}')">Copy link</button>
+                      <a class="btn-open" href="${qrUrl}" target="_blank">Mở thử</a>
+                    </div>
+                  </div>
+                `;
+              })
+              .join("");
+
+            return `
+              <div class="zone-section">
+                <div class="zone-heading">📍 Khu vực: ${zone}</div>
+                <div class="qr-grid">${cardsHtml}</div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      async function initQrPage() {
+        document.getElementById("originDisplay").innerText =
+          "Tên miền hiện tại cho mã QR: " + window.location.origin;
+
+        try {
+          const res = await fetch("/api/table");
+          const data = await res.json();
+          tables = Array.isArray(data) ? data : data.tables || [];
+          renderZones();
+        } catch (err) {
+          document.getElementById("qrContainer").innerHTML =
+            '<div style="text-align:center; padding:30px; color:#f87171;">Không tải được danh sách bàn từ máy chủ!</div>';
+        }
+      }
+
+      initQrPage();
+    </script>
+  </body>
+</html>
