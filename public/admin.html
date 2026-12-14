@@ -836,7 +836,263 @@
         display: none !important;
       }
 
+      /* ===== CỐ ĐỊNH HEADER & VÙNG ĐIỀU KHIỂN, CUỘN NỘI BỘ DANH SÁCH ===== */
+      html,
+      body {
+        height: 100%;
+      }
+      .app-shell {
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+      }
+      .topbar {
+        flex-shrink: 0;
+        z-index: 40;
+      }
+      .main-content {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        min-height: 0;
+        padding-bottom: 16px;
+      }
+      .main-content > section:not(.hidden) {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+      }
+      .main-content > section > .stats-grid {
+        flex-shrink: 0;
+      }
+      .main-content > section > .panel {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        margin-bottom: 0;
+      }
+      #tab-menu > .grid-2 {
+        flex: 1;
+        min-height: 0;
+        height: 100%;
+        align-items: stretch !important;
+      }
+      #tab-menu > .grid-2 > .panel {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        max-height: 100%;
+        overflow: hidden;
+        margin-bottom: 0;
+      }
+      .panel > .panel-header,
+      .zone-filter-bar {
+        flex-shrink: 0;
+      }
+      .panel > .table-wrap {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: auto;
+      }
+      .panel > .table-wrap thead th {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: #17212b;
+        box-shadow: inset 0 -1px 0 var(--border);
+      }
+      #floorMapContainer {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding-right: 4px;
+      }
+      @media (max-width: 900px) {
+        #tab-menu > .grid-2 {
+          grid-template-columns: 1fr !important;
+          overflow-y: auto;
+        }
+        #tab-menu > .grid-2 > .panel {
+          min-height: 320px;
+        }
+      }
+
+      .admin-notify-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 30, 0.72);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        z-index: 120;
+      }
+      .admin-notify-backdrop.show {
+        display: flex;
+      }
+      .admin-notify-backdrop.toast-mode {
+        inset: 22px 0 auto 0;
+        background: transparent;
+        pointer-events: none;
+        padding: 0 16px;
+      }
+      .admin-notify-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-top: 4px solid var(--primary);
+        border-radius: 14px;
+        width: 100%;
+        max-width: 420px;
+        padding: 18px 20px;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+        color: var(--text-main);
+        animation: adminNotifyPop 0.16s ease-out;
+        pointer-events: auto;
+      }
+      .admin-notify-backdrop.toast-mode .admin-notify-card {
+        width: 100%;
+        max-width: 680px;
+        background: #1a232d;
+        color: #ffffff;
+        border: 1px solid #334155;
+        border-left: 5px solid #f39c12;
+        border-radius: 10px;
+        padding: 13px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+      }
+      .admin-notify-backdrop.toast-mode .admin-notify-card.success {
+        border-left-color: #2ecc71;
+      }
+      .admin-notify-backdrop.toast-mode .admin-notify-card.error {
+        border-left-color: #e74c3c;
+      }
+      .admin-notify-backdrop.toast-mode .admin-notify-card.warning {
+        border-left-color: #f39c12;
+      }
+      .admin-notify-backdrop.toast-mode .admin-notify-card.info {
+        border-left-color: #3498db;
+      }
+      .admin-notify-backdrop.toast-mode .admin-notify-head {
+        display: none;
+      }
+      .admin-notify-backdrop.toast-mode .admin-notify-body {
+        flex: 1;
+        min-width: 0;
+        font-size: 13.5px;
+        line-height: 1.4;
+        font-weight: 700;
+        color: #ffffff;
+      }
+      .admin-notify-backdrop.toast-mode .admin-notify-actions {
+        display: none;
+      }
+      .admin-notify-backdrop.toast-mode .admin-notify-close {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        background: transparent;
+        border: none;
+        color: #94a3b8;
+        font-size: 18px;
+        font-weight: 700;
+        flex-shrink: 0;
+        align-self: center;
+      }
+      .admin-notify-backdrop.toast-mode .admin-notify-close:hover {
+        background: rgba(255, 255, 255, 0.08);
+        color: #ffffff;
+      }
+      .admin-notify-card.error {
+        border-top-color: var(--red);
+      }
+      .admin-notify-card.success {
+        border-top-color: var(--green);
+      }
+      .admin-notify-card.warning {
+        border-top-color: #f39c12;
+      }
+      .admin-notify-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 10px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--border);
+      }
+      .admin-notify-title {
+        font-size: 15px;
+        font-weight: 800;
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .admin-notify-close {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: #17212b;
+        border: 1px solid var(--border);
+        color: var(--text-muted);
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 1;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: 0.15s;
+      }
+      .admin-notify-close:hover {
+        background: var(--red);
+        border-color: var(--red);
+        color: #ffffff;
+      }
+      .admin-notify-body {
+        font-size: 13.5px;
+        line-height: 1.55;
+        color: #ecf0f1;
+        white-space: pre-line;
+      }
+      .admin-notify-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 16px;
+      }
+      @keyframes adminNotifyPop {
+        from {
+          opacity: 0;
+          transform: translateY(-8px) scale(0.98);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
       @media print {
+        html,
+        body,
+        .app-shell,
+        .main-content,
+        .main-content > section,
+        .panel,
+        .table-wrap,
+        #floorMapContainer {
+          height: auto !important;
+          overflow: visible !important;
+        }
         body * {
           visibility: hidden;
         }
@@ -1836,6 +2092,36 @@
       </div>
     </div>
 
+    <div
+      id="adminNotifyModal"
+      class="admin-notify-backdrop"
+      onclick="if (event.target === this) closeAdminNotify(false);"
+    >
+      <div id="adminNotifyCard" class="admin-notify-card">
+        <div class="admin-notify-head">
+          <div class="admin-notify-title" id="adminNotifyTitle">Thông báo</div>
+          <button
+            type="button"
+            class="admin-notify-close"
+            title="Đóng"
+            onclick="closeAdminNotify(false)"
+          >
+            ×
+          </button>
+        </div>
+        <div class="admin-notify-body" id="adminNotifyMessage"></div>
+        <div class="admin-notify-actions" id="adminNotifyActions">
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            onclick="closeAdminNotify(true)"
+          >
+            Đồng ý
+          </button>
+        </div>
+      </div>
+    </div>
+
     <script>
       let authToken = localStorage.getItem("admin_token") || "";
       let allCategories = [];
@@ -1855,6 +2141,147 @@
         "staff",
         "reviews",
       ];
+
+      let adminNotifyTimer = null;
+      let adminConfirmResolver = null;
+
+      function formatFriendlyErrorMessage(rawMessage) {
+        const msg = String(rawMessage || "Có lỗi xảy ra").trim();
+        if (/duplicate\s+entry/i.test(msg)) {
+          const valMatch = msg.match(/Duplicate entry\s+'([^']+)'/i);
+          const keyMatch = msg.match(/for key\s+'([^']+)'/i);
+          const dupVal =
+            valMatch && valMatch[1] && valMatch[1] !== "?"
+              ? ` "${valMatch[1]}"`
+              : "";
+          const keyName = (keyMatch ? keyMatch[1] : "").toLowerCase();
+
+          if (keyName.includes("username")) {
+            return `Tên đăng nhập${dupVal} đã tồn tại trong hệ thống! Vui lòng nhập tên đăng nhập khác.`;
+          }
+          if (keyName.includes("email")) {
+            return `Email${dupVal} đã được sử dụng cho tài khoản khác!`;
+          }
+          if (keyName.includes("voucher") || keyName.includes("code")) {
+            return `Mã voucher${dupVal} đã tồn tại trong hệ thống! Vui lòng nhập mã khác.`;
+          }
+          if (keyName.includes("table")) {
+            return `Mã bàn${dupVal} đã tồn tại trong sơ đồ! Vui lòng chọn mã bàn khác.`;
+          }
+          if (keyName.includes("categor")) {
+            return `Tên danh mục${dupVal} đã tồn tại trong hệ thống!`;
+          }
+          if (
+            keyName.includes("menu") ||
+            keyName.includes("dish") ||
+            keyName.includes("item")
+          ) {
+            return `Tên món ăn${dupVal} đã tồn tại trong thực đơn!`;
+          }
+          return `Dữ liệu${dupVal} đã tồn tại trong hệ thống (trùng lặp dữ liệu)! Vui lòng kiểm tra lại.`;
+        }
+        return msg;
+      }
+
+      function closeAdminNotify(result = false) {
+        if (adminNotifyTimer) {
+          clearTimeout(adminNotifyTimer);
+          adminNotifyTimer = null;
+        }
+        const modal = document.getElementById("adminNotifyModal");
+        if (modal) {
+          modal.classList.remove("show", "toast-mode");
+          const toastEl = modal.querySelector(".admin-notify-toast-banner");
+          if (toastEl) toastEl.remove();
+          const card = modal.querySelector(".admin-notify-card");
+          if (card) card.style.display = "";
+        }
+        if (adminConfirmResolver) {
+          const resolve = adminConfirmResolver;
+          adminConfirmResolver = null;
+          resolve(Boolean(result));
+        }
+      }
+
+      function showAdminNotify(message, type = "warning", title = "") {
+        if (adminConfirmResolver) {
+          closeAdminNotify(false);
+        }
+        if (adminNotifyTimer) {
+          clearTimeout(adminNotifyTimer);
+          adminNotifyTimer = null;
+        }
+        const modal = document.getElementById("adminNotifyModal");
+        if (!modal) return;
+
+        const friendlyMsg = formatFriendlyErrorMessage(message);
+        const safeType = ["error", "warning", "success", "info"].includes(type)
+          ? type
+          : "warning";
+
+        const defaultCard = modal.querySelector(".admin-notify-card");
+        if (defaultCard) defaultCard.style.display = "none";
+
+        let banner = modal.querySelector(".admin-notify-toast-banner");
+        if (!banner) {
+          banner = document.createElement("div");
+          banner.className = "admin-notify-card admin-notify-toast-banner";
+          modal.appendChild(banner);
+        }
+        banner.className = `admin-notify-card admin-notify-toast-banner ${safeType}`;
+        banner.innerHTML = `
+          <div class="admin-notify-body">${escapeHtml(friendlyMsg)}</div>
+          <button type="button" class="admin-notify-close" title="Đóng" onclick="closeAdminNotify(false)">×</button>
+        `;
+
+        modal.classList.add("show", "toast-mode");
+
+        adminNotifyTimer = setTimeout(() => {
+          closeAdminNotify(false);
+        }, 2500);
+      }
+
+      function showAdminConfirm(message, title = "Xác nhận thao tác") {
+        if (adminConfirmResolver) {
+          closeAdminNotify(false);
+        }
+        if (adminNotifyTimer) {
+          clearTimeout(adminNotifyTimer);
+          adminNotifyTimer = null;
+        }
+        return new Promise((resolve) => {
+          adminConfirmResolver = resolve;
+          const modal = document.getElementById("adminNotifyModal");
+          const toastEl = modal
+            ? modal.querySelector(".admin-notify-toast-banner")
+            : null;
+          if (toastEl) toastEl.remove();
+          const card = document.getElementById("adminNotifyCard");
+          if (card) card.style.display = "";
+          const titleEl = document.getElementById("adminNotifyTitle");
+          const msgEl = document.getElementById("adminNotifyMessage");
+          const actionsEl = document.getElementById("adminNotifyActions");
+
+          modal.classList.remove("toast-mode");
+          card.className = "admin-notify-card warning";
+          titleEl.textContent = title;
+          msgEl.textContent = String(message || "");
+          actionsEl.innerHTML = `
+            <button type="button" class="btn btn-neutral btn-sm" onclick="closeAdminNotify(false)">Hủy</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="closeAdminNotify(true)">Xác nhận</button>
+          `;
+          modal.classList.add("show");
+        });
+      }
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          const modal = document.getElementById("adminNotifyModal");
+          if (modal && modal.classList.contains("show")) {
+            closeAdminNotify(false);
+          }
+        }
+      });
 
       function formatMoney(num) {
         return Math.round(Number(num || 0)).toLocaleString("vi-VN") + " đ";
@@ -1923,7 +2350,10 @@
             `API ${url} trả về trang HTML (lỗi ${res.status}). Hãy kiểm tra route backend!`,
           );
         }
-        if (!res.ok) throw new Error(data.message || "Lỗi kết nối API");
+        if (!res.ok)
+          throw new Error(
+            formatFriendlyErrorMessage(data.message || "Lỗi kết nối API"),
+          );
         return data;
       }
 
@@ -2009,10 +2439,7 @@
             "review:updated",
             "review:deleted",
           ].forEach((evName) => {
-            adminSocket.on(evName, () => {
-              if (authToken) loadReviews();
-              scheduleAdminRealtimeRefresh();
-            });
+            adminSocket.on(evName, scheduleAdminRealtimeRefresh);
           });
         }
 
@@ -2232,7 +2659,20 @@
 
       async function createCategory() {
         const name = document.getElementById("newCatName").value.trim();
-        if (!name) return alert("Vui lòng nhập tên danh mục");
+        if (!name)
+          return showAdminNotify("Vui lòng nhập tên danh mục", "warning");
+        const isDupCat = allCategories.some(
+          (c) =>
+            String(c.name || "")
+              .trim()
+              .toLowerCase() === name.toLowerCase(),
+        );
+        if (isDupCat) {
+          return showAdminNotify(
+            `Danh mục "${name}" đã tồn tại trong hệ thống! Vui lòng nhập tên khác.`,
+            "error",
+          );
+        }
         try {
           await apiFetch("/api/menu/categories", {
             method: "POST",
@@ -2240,18 +2680,26 @@
           });
           document.getElementById("newCatName").value = "";
           loadCategoriesAndMenu();
+          showAdminNotify(`Đã thêm danh mục "${name}" thành công!`, "success");
         } catch (err) {
-          alert(err.message);
+          showAdminNotify(err.message, "error");
         }
       }
 
       async function deleteCategory(id) {
-        if (!confirm("Xóa danh mục này?")) return;
+        if (
+          !(await showAdminConfirm(
+            "Bạn có chắc chắn muốn xóa danh mục này không?",
+            "Xác nhận xóa danh mục",
+          ))
+        )
+          return;
         try {
           await apiFetch("/api/menu/categories/" + id, { method: "DELETE" });
           loadCategoriesAndMenu();
+          showAdminNotify("Đã xóa danh mục thành công!", "success");
         } catch (err) {
-          alert(err.message);
+          showAdminNotify(err.message, "error");
         }
       }
 
@@ -2327,8 +2775,14 @@
         }
       }
 
-      function removeMenuImage() {
-        if (!confirm("Bạn có muốn gỡ ảnh món ăn này không?")) return;
+      async function removeMenuImage() {
+        if (
+          !(await showAdminConfirm(
+            "Bạn có muốn gỡ ảnh món ăn này không?",
+            "Xác nhận gỡ ảnh",
+          ))
+        )
+          return;
         document.getElementById("itemImage").value = "";
         const fileInput = document.getElementById("itemImageFile");
         if (fileInput) fileInput.value = "";
@@ -2339,7 +2793,10 @@
         const file = event.target.files[0];
         if (!file) return;
         if (file.size > 5 * 1024 * 1024) {
-          alert("Vui lòng chọn ảnh có dung lượng nhỏ hơn 5MB!");
+          showAdminNotify(
+            "Vui lòng chọn ảnh có dung lượng nhỏ hơn 5MB!",
+            "warning",
+          );
           event.target.value = "";
           return;
         }
@@ -2358,7 +2815,7 @@
             });
             document.getElementById("itemImage").value = res.image_url;
           } catch (err) {
-            alert("Tải ảnh lên thất bại: " + err.message);
+            showAdminNotify("Tải ảnh lên thất bại: " + err.message, "error");
           }
         };
         reader.readAsDataURL(file);
@@ -2419,7 +2876,24 @@
         };
 
         if (!payload.name || rawPrice === "" || Number(payload.price) < 0)
-          return alert("Vui lòng nhập đầy đủ Tên món và Giá bán hợp lệ");
+          return showAdminNotify(
+            "Vui lòng nhập đầy đủ Tên món và Giá bán hợp lệ",
+            "warning",
+          );
+
+        const isDupMenu = allMenuItems.some(
+          (m) =>
+            String(m.id) !== String(id || "") &&
+            String(m.name || "")
+              .trim()
+              .toLowerCase() === payload.name.toLowerCase(),
+        );
+        if (isDupMenu) {
+          return showAdminNotify(
+            `Món ăn "${payload.name}" đã tồn tại trong thực đơn! Vui lòng nhập tên món khác.`,
+            "error",
+          );
+        }
 
         try {
           if (id) {
@@ -2435,18 +2909,31 @@
           }
           closeMenuModal();
           loadCategoriesAndMenu();
+          showAdminNotify(
+            id
+              ? "Đã cập nhật món ăn thành công!"
+              : "Đã thêm món ăn mới thành công!",
+            "success",
+          );
         } catch (err) {
-          alert(err.message);
+          showAdminNotify(err.message, "error");
         }
       }
 
       async function deleteMenuItem(id) {
-        if (!confirm("Bạn chắc chắn muốn xóa món ăn này?")) return;
+        if (
+          !(await showAdminConfirm(
+            "Bạn chắc chắn muốn xóa món ăn này khỏi thực đơn?",
+            "Xác nhận xóa món",
+          ))
+        )
+          return;
         try {
           await apiFetch("/api/menu/" + id, { method: "DELETE" });
           loadCategoriesAndMenu();
+          showAdminNotify("Đã xóa món ăn thành công!", "success");
         } catch (err) {
-          alert(err.message);
+          showAdminNotify(err.message, "error");
         }
       }
 
@@ -2574,13 +3061,17 @@
       }
 
       function handleTableCodeInput(inputEl) {
-        const val = inputEl.value.toUpperCase();
-        inputEl.value = val;
-        if (val.startsWith("T")) {
+        const cleaned = String(inputEl.value || "")
+          .toUpperCase()
+          .replace(/[^NTS0-9]/g, "");
+        if (inputEl.value !== cleaned) {
+          inputEl.value = cleaned;
+        }
+        if (cleaned.startsWith("T")) {
           document.getElementById("newTableZone").value = "Tầng trệt";
-        } else if (val.startsWith("N")) {
+        } else if (cleaned.startsWith("N")) {
           document.getElementById("newTableZone").value = "Ngoài trời";
-        } else if (val.startsWith("S")) {
+        } else if (cleaned.startsWith("S")) {
           document.getElementById("newTableZone").value = "Tầng thượng";
         }
       }
@@ -2594,13 +3085,17 @@
         rawCode = rawCode.replace(/^BÀN\s*/i, "").trim();
 
         if (!rawCode) {
-          return alert("Vui lòng nhập mã bàn (VD: T11, N11 hoặc S11)");
+          return showAdminNotify(
+            "Vui lòng nhập mã bàn (VD: T11, N11 hoặc S11)",
+            "warning",
+          );
         }
 
         const match = rawCode.match(/^([TNS])\s*-?\s*(\d{1,3})$/);
         if (!match) {
-          return alert(
+          return showAdminNotify(
             "Mã bàn chỉ được thuộc 3 khu vực T (Tầng trệt), N (Ngoài trời) hoặc S (Tầng thượng) kèm số thứ tự!\nVí dụ: T11, N11, S11",
+            "warning",
           );
         }
 
@@ -2628,8 +3123,9 @@
         });
 
         if (isDuplicate) {
-          return alert(
+          return showAdminNotify(
             `"${table_number}" đã tồn tại trong sơ đồ! Vui lòng nhập số bàn khác.`,
+            "error",
           );
         }
 
@@ -2640,38 +3136,52 @@
           });
           document.getElementById("newTableName").value = "";
           loadTables();
+          showAdminNotify(
+            `Đã thêm ${table_number} (${zone}) thành công!`,
+            "success",
+          );
         } catch (err) {
-          alert(err.message);
+          showAdminNotify(err.message, "error");
         }
       }
 
       async function regenerateQr(id) {
         if (
-          !confirm(
+          !(await showAdminConfirm(
             "Tạo lại mã QR mới cho bàn này? Mã cũ dán trên bàn sẽ hết hiệu lực.",
-          )
+            "Xác nhận đổi mã QR",
+          ))
         )
           return;
         try {
           await apiFetch(`/api/table/${id}/regenerate-qr`, { method: "POST" });
           loadTables();
+          showAdminNotify("Đã tạo mã QR mới cho bàn!", "success");
         } catch (err) {
-          alert(err.message);
+          showAdminNotify(err.message, "error");
         }
       }
 
       async function deleteTable(id) {
         if (allTables.length <= 30) {
-          return alert(
+          return showAdminNotify(
             "Quán cần duy trì tối thiểu 30 bàn tiêu chuẩn, không thể xóa thêm!",
+            "warning",
           );
         }
-        if (!confirm("Xóa bàn mở rộng này khỏi hệ thống?")) return;
+        if (
+          !(await showAdminConfirm(
+            "Bạn có chắc chắn muốn xóa bàn mở rộng này khỏi hệ thống?",
+            "Xác nhận xóa bàn",
+          ))
+        )
+          return;
         try {
           await apiFetch("/api/table/" + id, { method: "DELETE" });
           loadTables();
+          showAdminNotify("Đã xóa bàn khỏi sơ đồ!", "success");
         } catch (err) {
-          alert(err.message);
+          showAdminNotify(err.message, "error");
         }
       }
 
@@ -2858,7 +3368,23 @@
           is_active: document.getElementById("voucherActive").value === "1",
         };
         if (!payload.code || payload.discount_percent <= 0) {
-          return alert("Vui lòng nhập Mã Voucher và % giảm hợp lệ");
+          return showAdminNotify(
+            "Vui lòng nhập Mã Voucher và % giảm hợp lệ",
+            "warning",
+          );
+        }
+        const isDupVoucher = allVouchers.some(
+          (v) =>
+            String(v.id) !== String(id || "") &&
+            String(v.code || "")
+              .trim()
+              .toUpperCase() === payload.code,
+        );
+        if (isDupVoucher) {
+          return showAdminNotify(
+            `Mã voucher "${payload.code}" đã tồn tại trong hệ thống! Vui lòng nhập mã khác.`,
+            "error",
+          );
         }
         try {
           if (id) {
@@ -2874,18 +3400,31 @@
           }
           closeVoucherModal();
           loadVouchers();
+          showAdminNotify(
+            id
+              ? "Đã cập nhật voucher thành công!"
+              : `Đã tạo voucher "${payload.code}" thành công!`,
+            "success",
+          );
         } catch (err) {
-          alert(err.message);
+          showAdminNotify(err.message, "error");
         }
       }
 
       async function deleteVoucher(id) {
-        if (!confirm("Xóa voucher này?")) return;
+        if (
+          !(await showAdminConfirm(
+            "Bạn có chắc chắn muốn xóa voucher này không?",
+            "Xác nhận xóa voucher",
+          ))
+        )
+          return;
         try {
           await apiFetch("/api/admin/vouchers/" + id, { method: "DELETE" });
           loadVouchers();
+          showAdminNotify("Đã xóa voucher thành công!", "success");
         } catch (err) {
-          alert(err.message);
+          showAdminNotify(err.message, "error");
         }
       }
 
@@ -3026,10 +3565,43 @@
         const password = document.getElementById("staffPassword").value.trim();
 
         if (!username) {
-          return alert("Vui lòng nhập Tên đăng nhập");
+          return showAdminNotify("Vui lòng nhập Tên đăng nhập", "warning");
         }
         if (!id && !password) {
-          return alert("Vui lòng nhập mật khẩu cho tài khoản mới");
+          return showAdminNotify(
+            "Vui lòng nhập mật khẩu cho tài khoản mới",
+            "warning",
+          );
+        }
+
+        const isDupUsername = allStaff.some(
+          (u) =>
+            String(u.id) !== String(id || "") &&
+            String(u.username || "")
+              .trim()
+              .toLowerCase() === username.toLowerCase(),
+        );
+        if (isDupUsername) {
+          return showAdminNotify(
+            `Tên đăng nhập "${username}" đã tồn tại trong hệ thống! Vui lòng nhập tên đăng nhập khác.`,
+            "error",
+          );
+        }
+
+        if (email) {
+          const isDupEmail = allStaff.some(
+            (u) =>
+              String(u.id) !== String(id || "") &&
+              String(u.email || "")
+                .trim()
+                .toLowerCase() === email.toLowerCase(),
+          );
+          if (isDupEmail) {
+            return showAdminNotify(
+              `Email "${email}" đã được sử dụng cho tài khoản nhân sự khác!`,
+              "error",
+            );
+          }
         }
 
         const payload = { username, email, role, is_active };
@@ -3068,18 +3640,31 @@
           }
           closeStaffModal();
           loadStaff();
+          showAdminNotify(
+            id
+              ? "Đã cập nhật tài khoản nhân sự!"
+              : `Đã tạo tài khoản "${username}" thành công!`,
+            "success",
+          );
         } catch (err) {
-          alert(err.message);
+          showAdminNotify(err.message, "error");
         }
       }
 
       async function deleteStaff(id) {
-        if (!confirm("Xóa tài khoản nhân sự này?")) return;
+        if (
+          !(await showAdminConfirm(
+            "Bạn có chắc chắn muốn xóa tài khoản nhân sự này không?",
+            "Xác nhận xóa tài khoản",
+          ))
+        )
+          return;
         try {
           await apiFetch("/api/admin/users/" + id, { method: "DELETE" });
           loadStaff();
+          showAdminNotify("Đã xóa tài khoản nhân sự!", "success");
         } catch (err) {
-          alert(err.message);
+          showAdminNotify(err.message, "error");
         }
       }
 
@@ -3173,107 +3758,11 @@
         return `Bàn ${cleanedRaw || rawStr}`;
       }
 
-      function getNormalizedVenueRating(rev) {
-        if (!rev || typeof rev !== "object") return null;
-        const candidates = [
-          rev.order_rating,
-          rev.venue_rating,
-          rev.space_rating,
-          rev.service_rating,
-        ];
-        for (const val of candidates) {
-          if (val !== null && val !== undefined && String(val).trim() !== "") {
-            const num = Number(val);
-            if (!Number.isNaN(num) && num > 0) return num;
-          }
-        }
-        const items = Array.isArray(rev.item_reviews) ? rev.item_reviews : [];
-        if (
-          items.length === 0 &&
-          rev.rating !== null &&
-          rev.rating !== undefined &&
-          String(rev.rating).trim() !== ""
-        ) {
-          const num = Number(rev.rating);
-          if (!Number.isNaN(num) && num > 0) return num;
-        }
-        return null;
-      }
-
-      function getNormalizedVenueComment(rev) {
-        if (!rev || typeof rev !== "object") return "";
-        return String(
-          rev.order_comment ??
-            rev.venue_comment ??
-            rev.space_comment ??
-            rev.comment ??
-            "",
-        ).trim();
-      }
-
-      function normalizeAndPropagateTableVenueReviews(reviewsList) {
-        const list = Array.isArray(reviewsList) ? reviewsList : [];
-        const normalized = list.map((r) => ({
-          ...r,
-          order_rating: getNormalizedVenueRating(r),
-          order_comment: getNormalizedVenueComment(r),
-        }));
-
-        // Nếu 1 bàn có nhiều hóa đơn nhưng khách đã đánh giá Không gian & Dịch vụ (VD: 5*),
-        // tự động đồng bộ đánh giá Không gian & Dịch vụ đó cho các đơn cùng bàn/khách trong cùng phiên
-        const latestVenueByTable = new Map();
-        normalized.forEach((r) => {
-          const tKey = String(r.table_id ?? "").trim();
-          if (!tKey) return;
-          if (r.order_rating !== null && r.order_rating !== undefined) {
-            const prev = latestVenueByTable.get(tKey);
-            const rTime = new Date(r.created_at || 0).getTime();
-            const pTime = prev ? new Date(prev.created_at || 0).getTime() : -1;
-            if (!prev || rTime >= pTime) {
-              latestVenueByTable.set(tKey, {
-                order_rating: r.order_rating,
-                order_comment: r.order_comment,
-                reviewer_name: String(r.reviewer_name || "").trim(),
-                created_at: r.created_at,
-              });
-            }
-          }
-        });
-
-        return normalized.map((r) => {
-          if (r.order_rating !== null && r.order_rating !== undefined) return r;
-          const tKey = String(r.table_id ?? "").trim();
-          if (!tKey || !latestVenueByTable.has(tKey)) return r;
-          const shared = latestVenueByTable.get(tKey);
-          const sameGuest =
-            !shared.reviewer_name ||
-            !r.reviewer_name ||
-            shared.reviewer_name.toLowerCase() ===
-              String(r.reviewer_name).trim().toLowerCase();
-          const timeDiffMs = Math.abs(
-            new Date(r.created_at || 0).getTime() -
-              new Date(shared.created_at || 0).getTime(),
-          );
-          if (sameGuest && timeDiffMs <= 6 * 60 * 60 * 1000) {
-            return {
-              ...r,
-              order_rating: shared.order_rating,
-              order_comment: r.order_comment || shared.order_comment,
-              _inherited_venue: true,
-            };
-          }
-          return r;
-        });
-      }
-
       async function loadReviews() {
         const tbody = document.getElementById("reviewsBody");
         try {
           const res = await apiFetch("/api/admin/reviews");
-          const rawList = Array.isArray(res)
-            ? res
-            : res.reviews || res.data || [];
-          allReviews = normalizeAndPropagateTableVenueReviews(rawList);
+          allReviews = Array.isArray(res) ? res : res.reviews || res.data || [];
           updateReviewStats();
           renderReviewsTable();
         } catch (err) {
@@ -3285,20 +3774,39 @@
 
       function updateReviewStats() {
         const total = allReviews.length;
-        const venueRated = allReviews.filter(
-          (r) => r.order_rating !== null && r.order_rating !== undefined,
-        );
+        const venueByTable = new Map();
+        allReviews.forEach((r) => {
+          if (
+            r.table_id &&
+            r.order_rating !== null &&
+            r.order_rating !== undefined &&
+            Number(r.order_rating) > 0
+          ) {
+            venueByTable.set(String(r.table_id).trim(), Number(r.order_rating));
+          }
+        });
+        const venueRated = allReviews
+          .map((r) => {
+            const hasOwn =
+              r.order_rating !== null &&
+              r.order_rating !== undefined &&
+              Number(r.order_rating) > 0;
+            if (hasOwn) return Number(r.order_rating);
+            if (r.table_id && venueByTable.has(String(r.table_id).trim())) {
+              return venueByTable.get(String(r.table_id).trim());
+            }
+            return null;
+          })
+          .filter((val) => val !== null);
         const avg =
           venueRated.length > 0
             ? (
-                venueRated.reduce(
-                  (acc, r) => acc + Number(r.order_rating || 5),
-                  0,
-                ) / venueRated.length
+                venueRated.reduce((acc, val) => acc + Number(val || 5), 0) /
+                venueRated.length
               ).toFixed(1)
             : "5.0";
         const fiveStarCount = venueRated.filter(
-          (r) => Math.round(Number(r.order_rating || 0)) === 5,
+          (val) => Math.round(Number(val || 0)) === 5,
         ).length;
         const unrepliedCount = allReviews.filter(
           (r) => !String(r.shop_reply || "").trim(),
@@ -3327,7 +3835,57 @@
         const replyFilter =
           document.getElementById("filterReviewReply")?.value || "ALL";
 
-        const filtered = allReviews.filter((r) => {
+        // Đồng bộ đánh giá Không gian & Dịch vụ cho tất cả hóa đơn thuộc cùng 1 lượt khách/bàn
+        const venueByTableSession = new Map();
+        const sortedForVenueSync = [...allReviews].sort(
+          (a, b) =>
+            new Date(b.created_at || 0).getTime() -
+            new Date(a.created_at || 0).getTime(),
+        );
+        sortedForVenueSync.forEach((r) => {
+          const hasVenue =
+            r.order_rating !== null &&
+            r.order_rating !== undefined &&
+            Number(r.order_rating) > 0;
+          if (!hasVenue || !r.table_id) return;
+          const tKey = String(r.table_id).trim();
+          const rTime = new Date(r.created_at || 0).getTime();
+          const existingList = venueByTableSession.get(tKey) || [];
+          existingList.push({
+            order_rating: r.order_rating,
+            order_comment: String(r.order_comment || "").trim(),
+            time: rTime,
+          });
+          venueByTableSession.set(tKey, existingList);
+        });
+
+        const enrichedReviews = allReviews.map((r) => {
+          const hasVenue =
+            r.order_rating !== null &&
+            r.order_rating !== undefined &&
+            Number(r.order_rating) > 0;
+          if (hasVenue || !r.table_id) return r;
+          const tKey = String(r.table_id).trim();
+          const candidates = venueByTableSession.get(tKey) || [];
+          if (!candidates.length) return r;
+          const rTime = new Date(r.created_at || 0).getTime();
+          // Tìm đánh giá không gian/dịch vụ cùng bàn trong cùng phiên (trong vòng 6 tiếng)
+          const matchedVenue =
+            candidates.find(
+              (c) =>
+                !rTime ||
+                !c.time ||
+                Math.abs(rTime - c.time) <= 6 * 60 * 60 * 1000,
+            ) || null;
+          if (!matchedVenue) return r;
+          return {
+            ...r,
+            order_rating: matchedVenue.order_rating,
+            order_comment: matchedVenue.order_comment,
+          };
+        });
+
+        const filtered = enrichedReviews.filter((r) => {
           const hasVenueRating =
             r.order_rating !== null && r.order_rating !== undefined;
           const roundedStar = hasVenueRating
@@ -3477,8 +4035,9 @@
             body: JSON.stringify({ shop_reply }),
           });
           await loadReviews();
+          showAdminNotify("Đã tự động gửi phản hồi cho khách hàng!", "success");
         } catch (err) {
-          alert("Lỗi tự động phản hồi: " + err.message);
+          showAdminNotify("Lỗi tự động phản hồi: " + err.message, "error");
         }
       }
 
@@ -3516,8 +4075,9 @@
           });
           closeReviewReplyModal();
           loadReviews();
+          showAdminNotify("Đã lưu phản hồi đánh giá!", "success");
         } catch (err) {
-          alert(err.message);
+          showAdminNotify(err.message, "error");
         }
       }
 
@@ -3580,12 +4140,16 @@
           (r) => !String(r.shop_reply || "").trim(),
         );
         if (!unreplied.length) {
-          return alert("Tất cả đánh giá hiện tại đều đã được quán phản hồi!");
+          return showAdminNotify(
+            "Tất cả đánh giá hiện tại đều đã được quán phản hồi!",
+            "info",
+          );
         }
         if (
-          !confirm(
+          !(await showAdminConfirm(
             `Tự động tạo và gửi phản hồi phù hợp theo số sao cho ${unreplied.length} đánh giá chưa phản hồi?`,
-          )
+            "Xác nhận tự động phản hồi",
+          ))
         ) {
           return;
         }
@@ -3608,9 +4172,15 @@
             successCount += 1;
           }
           await loadReviews();
-          alert(`Đã tự động phản hồi xong ${successCount} đánh giá!`);
+          showAdminNotify(
+            `Đã tự động phản hồi xong ${successCount} đánh giá!`,
+            "success",
+          );
         } catch (err) {
-          alert("Có lỗi khi tự động phản hồi: " + err.message);
+          showAdminNotify(
+            "Có lỗi khi tự động phản hồi: " + err.message,
+            "error",
+          );
         } finally {
           if (btn) {
             btn.disabled = false;
@@ -3621,16 +4191,18 @@
 
       async function deleteReview(id) {
         if (
-          !confirm(
+          !(await showAdminConfirm(
             "Xóa đánh giá này? Điểm sao trung bình của các món liên quan sẽ được tính lại.",
-          )
+            "Xác nhận xóa đánh giá",
+          ))
         )
           return;
         try {
           await apiFetch(`/api/admin/reviews/${id}`, { method: "DELETE" });
           loadReviews();
+          showAdminNotify("Đã xóa đánh giá!", "success");
         } catch (err) {
-          alert(err.message);
+          showAdminNotify(err.message, "error");
         }
       }
 

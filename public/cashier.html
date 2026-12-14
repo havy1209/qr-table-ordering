@@ -45,10 +45,19 @@
           Roboto,
           sans-serif;
       }
+      html,
       body {
         background: var(--bg-body);
         color: var(--text-main);
-        min-height: 100vh;
+        height: 100vh;
+        overflow: hidden;
+      }
+      @media (max-width: 1180px) {
+        html,
+        body {
+          height: auto;
+          overflow-y: auto;
+        }
       }
 
       .login-overlay {
@@ -110,8 +119,16 @@
 
       .app-shell {
         display: none;
-        min-height: 100vh;
+        height: 100vh;
+        overflow: hidden;
         flex-direction: column;
+      }
+      @media (max-width: 1180px) {
+        .app-shell {
+          height: auto;
+          min-height: 100vh;
+          overflow: visible;
+        }
       }
       .topbar {
         background: var(--surface);
@@ -162,18 +179,47 @@
       }
 
       .main-grid {
-        max-width: 1420px;
+        max-width: 1460px;
         width: 100%;
         margin: 0 auto;
-        padding: 20px 22px;
+        padding: 14px 20px;
+        flex: 1;
+        min-height: 0;
         display: grid;
-        grid-template-columns: 340px 1fr 380px;
-        gap: 18px;
-        align-items: start;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        align-items: stretch;
+        overflow: hidden;
+      }
+      .main-grid > .panel,
+      .main-grid > .col-stack {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-height: 0;
+        margin-bottom: 0;
+        overflow: hidden;
+      }
+      .main-grid > .col-stack > .panel {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        height: 100%;
+        min-height: 0;
+        margin-bottom: 0;
+        overflow-y: auto;
       }
       @media (max-width: 1180px) {
         .main-grid {
           grid-template-columns: 1fr;
+          height: auto;
+          overflow: visible;
+        }
+        .main-grid > .panel,
+        .main-grid > .col-stack,
+        .main-grid > .col-stack > .panel {
+          height: auto;
+          overflow: visible;
         }
       }
 
@@ -181,7 +227,7 @@
         background: var(--surface);
         border: 1px solid var(--border);
         border-radius: 14px;
-        padding: 18px;
+        padding: 15px 16px;
         margin-bottom: 16px;
       }
       .panel-title {
@@ -278,8 +324,9 @@
       .table-list {
         display: flex;
         flex-direction: column;
-        gap: 10px;
-        max-height: 70vh;
+        gap: 9px;
+        flex: 1;
+        min-height: 0;
         overflow-y: auto;
         padding: 3px;
       }
@@ -378,8 +425,13 @@
         background: #17212b;
         border: 1px solid var(--border);
         border-radius: 10px;
-        padding: 12px 14px;
-        margin-bottom: 14px;
+        padding: 10px 14px;
+        margin-bottom: 12px;
+      }
+      #billItemsBox {
+        flex: 1;
+        min-height: 110px;
+        overflow-y: auto;
       }
       .item-line {
         display: flex;
@@ -483,7 +535,8 @@
         display: flex;
         flex-direction: column;
         gap: 8px;
-        max-height: 290px;
+        flex: 1 1 auto;
+        min-height: 180px;
         overflow-y: auto;
         padding: 3px;
       }
@@ -650,6 +703,7 @@
     <div id="cashierLoginScreen" class="login-overlay">
       <div class="login-card">
         <h2>🖥️ ĐĂNG NHẬP THU NGÂN</h2>
+        <p>Sử dụng tài khoản Thu ngân hoặc Quản trị để xử lý thanh toán</p>
         <div class="login-field">
           <label>Tên đăng nhập</label>
           <input id="cashierUsername" type="text" placeholder="VD: thungan01" />
@@ -670,7 +724,7 @@
           style="width: 100%"
           onclick="loginCashier()"
         >
-          Đăng nhập màn hình thu ngân
+          Đăng nhập Thu ngân
         </button>
       </div>
     </div>
@@ -716,7 +770,7 @@
           <div id="cashierTableList" class="table-list"></div>
         </div>
 
-        <div>
+        <div class="col-stack">
           <div class="panel">
             <div class="panel-title">
               <span id="activeBillTitle">Chọn bàn để thanh toán</span>
@@ -1019,11 +1073,9 @@
     <script>
       const STORE_NAME = "VRES";
       const CASHIER_SESSION_KEY = "vres_cashier_session_v1";
-      const ALLOWED_CASHIER_ROLES = ["ADMIN", "CASHIER"];
       const REPORT_CTX_KEY = "report_session_context";
       const RECEIPT_SNAPSHOT_KEY = "vres_paid_receipt_snapshots_v1";
       const VOUCHER_CACHE_KEY = "vres_applied_vouchers_v1";
-      const CASH_REQUESTED_BILLS_KEY = "vres_cashier_requested_bills_v1";
       let cashierSession = null;
       let tablesCache = [];
       let paidBillsCache = [];
@@ -1038,6 +1090,27 @@
       let lastAppliedVoucherByBill = readSavedVoucherMap();
       let syncedVoucherBillId = null;
 
+      function getAuthHeaders(extraHeaders) {
+        const headers = {
+          "ngrok-skip-browser-warning": "true",
+          ...(extraHeaders || {}),
+        };
+        const sess =
+          cashierSession ||
+          (typeof getSavedSession === "function" ? getSavedSession() : null);
+        if (sess && sess.token) {
+          headers["Authorization"] = `Bearer ${sess.token}`;
+          headers["x-access-token"] = sess.token;
+        }
+        if (sess && sess.username) {
+          headers["x-username"] = sess.username;
+        }
+        if (sess && sess.role) {
+          headers["x-user-role"] = String(sess.role).toUpperCase();
+        }
+        return headers;
+      }
+
       const socket = io({
         transports: ["polling", "websocket"],
         reconnection: true,
@@ -1045,35 +1118,12 @@
         extraHeaders: { "ngrok-skip-browser-warning": "true" },
       });
 
-      function isAuthorizedCashierSession(sess) {
-        if (!sess || !sess.username) return false;
-        const role = String(sess.role || "")
-          .trim()
-          .toUpperCase();
-        return ALLOWED_CASHIER_ROLES.includes(role);
-      }
-
-      function getAuthHeaders(extra = {}) {
-        const headers = {
-          "ngrok-skip-browser-warning": "true",
-          ...extra,
-        };
-        if (cashierSession && cashierSession.token) {
-          headers["Authorization"] = `Bearer ${cashierSession.token}`;
-        }
-        return headers;
-      }
-
       function openCashierReport() {
         const sess =
           cashierSession ||
           (typeof getSavedSession === "function" ? getSavedSession() : null);
-        if (!isAuthorizedCashierSession(sess)) {
-          logoutCashier();
-          return;
-        }
-        const account = sess.username;
-        const role = String(sess.role).toUpperCase();
+        const account = sess?.username || "thungan01";
+        const role = String(sess?.role || "CASHIER").toUpperCase();
         try {
           sessionStorage.setItem(
             REPORT_CTX_KEY,
@@ -1122,212 +1172,16 @@
         } catch (e) {}
       }
 
-      function readCashRequestedMap() {
-        try {
-          const raw = localStorage.getItem(CASH_REQUESTED_BILLS_KEY);
-          const parsed = raw ? JSON.parse(raw) : {};
-          return parsed && typeof parsed === "object" ? parsed : {};
-        } catch (e) {
-          return {};
-        }
-      }
-
-      function writeCashRequestedMap(mapObj) {
-        try {
-          localStorage.setItem(
-            CASH_REQUESTED_BILLS_KEY,
-            JSON.stringify(mapObj || {}),
-          );
-        } catch (e) {}
-      }
-
-      function markBillCashRequested(tableId, billId) {
-        const bId = Number(billId || 0);
-        if (!bId) return;
-        const mapObj = readCashRequestedMap();
-        const tKey =
-          tableId !== undefined && tableId !== null ? String(tableId) : "all";
-        const arr = Array.isArray(mapObj[tKey]) ? mapObj[tKey].map(Number) : [];
-        if (!arr.includes(bId)) {
-          arr.push(bId);
-          mapObj[tKey] = arr;
-          writeCashRequestedMap(mapObj);
-        }
-      }
-
-      function unmarkBillCashRequested(tableId, billId) {
-        const bId = Number(billId || 0);
-        if (!bId) return;
-        const mapObj = readCashRequestedMap();
-        Object.keys(mapObj).forEach((k) => {
-          if (Array.isArray(mapObj[k])) {
-            mapObj[k] = mapObj[k].map(Number).filter((id) => id !== bId);
-          }
-        });
-        writeCashRequestedMap(mapObj);
-      }
-
-      function clearCashRequestedForTable(tableId) {
-        if (tableId === undefined || tableId === null) return;
-        const mapObj = readCashRequestedMap();
-        delete mapObj[String(tableId)];
-        writeCashRequestedMap(mapObj);
-      }
-
-      function syncCashRequestedFromTables(tables) {
-        const mapObj = readCashRequestedMap();
-        let changed = false;
-
-        (tables || []).forEach((t) => {
-          const tKey = String(t.id);
-          const tableStatus = String(t.status || "").toUpperCase();
-          const openBills = (t.bills || []).filter((b) => !b.is_paid);
-
-          if (tableStatus === "EMPTY" || openBills.length === 0) {
-            if (mapObj[tKey] && mapObj[tKey].length > 0) {
-              delete mapObj[tKey];
-              changed = true;
-            }
-            return;
-          }
-
-          // Đọc thêm đồng bộ từ localStorage của diner nếu cùng trình duyệt
-          try {
-            const dinerRaw = localStorage.getItem(
-              `vres_cash_requested_bills_t_${t.id}`,
-            );
-            if (dinerRaw) {
-              const dinerIds = JSON.parse(dinerRaw);
-              if (Array.isArray(dinerIds)) {
-                const cur = Array.isArray(mapObj[tKey])
-                  ? mapObj[tKey].map(Number)
-                  : [];
-                dinerIds.forEach((id) => {
-                  const nId = Number(id);
-                  if (nId && !cur.includes(nId)) {
-                    cur.push(nId);
-                    changed = true;
-                  }
-                });
-                mapObj[tKey] = cur;
-              }
-            }
-          } catch (e) {}
-
-          const openIds = new Set(openBills.map((b) => Number(b.id)));
-          const existingList = Array.isArray(mapObj[tKey])
-            ? mapObj[tKey].map(Number)
-            : [];
-          const keptList = existingList.filter((id) => openIds.has(id));
-          if (keptList.length !== existingList.length) {
-            mapObj[tKey] = keptList;
-            changed = true;
-          }
-
-          // Ghi nhận các hóa đơn có cờ báo thu tiền mặt từ backend
-          openBills.forEach((b) => {
-            const bStatus = String(b.status || "").toUpperCase();
-            const payMethod = String(
-              b.payment_method || b.requested_payment_method || "",
-            ).toUpperCase();
-            const explicitBillCash =
-              (bStatus === "BILLING" &&
-                (payMethod === "" || payMethod === "CASH")) ||
-              Boolean(b.cash_requested) ||
-              Boolean(b.is_cash_requested) ||
-              (Boolean(b.is_billing) &&
-                (payMethod === "" || payMethod === "CASH")) ||
-              (Boolean(b.request_payment) &&
-                (payMethod === "" || payMethod === "CASH")) ||
-              (Boolean(b.payment_requested) &&
-                (payMethod === "" || payMethod === "CASH"));
-
-            if (explicitBillCash) {
-              const cur = Array.isArray(mapObj[tKey])
-                ? mapObj[tKey].map(Number)
-                : [];
-              if (!cur.includes(Number(b.id))) {
-                cur.push(Number(b.id));
-                mapObj[tKey] = cur;
-                changed = true;
-              }
-            }
-          });
-
-          // Nếu bàn đang BILLING mà chưa ghi nhận hóa đơn nào (trường hợp khách báo thu trước rồi mới tách hóa đơn),
-          // thì neo theo hóa đơn gốc (ID nhỏ nhất / hóa đơn đầu tiên)
-          if (
-            tableStatus === "BILLING" &&
-            (!Array.isArray(mapObj[tKey]) || mapObj[tKey].length === 0) &&
-            openBills.length > 0
-          ) {
-            const sortedByOrig = [...openBills].sort(
-              (a, b) => Number(a.id) - Number(b.id),
-            );
-            mapObj[tKey] = [Number(sortedByOrig[0].id)];
-            changed = true;
-          }
-        });
-
-        if (changed) writeCashRequestedMap(mapObj);
-      }
-
-      function isBillCashRequested(table, bill) {
-        if (!bill || !bill.id) return false;
-        const bId = Number(bill.id);
-        const mapObj = readCashRequestedMap();
-
-        if (table && table.id !== undefined && table.id !== null) {
-          const tList = mapObj[String(table.id)];
-          if (Array.isArray(tList) && tList.map(Number).includes(bId)) {
-            return true;
-          }
-        }
-        for (const k of Object.keys(mapObj)) {
-          if (Array.isArray(mapObj[k]) && mapObj[k].map(Number).includes(bId)) {
-            return true;
-          }
-        }
-
-        const bStatus = String(bill.status || "").toUpperCase();
-        const payMethod = String(
-          bill.payment_method || bill.requested_payment_method || "",
-        ).toUpperCase();
-        if (
-          (bStatus === "BILLING" &&
-            (payMethod === "" || payMethod === "CASH")) ||
-          Boolean(bill.cash_requested) ||
-          Boolean(bill.is_cash_requested)
-        ) {
-          return true;
-        }
-        return false;
-      }
-
       function isWaitingForBilling(table, bill) {
-        return isBillCashRequested(table, bill);
-      }
-
-      function formatBillDateTime(rawDate) {
-        const d = rawDate ? new Date(rawDate) : new Date();
-        if (Number.isNaN(d.getTime())) {
-          const now = new Date();
-          const pad = (n) => String(n).padStart(2, "0");
-          return `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-        }
-        const pad = (n) => String(n).padStart(2, "0");
-        return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-      }
-
-      function resolveBillDateTime(billObj) {
-        const candidate =
-          billObj?.paid_at ||
-          billObj?.updated_at ||
-          billObj?.created_at ||
-          billObj?.timestamp ||
-          billObj?.printed_at ||
-          null;
-        return formatBillDateTime(candidate);
+        const tableStatus = String(table?.status || "").toUpperCase();
+        const billStatus = String(bill?.status || "").toUpperCase();
+        return (
+          tableStatus === "BILLING" ||
+          billStatus === "BILLING" ||
+          Boolean(bill?.is_billing) ||
+          Boolean(bill?.request_payment) ||
+          Boolean(bill?.payment_requested)
+        );
       }
 
       function fmtMoney(v) {
@@ -1718,15 +1572,8 @@
       function getSavedSession() {
         try {
           const raw = sessionStorage.getItem(CASHIER_SESSION_KEY);
-          if (!raw) return null;
-          const parsed = JSON.parse(raw);
-          if (!isAuthorizedCashierSession(parsed)) {
-            sessionStorage.removeItem(CASHIER_SESSION_KEY);
-            return null;
-          }
-          return parsed;
+          return raw ? JSON.parse(raw) : null;
         } catch (e) {
-          sessionStorage.removeItem(CASHIER_SESSION_KEY);
           return null;
         }
       }
@@ -1741,17 +1588,14 @@
       }
 
       function applyCashierAuth(session) {
+        cashierSession = session;
         const loginEl = document.getElementById("cashierLoginScreen");
         const shellEl = document.getElementById("cashierShell");
-        if (isAuthorizedCashierSession(session)) {
-          cashierSession = {
-            ...session,
-            role: String(session.role).trim().toUpperCase(),
-          };
+        if (session && session.username) {
           loginEl.style.display = "none";
           shellEl.style.display = "flex";
           document.getElementById("cashierStaffInfo").innerText =
-            `Tài khoản: ${cashierSession.username} (${cashierSession.role})`;
+            `Tài khoản: ${session.username} (${session.role || "CASHIER"})`;
           socket.emit("join:room", "pos_cashier");
           socket.emit("join:room", "kitchen");
           socket.emit("join:room", "pos");
@@ -1759,8 +1603,6 @@
           loadPaidHistory();
           startAutoSync();
         } else {
-          cashierSession = null;
-          sessionStorage.removeItem(CASHIER_SESSION_KEY);
           if (autoSyncTimer) clearInterval(autoSyncTimer);
           loginEl.style.display = "flex";
           shellEl.style.display = "none";
@@ -1786,27 +1628,20 @@
         try {
           const res = await fetch("/api/admin/login", {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "ngrok-skip-browser-warning": "true",
-            },
+            headers: getAuthHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({ username, password }),
           });
           const data = await res.json();
           if (!res.ok) {
             throw new Error(data.message || "Đăng nhập thất bại");
           }
-          const role = String(data.user?.role || "")
-            .trim()
-            .toUpperCase();
-          if (!ALLOWED_CASHIER_ROLES.includes(role)) {
-            throw new Error(
-              "Truy cập bị từ chối! Chỉ admin/thu ngân mới được vào trang này.",
-            );
+          const role = String(data.user?.role || "").toUpperCase();
+          if (role && !["CASHIER", "ADMIN", "STAFF"].includes(role)) {
+            throw new Error("Tài khoản này không có quyền Thu ngân");
           }
           const sess = {
             username: data.user?.username || username,
-            role,
+            role: role || "CASHIER",
             token: data.token || "",
           };
           sessionStorage.setItem(CASHIER_SESSION_KEY, JSON.stringify(sess));
@@ -1855,50 +1690,15 @@
         socket.on(evName, scheduleRealtimeRefresh);
       });
 
-      function handleIncomingCashRequest(payload) {
-        if (!payload) return;
-        const targetBillId = payload.original_bill_id || payload.bill_id;
-        if (targetBillId) {
-          markBillCashRequested(payload.table_id, targetBillId);
-        }
+      socket.on("payment:cash_requested", (payload) => {
         if (!cashierSession) return;
         selectedHistoryBillId = null;
         renderPaidHistorySelection();
-        if (payload.table_id) {
+        if (payload?.table_id) {
           selectedTableId = payload.table_id;
         }
-        if (targetBillId) {
-          selectedBillId = Number(targetBillId);
-        }
+        if (payload?.bill_id) selectedBillId = payload.bill_id;
         scheduleRealtimeRefresh();
-      }
-
-      socket.on("payment:cash_requested", handleIncomingCashRequest);
-      socket.on("payment:request_cash", handleIncomingCashRequest);
-      socket.on("table:request_payment", (payload) => {
-        const pm = String(payload?.payment_method || "CASH").toUpperCase();
-        if (pm === "CASH") {
-          handleIncomingCashRequest(payload);
-        }
-      });
-      socket.on("chat:receive_message", (data) => {
-        if (!data) return;
-        const pm = String(data.payment_method || "").toUpperCase();
-        const isCashMsg =
-          (data.is_payment_request && (pm === "CASH" || pm === "")) ||
-          (data.sender === "CUSTOMER" &&
-            /thanh toán\s*tiền\s*mặt/i.test(String(data.message || "")));
-        if (isCashMsg) {
-          let bId = data.bill_id;
-          if (!bId && data.message) {
-            const m = String(data.message).match(/Hóa đơn\s*#(\d+)/i);
-            if (m) bId = Number(m[1]);
-          }
-          handleIncomingCashRequest({
-            table_id: data.table_id,
-            bill_id: bId,
-          });
-        }
       });
 
       document.addEventListener("visibilitychange", () => {
@@ -1928,7 +1728,6 @@
           });
           const data = await res.json();
           tablesCache = Array.isArray(data) ? data : data.tables || [];
-          syncCashRequestedFromTables(tablesCache);
           tablesCache.forEach((t) => {
             (t.bills || []).forEach((b) => {
               if (b?.id && Array.isArray(b.items) && b.items.length > 0) {
@@ -2133,16 +1932,13 @@
         }
 
         chipsEl.innerHTML = openBills
-          .map((b, i) => {
-            const cashReqTag = isBillCashRequested(table, b)
-              ? " • 💵 Chờ thu"
-              : "";
-            return `
+          .map(
+            (b, i) => `
             <button type="button" class="bill-chip ${Number(b.id) === Number(selectedBillId) ? "active" : ""}" onclick="pickBill(${b.id})">
-              Hóa đơn #${b.id} ${i === 0 ? "(Gốc)" : "(Tách)"} • ${fmtMoney(b.final_amount)}${cashReqTag}
+              Hóa đơn #${b.id} ${i === 0 ? "(Gốc)" : "(Tách)"} • ${fmtMoney(b.final_amount)}
             </button>
-          `;
-          })
+          `,
+          )
           .join("");
 
         const bill =
@@ -2201,16 +1997,8 @@
           validateCheckoutEmailField(true);
         }
         const canBillingCash = isWaitingForBilling(table, bill);
-        const otherCashBills = openBills
-          .filter(
-            (b) =>
-              Number(b.id) !== Number(bill.id) && isBillCashRequested(table, b),
-          )
-          .map((b) => `#${b.id}`);
         const cashReason = !canBillingCash
-          ? otherCashBills.length > 0
-            ? `Hóa đơn #${bill.id} chưa báo thu tiền mặt (khách đang báo thu ở Hóa đơn ${otherCashBills.join(", ")}).`
-            : `Hóa đơn #${bill.id} chưa được khách báo nhân viên thu tiền mặt.`
+          ? "Thu tiền mặt chỉ khả dụng khi bàn/hóa đơn ở trạng thái Chờ tính tiền."
           : "";
         setPayButtonsEnabled(
           fin > 0 && unreadyQty === 0,
@@ -2299,9 +2087,7 @@
         try {
           const res = await fetch("/api/payment/apply-voucher", {
             method: "POST",
-            headers: getAuthHeaders({
-              "Content-Type": "application/json",
-            }),
+            headers: getAuthHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({
               bill_id: billId,
               table_id: tableId,
@@ -2392,12 +2178,11 @@
         const sub = Number(b.subtotal || b.final_amount || 0);
         const disc = Number(b.discount_amount || 0);
         const tableText = formatTableLabel(b.table_number || b.table_id);
-        const dateTimeText = resolveBillDateTime(b);
 
         document.getElementById("overlayBillTitle").innerText =
           `HÓA ĐƠN #${b.id}`;
         document.getElementById("overlayBillMeta").innerText =
-          `${tableText} • ${dateTimeText} • ${b.payment_method || "-"}${b.customer_email ? " • " + b.customer_email : ""}`;
+          `${tableText} • ${b.payment_method || "-"}${b.customer_email ? " • " + b.customer_email : ""}`;
         document.getElementById("overlayBillItems").innerHTML =
           items.length > 0
             ? items
@@ -2446,7 +2231,6 @@
         const sub = Number(b.subtotal || b.final_amount || 0);
         const disc = Number(b.discount_amount || 0);
         const tableText = formatTableLabel(b.table_number || b.table_id);
-        const dateTimeText = resolveBillDateTime(b);
 
         const rowsHtml =
           items.length > 0
@@ -2465,7 +2249,7 @@
           <div style="border:1px solid #334155;border-radius:8px;padding:12px;">
             <div style="text-align:center;font-weight:800;font-size:13px;letter-spacing:0.5px;">${STORE_NAME}</div>
             <div style="text-align:center;font-weight:800;font-size:15px;margin-top:2px;">HÓA ĐƠN #${b.id}</div>
-            <div style="text-align:center;font-size:11.5px;color:#475569;margin-top:3px;">${tableText} • ${dateTimeText} • ${b.payment_method || "-"}${b.customer_email ? " • " + b.customer_email : ""}</div>
+            <div style="text-align:center;font-size:11.5px;color:#475569;margin-top:3px;">${tableText} • ${b.payment_method || "-"}${b.customer_email ? " • " + b.customer_email : ""}</div>
             <hr style="border:none;border-top:1px dashed #94a3b8;margin:8px 0;"/>
             <div>${rowsHtml}</div>
             <hr style="border:none;border-top:1px dashed #94a3b8;margin:8px 0;"/>
@@ -2522,9 +2306,7 @@
         try {
           const res = await fetch("/api/payment/counter-checkout", {
             method: "POST",
-            headers: getAuthHeaders({
-              "Content-Type": "application/json",
-            }),
+            headers: getAuthHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({
               bill_id: billToPay,
               table_id: tableToPay,
@@ -2535,7 +2317,11 @@
           const data = await res.json();
           if (!res.ok) throw new Error(data.message || "Thu tiền mặt thất bại");
           saveVoucherForBill(billToPay, "");
-          unmarkBillCashRequested(tableToPay, billToPay);
+          const paidIdInput = document.getElementById("resendBillId");
+          if (paidIdInput) {
+            paidIdInput.value = String(billToPay);
+          }
+          selectedHistoryBillId = Number(billToPay);
           alert(data.message);
           closeVietQROverlay();
           await loadTables();
@@ -2562,9 +2348,7 @@
         try {
           const res = await fetch("/api/payment/vietqr", {
             method: "POST",
-            headers: getAuthHeaders({
-              "Content-Type": "application/json",
-            }),
+            headers: getAuthHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({
               bill_id: selectedBillId,
               table_id: selectedTableId,
@@ -2630,9 +2414,7 @@
         try {
           const res = await fetch("/api/payment/force-confirm", {
             method: "POST",
-            headers: getAuthHeaders({
-              "Content-Type": "application/json",
-            }),
+            headers: getAuthHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({
               bill_id: billToPay,
               customer_email: email || undefined,
@@ -2641,7 +2423,11 @@
           const data = await res.json();
           if (!res.ok) throw new Error(data.message || "Xác nhận thất bại");
           saveVoucherForBill(billToPay, "");
-          unmarkBillCashRequested(tableToPay, billToPay);
+          const paidIdInput = document.getElementById("resendBillId");
+          if (paidIdInput) {
+            paidIdInput.value = String(billToPay);
+          }
+          selectedHistoryBillId = Number(billToPay);
           alert(data.message);
           closeVietQROverlay();
           await loadTables();
@@ -2813,9 +2599,7 @@
         try {
           const res = await fetch("/api/payment/ereceipt/resend", {
             method: "POST",
-            headers: getAuthHeaders({
-              "Content-Type": "application/json",
-            }),
+            headers: getAuthHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({ bill_id, email }),
           });
           const data = await res.json();

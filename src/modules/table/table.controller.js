@@ -230,25 +230,116 @@ router.post("/verify", async (req, res) => {
   }
 });
 
+function normalizeComparableNote(rawNote = "") {
+  return String(rawNote || "")
+    .replace(/^\[\s*(mang\s*v[eề]|t[aạ]i\s*ch[oỗ])\s*\]\s*/i, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function buildMergeItemKey(item, fallbackName = "") {
+  const diningType = inferDiningType(item.custom_notes, item.dining_type);
+  const normNote = normalizeComparableNote(item.custom_notes);
+  const unitPrice = Number(item.price || 0);
+  const itemKey =
+    item.menu_item_id !== undefined &&
+    item.menu_item_id !== null &&
+    String(item.menu_item_id).trim() !== ""
+      ? `menu:${Number(item.menu_item_id)}`
+      : `name:${String(item.name || fallbackName || "")
+          .toLowerCase()
+          .replace(/\s+/g, " ")
+          .trim()}`;
+  return `${itemKey}||${diningType}||${normNote}||${unitPrice}`;
+}
+
+async function mergeDuplicateItemsInBill(conn, billId) {
+  const [rows] = await conn.query(
+    `
+    SELECT o.*, m.name, m.price
+    FROM orders_order_items o
+    JOIN menu_items m ON o.menu_item_id = m.id
+    WHERE o.bill_id = ?
+    ORDER BY o.id ASC
+    `,
+    [billId],
+  );
+
+  const keptByKey = new Map();
+  for (const row of rows) {
+    const qty = Number(row.quantity || 1);
+    const key = buildMergeItemKey(row);
+    const existing = keptByKey.get(key);
+    if (!existing) {
+      keptByKey.set(key, { ...row, quantity: qty });
+    } else {
+      const nextQty = Number(existing.quantity || 0) + qty;
+      existing.quantity = nextQty;
+      await conn.query(
+        "UPDATE orders_order_items SET quantity = ? WHERE id = ?",
+        [nextQty, existing.id],
+      );
+      await conn.query("DELETE FROM orders_order_items WHERE id = ?", [row.id]);
+    }
+  }
+}
+
+async function recalculateBillTotals(conn, billId) {
+  const [rows] = await conn.query(
+    `
+    SELECT o.quantity, m.price
+    FROM orders_order_items o
+    JOIN menu_items m ON o.menu_item_id = m.id
+    WHERE o.bill_id = ?
+    `,
+    [billId],
+  );
+  const subtotal = rows.reduce(
+    (sum, r) => sum + Number(r.price || 0) * Number(r.quantity || 1),
+    0,
+  );
+  const [billRows] = await conn.query(
+    "SELECT discount_amount FROM bills_payments WHERE id = ? LIMIT 1",
+    [billId],
+  );
+  const discount = Math.min(
+    subtotal,
+    Number(billRows[0]?.discount_amount || 0),
+  );
+  const finalAmount = Math.max(0, subtotal - discount);
+
+  await conn.query(
+    "UPDATE bills_payments SET subtotal = ?, discount_amount = ?, final_amount = ? WHERE id = ?",
+    [subtotal, discount, finalAmount, billId],
+  );
+  return { subtotal, discount_amount: discount, final_amount: finalAmount };
+}
+
 // 3. Gộp bàn: Chuyển toàn bộ món từ bàn nguồn sang bàn đích (UC10)
 router.post("/merge", async (req, res) => {
-  const { source_table_id, target_table_id } = req.body;
+  const { source_table_id, target_table_id, merge_mode = "COMBINE" } = req.body;
   if (
     !source_table_id ||
     !target_table_id ||
-    source_table_id === target_table_id
+    String(source_table_id) === String(target_table_id)
   ) {
     return res
       .status(400)
       .json({ success: false, message: "Vui lòng chọn 2 bàn khác nhau!" });
   }
 
+  const normalizedMode =
+    String(merge_mode || "COMBINE").toUpperCase() === "SEPARATE"
+      ? "SEPARATE"
+      : "COMBINE";
+
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
 
     const [srcBills] = await conn.query(
-      "SELECT * FROM bills_payments WHERE table_id = ? AND is_paid = FALSE ORDER BY id ASC",
+      "SELECT * FROM bills_payments WHERE table_id = ? AND (is_paid = FALSE OR is_paid = 0) ORDER BY id ASC",
       [source_table_id],
     );
     if (srcBills.length === 0) {
@@ -259,39 +350,54 @@ router.post("/merge", async (req, res) => {
       });
     }
 
-    let [tgtBills] = await conn.query(
-      "SELECT * FROM bills_payments WHERE table_id = ? AND is_paid = FALSE ORDER BY id ASC LIMIT 1",
-      [target_table_id],
-    );
-    let tgtBillId;
-    if (tgtBills.length > 0) {
-      tgtBillId = tgtBills[0].id;
-    } else {
-      const [ins] = await conn.query(
-        "INSERT INTO bills_payments (table_id, subtotal, discount_amount, final_amount, is_paid) VALUES (?, 0, 0, 0, FALSE)",
+    if (normalizedMode === "SEPARATE") {
+      const srcBillIds = srcBills.map((b) => b.id);
+      await conn.query(
+        "UPDATE bills_payments SET table_id = ? WHERE id IN (?)",
+        [target_table_id, srcBillIds],
+      );
+      await conn.query(
+        "UPDATE orders_order_items SET table_id = ? WHERE bill_id IN (?)",
+        [target_table_id, srcBillIds],
+      );
+
+      const [allTargetBills] = await conn.query(
+        "SELECT id FROM bills_payments WHERE table_id = ? AND (is_paid = FALSE OR is_paid = 0) ORDER BY id ASC",
         [target_table_id],
       );
-      tgtBillId = ins.insertId;
-    }
-
-    let totalSrcSubtotal = 0;
-    let totalSrcFinalAmount = 0;
-
-    for (const srcBill of srcBills) {
-      totalSrcSubtotal += Number(srcBill.subtotal);
-      totalSrcFinalAmount += Number(srcBill.final_amount);
-
-      await conn.query(
-        "UPDATE orders_order_items SET table_id = ?, bill_id = ? WHERE bill_id = ?",
-        [target_table_id, tgtBillId, srcBill.id],
+      for (const b of allTargetBills) {
+        await mergeDuplicateItemsInBill(conn, b.id);
+        await recalculateBillTotals(conn, b.id);
+      }
+    } else {
+      let [tgtBills] = await conn.query(
+        "SELECT * FROM bills_payments WHERE table_id = ? AND (is_paid = FALSE OR is_paid = 0) ORDER BY id ASC LIMIT 1",
+        [target_table_id],
       );
-      await conn.query("DELETE FROM bills_payments WHERE id = ?", [srcBill.id]);
-    }
+      let tgtBillId;
+      if (tgtBills.length > 0) {
+        tgtBillId = tgtBills[0].id;
+      } else {
+        const [ins] = await conn.query(
+          "INSERT INTO bills_payments (table_id, subtotal, discount_amount, final_amount, is_paid) VALUES (?, 0, 0, 0, FALSE)",
+          [target_table_id],
+        );
+        tgtBillId = ins.insertId;
+      }
 
-    await conn.query(
-      "UPDATE bills_payments SET subtotal = subtotal + ?, final_amount = final_amount + ? WHERE id = ?",
-      [totalSrcSubtotal, totalSrcFinalAmount, tgtBillId],
-    );
+      for (const srcBill of srcBills) {
+        await conn.query(
+          "UPDATE orders_order_items SET table_id = ?, bill_id = ? WHERE bill_id = ?",
+          [target_table_id, tgtBillId, srcBill.id],
+        );
+        await conn.query("DELETE FROM bills_payments WHERE id = ?", [
+          srcBill.id,
+        ]);
+      }
+
+      await mergeDuplicateItemsInBill(conn, tgtBillId);
+      await recalculateBillTotals(conn, tgtBillId);
+    }
 
     await conn.query("UPDATE tables SET status = 'EMPTY' WHERE id = ?", [
       source_table_id,
@@ -495,7 +601,85 @@ router.post("/split-bill", async (req, res) => {
   }
 });
 
-// 5. Chuyển bàn: Chuyển toàn bộ hóa đơn chưa thanh toán & món sang bàn đích đang trống (UC10)
+// 4b. Gộp nhiều hóa đơn (bao gồm hóa đơn gốc & các hóa đơn tách) trên cùng một bàn thành 1 hóa đơn (UC10)
+router.post("/merge-bills", async (req, res) => {
+  const { table_id, bill_ids } = req.body;
+  const uniqueIds = Array.isArray(bill_ids)
+    ? [
+        ...new Set(
+          bill_ids
+            .map((id) => Number(id))
+            .filter((id) => Number.isFinite(id) && id > 0),
+        ),
+      ]
+    : [];
+
+  if (!table_id || uniqueIds.length < 2) {
+    return res.status(400).json({
+      success: false,
+      message: "Vui lòng chọn ít nhất 2 hóa đơn trên cùng bàn để gộp!",
+    });
+  }
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    const [bills] = await conn.query(
+      "SELECT * FROM bills_payments WHERE table_id = ? AND id IN (?) AND (is_paid = FALSE OR is_paid = 0) ORDER BY id ASC",
+      [table_id, uniqueIds],
+    );
+
+    if (bills.length < 2) {
+      await conn.rollback();
+      return res.status(400).json({
+        success: false,
+        message: "Không tìm thấy đủ hóa đơn chưa thanh toán hợp lệ để gộp!",
+      });
+    }
+
+    const primaryBillId = bills[0].id;
+    const secondaryBillIds = bills.slice(1).map((b) => b.id);
+
+    await conn.query(
+      "UPDATE orders_order_items SET table_id = ?, bill_id = ? WHERE bill_id IN (?)",
+      [table_id, primaryBillId, secondaryBillIds],
+    );
+
+    await conn.query("DELETE FROM bills_payments WHERE id IN (?)", [
+      secondaryBillIds,
+    ]);
+
+    await mergeDuplicateItemsInBill(conn, primaryBillId);
+    await recalculateBillTotals(conn, primaryBillId);
+
+    await conn.commit();
+
+    const io = getIO();
+    io.to("pos_cashier").emit("table:updated", {
+      action: "MERGE_BILLS",
+      table_id,
+      primary_bill_id: primaryBillId,
+    });
+    io.to(`table_${table_id}`).emit("table:updated", {
+      action: "MERGE_BILLS",
+      primary_bill_id: primaryBillId,
+    });
+
+    res.json({
+      success: true,
+      message: `Đã gộp các hóa đơn đã chọn về Hóa đơn #${primaryBillId}!`,
+      primary_bill_id: primaryBillId,
+    });
+  } catch (err) {
+    await conn.rollback();
+    res.status(500).json({ success: false, message: err.message });
+  } finally {
+    conn.release();
+  }
+});
+
+// 5. Chuyển bàn Chuyển toàn bộ hóa đơn chưa thanh toán & món sang bàn đích đang trống (UC10)
 router.post("/transfer", async (req, res) => {
   const { source_table_id, target_table_id } = req.body;
   if (

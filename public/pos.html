@@ -106,9 +106,18 @@
 
       .main-area {
         flex: 1;
-        padding: 18px 22px;
+        padding: 0 22px 18px 22px;
         overflow-y: auto;
         height: 100vh;
+      }
+
+      .sticky-top-group {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: var(--bg-body);
+        padding-top: 18px;
+        padding-bottom: 6px;
       }
 
       .header {
@@ -155,7 +164,7 @@
         border: 1px solid var(--border);
         padding: 16px 22px;
         border-radius: 16px;
-        margin-bottom: 16px;
+        margin-bottom: 12px;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -221,7 +230,7 @@
         display: flex;
         gap: 10px;
         flex-wrap: wrap;
-        margin-bottom: 18px;
+        margin-bottom: 10px;
       }
       .zone-tab {
         background: var(--surface);
@@ -446,8 +455,24 @@
       .panel-box {
         padding: 16px;
         border-bottom: 2px solid var(--surface-elevated);
-        max-height: 55%;
+        max-height: 58%;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .panel-bill-sticky-header {
+        flex-shrink: 0;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .panel-bill-scroll {
+        flex: 1;
+        min-height: 0;
         overflow-y: auto;
+        margin: 10px 0;
+        padding-right: 4px;
       }
 
       .bill-group {
@@ -469,24 +494,51 @@
         margin-bottom: 6px;
       }
 
-      .bill-select-actions {
+      .bill-header-left {
         display: flex;
-        gap: 4px;
-        margin-bottom: 6px;
+        align-items: center;
+        gap: 7px;
       }
-      .btn-bill-mini {
-        background: #334155;
-        color: #e2e8f0;
-        border: 1px solid #475569;
-        padding: 3px 8px;
-        border-radius: 6px;
-        font-size: 11px;
-        font-weight: 600;
+
+      .bill-merge-chk {
+        accent-color: #27ae60;
         cursor: pointer;
+        width: 15px;
+        height: 15px;
       }
-      .btn-bill-mini:hover {
+
+      .bill-select-all-bar {
+        display: none;
+        justify-content: flex-end;
+        margin-top: 8px;
+      }
+
+      .btn-toggle-all-bills {
+        background: #334155;
+        color: #f8fafc;
+        border: 1px solid #475569;
+        padding: 5px 11px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .btn-toggle-all-bills:hover {
         background: #475569;
-        color: #ffffff;
+      }
+
+      .panel-bill-actions {
+        flex-shrink: 0;
+        display: flex;
+        flex-direction: row;
+        gap: 8px;
+        padding-top: 8px;
+        border-top: 1px solid var(--border);
+        background: var(--surface);
+      }
+
+      .panel-bill-actions button {
+        flex: 1;
+        width: auto !important;
       }
 
       .bill-row {
@@ -602,9 +654,391 @@
         align-self: flex-end;
         text-align: right;
       }
+
+      /* Thông báo riêng cho khu vực Gộp / Chuyển bàn */
+      .table-op-alert {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 14px;
+        padding: 10px 14px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        border-left-width: 4px;
+        background: #17212b;
+        color: #f8fafc;
+        font-size: 13px;
+        line-height: 1.4;
+      }
+      .table-op-alert.show {
+        display: flex;
+      }
+      .table-op-alert.warning {
+        border-left-color: #e67e22;
+      }
+      .table-op-alert.error {
+        border-left-color: #e74c3c;
+      }
+      .table-op-alert.success {
+        border-left-color: #27ae60;
+      }
+      .table-op-alert-close {
+        background: transparent;
+        border: none;
+        color: #94a3b8;
+        font-size: 16px;
+        line-height: 1;
+        padding: 0 4px;
+        cursor: pointer;
+      }
+      .table-op-alert-close:hover {
+        color: #ffffff;
+      }
+
+      /* Toast thông báo góc trên bên phải (dùng cho Tách / Gộp hóa đơn) */
+      .pos-toast-container {
+        position: fixed;
+        top: 18px;
+        right: 18px;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        max-width: 360px;
+        width: calc(100vw - 36px);
+        pointer-events: none;
+      }
+      .pos-toast {
+        pointer-events: auto;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        background: var(--surface);
+        color: #f8fafc;
+        border: 1px solid var(--border);
+        border-left-width: 5px;
+        border-radius: 12px;
+        padding: 12px 14px;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+        font-size: 13px;
+        line-height: 1.45;
+        animation: posToastIn 0.22s ease-out;
+      }
+      .pos-toast.success {
+        border-left-color: #27ae60;
+      }
+      .pos-toast.warning {
+        border-left-color: #e67e22;
+      }
+      .pos-toast.error {
+        border-left-color: #e74c3c;
+      }
+      .pos-toast-body {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        flex: 1;
+        min-width: 0;
+        white-space: pre-line;
+      }
+      .pos-toast-icon {
+        font-size: 15px;
+        line-height: 1.3;
+        flex-shrink: 0;
+      }
+      .pos-toast-close {
+        background: transparent;
+        border: none;
+        color: #94a3b8;
+        font-size: 17px;
+        line-height: 1;
+        padding: 0 4px;
+        border-radius: 6px;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+      .pos-toast-close:hover {
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.08);
+      }
+      @keyframes posToastIn {
+        from {
+          opacity: 0;
+          transform: translateX(18px);
+        }
+        to {
+          opacity: 1;
+          transform: translateX(0);
+        }
+      }
+
+      /* Modal xác nhận Gộp / Chuyển bàn */
+      .pos-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 32, 0.72);
+        backdrop-filter: blur(2px);
+        z-index: 9998;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+      }
+      .pos-modal-backdrop.open {
+        display: flex;
+      }
+      .pos-modal-card {
+        width: 100%;
+        max-width: 450px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 22px 24px;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+        animation: posModalIn 0.18s ease-out;
+      }
+      @keyframes posModalIn {
+        from {
+          opacity: 0;
+          transform: scale(0.96);
+        }
+        to {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+      .pos-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 12px;
+        margin-bottom: 14px;
+        border-bottom: 1px solid var(--border);
+      }
+      .pos-modal-title {
+        font-size: 16.5px;
+        font-weight: 800;
+        color: #f8fafc;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .pos-modal-close-x {
+        background: transparent;
+        border: none;
+        color: #94a3b8;
+        font-size: 20px;
+        line-height: 1;
+        padding: 2px 6px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .pos-modal-close-x:hover {
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.08);
+      }
+      .pos-modal-route {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        gap: 10px;
+        background: #17212b;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-bottom: 14px;
+      }
+      .pos-modal-table-box {
+        background: var(--surface-elevated);
+        border: 1px solid #475569;
+        border-radius: 9px;
+        padding: 8px 10px;
+        text-align: center;
+        min-width: 0;
+      }
+      .pos-modal-table-role {
+        display: block;
+        font-size: 10.5px;
+        font-weight: 600;
+        color: #94a3b8;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        margin-bottom: 3px;
+      }
+      .pos-modal-table-name {
+        display: block;
+        font-size: 13.5px;
+        font-weight: 800;
+        color: #ffffff;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .pos-modal-arrow {
+        color: var(--primary);
+        font-size: 18px;
+        font-weight: 800;
+        text-align: center;
+      }
+      .pos-modal-merge-options {
+        display: none;
+        flex-direction: column;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+      .pos-modal-merge-options.show {
+        display: flex;
+      }
+      .pos-merge-option {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        background: #17212b;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 12px;
+        cursor: pointer;
+        transition:
+          border-color 0.15s,
+          background 0.15s;
+      }
+      .pos-merge-option:hover {
+        border-color: #64748b;
+      }
+      .pos-merge-option:has(input:checked) {
+        border-color: var(--primary);
+        background: rgba(230, 126, 34, 0.1);
+      }
+      .pos-merge-option input[type="radio"] {
+        margin-top: 2px;
+        accent-color: var(--primary);
+        cursor: pointer;
+      }
+      .pos-merge-option-text {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .pos-merge-option-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: #f8fafc;
+      }
+      .pos-merge-option-sub {
+        font-size: 11.5px;
+        color: var(--text-muted);
+        line-height: 1.4;
+      }
+      .pos-modal-desc {
+        font-size: 13px;
+        color: var(--text-muted);
+        line-height: 1.55;
+        background: rgba(23, 33, 43, 0.55);
+        border-left: 3px solid var(--primary);
+        border-radius: 0 8px 8px 0;
+        padding: 10px 12px;
+        margin-bottom: 18px;
+      }
+      .pos-modal-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+      }
+      .pos-modal-actions button {
+        min-width: 104px;
+        height: 38px;
+      }
+      .btn-modal-cancel {
+        background: #334155;
+        color: #e2e8f0;
+        border: 1px solid #475569;
+        padding: 9px 16px;
+      }
+      .btn-modal-cancel:hover {
+        background: #475569;
+        color: #ffffff;
+      }
     </style>
   </head>
   <body>
+    <div id="posToastContainer" class="pos-toast-container"></div>
+
+    <div
+      id="posConfirmModal"
+      class="pos-modal-backdrop"
+      onclick="if (event.target === this) closePosConfirmModal();"
+    >
+      <div class="pos-modal-card">
+        <div class="pos-modal-header">
+          <div id="posModalTitle" class="pos-modal-title">
+            Xác nhận thao tác
+          </div>
+          <button
+            type="button"
+            class="pos-modal-close-x"
+            aria-label="Đóng"
+            onclick="closePosConfirmModal()"
+          >
+            ×
+          </button>
+        </div>
+        <div class="pos-modal-route">
+          <div class="pos-modal-table-box">
+            <span class="pos-modal-table-role">Từ bàn</span>
+            <span id="posModalSrcTable" class="pos-modal-table-name"
+              >Bàn nguồn</span
+            >
+          </div>
+          <span class="pos-modal-arrow">➔</span>
+          <div class="pos-modal-table-box">
+            <span class="pos-modal-table-role">Đến bàn</span>
+            <span id="posModalTgtTable" class="pos-modal-table-name"
+              >Bàn đích</span
+            >
+          </div>
+        </div>
+        <div id="posModalMergeOptions" class="pos-modal-merge-options">
+          <label class="pos-merge-option">
+            <input type="radio" name="mergeBillMode" value="COMBINE" checked />
+            <div class="pos-merge-option-text">
+              <span class="pos-merge-option-title"
+                >Gộp chung thành 1 hóa đơn (Mặc định)</span
+              >
+              <span class="pos-merge-option-sub"
+                >Dồn toàn bộ món về 1 hóa đơn tại bàn đích và cộng dồn món giống
+                nhau.</span
+              >
+            </div>
+          </label>
+          <label class="pos-merge-option">
+            <input type="radio" name="mergeBillMode" value="SEPARATE" />
+            <div class="pos-merge-option-text">
+              <span class="pos-merge-option-title">Giữ riêng hóa đơn tách</span>
+              <span class="pos-merge-option-sub"
+                >Chuyển các hóa đơn sang bàn đích để thanh toán riêng, vẫn cộng
+                dồn món trùng trong từng hóa đơn.</span
+              >
+            </div>
+          </label>
+        </div>
+        <div id="posModalDesc" class="pos-modal-desc"></div>
+        <div class="pos-modal-actions">
+          <button
+            type="button"
+            class="btn-modal-cancel"
+            onclick="closePosConfirmModal()"
+          >
+            Hủy
+          </button>
+          <button type="button" id="posModalConfirmBtn" class="btn-primary">
+            Xác nhận
+          </button>
+        </div>
+      </div>
+    </div>
+
     <div id="posLoginScreen" class="login-overlay">
       <div class="login-card">
         <h2>🖥️ ĐĂNG NHẬP POS STAFF</h2>
@@ -638,56 +1072,100 @@
 
     <div id="posShell" class="pos-shell">
       <div class="main-area">
-        <div class="header">
-          <div class="header-left">
-            <div class="title-row">
-              <h2>💁‍♀️ POS PHỤC VỤ — SƠ ĐỒ BÀN & ĐIỀU PHỐI</h2>
+        <div class="sticky-top-group">
+          <div class="header">
+            <div class="header-left">
+              <div class="title-row">
+                <h2>💁‍♀️ POS PHỤC VỤ — SƠ ĐỒ BÀN & ĐIỀU PHỐI</h2>
+              </div>
+            </div>
+            <div class="header-actions">
+              <span id="posStaffInfo" class="staff-badge">Nhân sự</span>
+              <button type="button" class="btn-danger" onclick="logoutPos()">
+                Đăng xuất
+              </button>
             </div>
           </div>
-          <div class="header-actions">
-            <span id="posStaffInfo" class="staff-badge">Nhân sự</span>
-            <button type="button" class="btn-danger" onclick="logoutPos()">
-              Đăng xuất
+
+          <div class="toolbar">
+            <div class="toolbar-selects">
+              <span class="toolbar-label">Gộp / Chuyển bàn:</span>
+              <select id="srcTable"></select>
+              <span class="toolbar-arrow">➔</span>
+              <select id="tgtTable"></select>
+            </div>
+            <div class="toolbar-actions-col">
+              <button class="btn-primary" onclick="mergeTables()">
+                Gộp bàn
+              </button>
+              <button class="btn-dark" onclick="transferTable()">
+                Chuyển bàn
+              </button>
+            </div>
+          </div>
+          <div id="tableOpAlert" class="table-op-alert" role="alert">
+            <span id="tableOpAlertText"></span>
+            <button
+              type="button"
+              class="table-op-alert-close"
+              aria-label="Đóng thông báo"
+              onclick="hideTableOpAlert()"
+            >
+              ×
             </button>
           </div>
-        </div>
 
-        <div class="toolbar">
-          <div class="toolbar-selects">
-            <span class="toolbar-label">Gộp / Chuyển bàn:</span>
-            <select id="srcTable"></select>
-            <span class="toolbar-arrow">➔</span>
-            <select id="tgtTable"></select>
-          </div>
-          <div class="toolbar-actions-col">
-            <button class="btn-primary" onclick="mergeTables()">Gộp bàn</button>
-            <button class="btn-dark" onclick="transferTable()">
-              Chuyển bàn
-            </button>
-          </div>
+          <div class="zone-tabs" id="zoneTabs"></div>
         </div>
-
-        <div class="zone-tabs" id="zoneTabs"></div>
         <div id="zonesContainer"></div>
       </div>
 
       <div class="sidebar">
         <div class="panel-box">
-          <h3 id="selectedTableTitle">📋 Chọn bàn để xem & Tách Bill</h3>
+          <div class="panel-bill-sticky-header">
+            <h3 id="selectedTableTitle">📋 Chọn bàn để xem & Tách Hóa đơn</h3>
+            <div id="billSelectAllBar" class="bill-select-all-bar">
+              <button
+                type="button"
+                id="btnToggleAllBills"
+                class="btn-toggle-all-bills"
+                onclick="toggleAllBillsSelection()"
+              >
+                Chọn tất cả
+              </button>
+            </div>
+          </div>
           <div
             id="tableItemsList"
-            style="margin: 10px 0; font-size: 13px; color: #bdc3c7"
+            class="panel-bill-scroll"
+            style="font-size: 13px; color: #bdc3c7"
           >
             Chưa chọn bàn nào.
           </div>
-          <button
-            class="btn-warn"
-            id="btnSplitBill"
-            style="display: none; width: 100%"
-            onclick="splitSelectedItems()"
+          <div
+            class="panel-bill-actions"
+            id="billActionBar"
+            style="display: none"
           >
-            Tách các món/ly đã chọn ra Bill mới
-          </button>
+            <button
+              type="button"
+              class="btn-warn"
+              id="btnSplitBill"
+              style="display: none"
+              onclick="splitSelectedItems()"
+            >
+              Tách hóa đơn
+            </button>
+            <button
+              type="button"
+              class="btn-ok"
+              id="btnMergeBills"
+              style="display: none"
+              onclick="mergeSelectedBills()"
+            >
+              Gộp hóa đơn
+            </button>
+          </div>
         </div>
 
         <div class="chat-box">
@@ -731,6 +1209,109 @@
       const POS_SESSION_KEY = "vres_pos_session_v1";
       let posSession = null;
 
+      function showPosToast(message, type = "success", duration = 3500) {
+        const container = document.getElementById("posToastContainer");
+        if (!container) return;
+
+        const icons = {
+          success: "✅",
+          warning: "⚠️",
+          error: "❌",
+        };
+        const toast = document.createElement("div");
+        toast.className = `pos-toast ${type}`;
+
+        const body = document.createElement("div");
+        body.className = "pos-toast-body";
+
+        const iconSpan = document.createElement("span");
+        iconSpan.className = "pos-toast-icon";
+        iconSpan.textContent = icons[type] || icons.success;
+
+        const textSpan = document.createElement("span");
+        textSpan.textContent = String(message || "");
+
+        body.appendChild(iconSpan);
+        body.appendChild(textSpan);
+
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "pos-toast-close";
+        closeBtn.setAttribute("aria-label", "Đóng thông báo");
+        closeBtn.textContent = "×";
+
+        const removeToast = () => {
+          if (toast.parentNode) toast.parentNode.removeChild(toast);
+        };
+        closeBtn.onclick = removeToast;
+
+        toast.appendChild(body);
+        toast.appendChild(closeBtn);
+        container.appendChild(toast);
+
+        if (duration > 0) {
+          setTimeout(removeToast, duration);
+        }
+      }
+
+      let pendingModalAction = null;
+
+      function openPosConfirmModal({
+        title,
+        srcLabel,
+        tgtLabel,
+        desc,
+        showMergeOptions = false,
+        confirmClass = "btn-primary",
+        onConfirm,
+      }) {
+        const modal = document.getElementById("posConfirmModal");
+        if (!modal) return;
+
+        document.getElementById("posModalTitle").textContent = title;
+        document.getElementById("posModalSrcTable").textContent = srcLabel;
+        document.getElementById("posModalTgtTable").textContent = tgtLabel;
+        document.getElementById("posModalDesc").textContent = desc;
+
+        const optionsWrap = document.getElementById("posModalMergeOptions");
+        if (optionsWrap) {
+          optionsWrap.classList.toggle("show", Boolean(showMergeOptions));
+          const defaultRadio = optionsWrap.querySelector(
+            'input[name="mergeBillMode"][value="COMBINE"]',
+          );
+          if (defaultRadio) defaultRadio.checked = true;
+        }
+
+        const confirmBtn = document.getElementById("posModalConfirmBtn");
+        confirmBtn.className = confirmClass;
+        pendingModalAction = onConfirm;
+        confirmBtn.onclick = async () => {
+          const selectedRadio = document.querySelector(
+            'input[name="mergeBillMode"]:checked',
+          );
+          const mergeMode = selectedRadio ? selectedRadio.value : "COMBINE";
+          const action = pendingModalAction;
+          closePosConfirmModal();
+          if (typeof action === "function") {
+            await action(mergeMode);
+          }
+        };
+
+        modal.classList.add("open");
+      }
+
+      function closePosConfirmModal() {
+        const modal = document.getElementById("posConfirmModal");
+        if (modal) modal.classList.remove("open");
+        pendingModalAction = null;
+      }
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closePosConfirmModal();
+        }
+      });
+
       const socket = io({
         transports: ["polling", "websocket"],
         extraHeaders: {
@@ -759,6 +1340,44 @@
         return String(rawNote || "")
           .replace(/^\[\s*(mang\s*v[eề]|t[aạ]i\s*ch[oỗ])\s*\]\s*/i, "")
           .trim();
+      }
+
+      function groupBillItemsForDisplay(rawItems = []) {
+        const grouped = [];
+        const map = new Map();
+        for (const it of rawItems) {
+          const dType = resolveDiningType(it);
+          const normNote = cleanDisplayNote(it.custom_notes)
+            .toLowerCase()
+            .replace(/\s+/g, " ");
+          const price = Number(it.price || 0);
+          const qty = Number(it.quantity || 1);
+          const itemKey =
+            it.menu_item_id !== undefined &&
+            it.menu_item_id !== null &&
+            String(it.menu_item_id).trim() !== ""
+              ? `menu:${Number(it.menu_item_id)}`
+              : `name:${String(it.name || "")
+                  .toLowerCase()
+                  .replace(/\s+/g, " ")
+                  .trim()}`;
+          const key = `${itemKey}||${dType}||${normNote}||${price}`;
+          const existing = map.get(key);
+          if (existing) {
+            existing.quantity += qty;
+            existing.source_items.push({ id: Number(it.id), quantity: qty });
+          } else {
+            const clone = {
+              ...it,
+              price,
+              quantity: qty,
+              source_items: [{ id: Number(it.id), quantity: qty }],
+            };
+            map.set(key, clone);
+            grouped.push(clone);
+          }
+        }
+        return grouped;
       }
 
       function joinPosRooms() {
@@ -819,7 +1438,15 @@
             },
             body: JSON.stringify({ username, password }),
           });
-          const data = await res.json();
+          const rawText = await res.text();
+          let data = {};
+          try {
+            data = rawText ? JSON.parse(rawText) : {};
+          } catch (_) {
+            throw new Error(
+              `Server trả về HTML thay vì JSON (HTTP ${res.status}). Hãy kiểm tra server Node.js (npm run dev) đang chạy đúng cổng 3000.`,
+            );
+          }
           if (!res.ok) {
             throw new Error(data.message || "Sai tài khoản hoặc mật khẩu");
           }
@@ -897,7 +1524,7 @@
           gain2.gain.exponentialRampToValueAtTime(0.32, now + 0.18);
           gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
           osc2.connect(gain2);
-          gain2.connect(posAudioCtx.destination);
+          osc2.connect(posAudioCtx.destination);
           osc2.start(now + 0.16);
           osc2.stop(now + 0.48);
         } catch (e) {}
@@ -1151,7 +1778,9 @@
                   ? "Chờ tính tiền"
                   : "Đang phục vụ";
             const billBadge =
-              t.bills && t.bills.length > 1 ? ` • ${t.bills.length} bill` : "";
+              t.bills && t.bills.length > 1
+                ? ` • ${t.bills.length} hóa đơn`
+                : "";
             const total =
               Number(t.totalAmount || 0).toLocaleString("vi-VN") + "đ";
 
@@ -1174,17 +1803,183 @@
         });
       }
 
+      function handleSplitQtyInput(inputEl) {
+        if (!inputEl) return;
+        const digitsOnly = String(inputEl.value || "").replace(/[^0-9]/g, "");
+        if (inputEl.value !== digitsOnly) {
+          inputEl.value = digitsOnly;
+        }
+      }
+
+      function normalizeSplitQtyOnBlur(inputEl) {
+        if (!inputEl) return;
+        const maxVal = Math.max(
+          1,
+          Number(inputEl.dataset.max || inputEl.max || 1),
+        );
+        const num = Number(String(inputEl.value || "").trim());
+        if (
+          !String(inputEl.value || "").trim() ||
+          !Number.isFinite(num) ||
+          num < 1
+        ) {
+          inputEl.value = 1;
+        } else if (num > maxVal) {
+          inputEl.value = maxVal;
+        } else {
+          inputEl.value = Math.floor(num);
+        }
+      }
+
+      function syncItemPartialQtyState(chk) {
+        if (!chk) return;
+        const id = Number(chk.value);
+        const qtyInput = document.getElementById(`split-qty-${id}`);
+        if (!qtyInput) {
+          chk.indeterminate = false;
+          return true;
+        }
+        const maxVal = Math.max(
+          1,
+          Number(qtyInput.dataset.max || qtyInput.max || 1),
+        );
+        const rawVal = String(qtyInput.value || "").trim();
+        const curQty = rawVal === "" ? 0 : Number(rawVal);
+        const isFullQty =
+          chk.checked && Number.isFinite(curQty) && curQty >= maxVal;
+
+        if (chk.checked && !isFullQty) {
+          chk.indeterminate = true;
+        } else {
+          chk.indeterminate = false;
+        }
+        return isFullQty;
+      }
+
+      function handleSplitQtyChange(itemId, billId) {
+        const qtyInput = document.getElementById(`split-qty-${itemId}`);
+        handleSplitQtyInput(qtyInput);
+        const chk = document.querySelector(
+          `.split-chk[value="${itemId}"][data-bill-id="${billId}"]`,
+        );
+        if (chk) {
+          const maxVal = Math.max(
+            1,
+            Number(qtyInput?.dataset.max || qtyInput?.max || 1),
+          );
+          const rawVal = String(qtyInput?.value || "").trim();
+          const curQty = rawVal === "" ? 0 : Number(rawVal);
+          chk.checked = Number.isFinite(curQty) && curQty > 0;
+          chk.indeterminate =
+            chk.checked && (!Number.isFinite(curQty) || curQty < maxVal);
+        }
+        syncBillMergeCheckboxState(billId);
+      }
+
+      function handleSplitItemCheckboxChange(chk, billId) {
+        if (!chk) return;
+        const id = Number(chk.value);
+        const qtyInput = document.getElementById(`split-qty-${id}`);
+        if (qtyInput) {
+          const maxVal = Math.max(
+            1,
+            Number(qtyInput.dataset.max || qtyInput.max || 1),
+          );
+          const rawVal = String(qtyInput.value || "").trim();
+          const curQty = rawVal === "" ? 0 : Number(rawVal);
+          if (chk.checked && (!Number.isFinite(curQty) || curQty < 1)) {
+            qtyInput.value = maxVal;
+          } else if (!chk.checked) {
+            qtyInput.indeterminate = false;
+          }
+        }
+        syncBillMergeCheckboxState(billId);
+      }
+
+      function syncBillMergeCheckboxState(billId) {
+        if (!billId) return;
+        const billChk = document.querySelector(
+          `.bill-merge-chk[data-bill-id="${billId}"]`,
+        );
+        if (!billChk) return;
+        const itemChks = Array.from(
+          document.querySelectorAll(`.split-chk[data-bill-id="${billId}"]`),
+        );
+        if (itemChks.length === 0) return;
+
+        let fullQtyCount = 0;
+        let anyChecked = false;
+        for (const c of itemChks) {
+          const isFull = syncItemPartialQtyState(c);
+          if (c.checked) {
+            anyChecked = true;
+            if (isFull) {
+              fullQtyCount += 1;
+            }
+          }
+        }
+
+        const allFullSelected = fullQtyCount === itemChks.length;
+        billChk.checked = allFullSelected;
+        billChk.indeterminate = !allFullSelected && anyChecked;
+        updateToggleAllBillsButtonState();
+      }
+
+      function updateToggleAllBillsButtonState() {
+        const barEl = document.getElementById("billSelectAllBar");
+        const btnEl = document.getElementById("btnToggleAllBills");
+        if (!barEl || !btnEl) return;
+
+        const billChks = Array.from(
+          document.querySelectorAll(".bill-merge-chk"),
+        );
+        if (billChks.length < 3) {
+          barEl.style.display = "none";
+          return;
+        }
+        barEl.style.display = "flex";
+        const allSelected = billChks.every(
+          (chk) => chk.checked && !chk.indeterminate,
+        );
+        btnEl.textContent = allSelected ? "Bỏ tất cả" : "Chọn tất cả";
+      }
+
+      function toggleAllBillsSelection() {
+        const billChks = Array.from(
+          document.querySelectorAll(".bill-merge-chk"),
+        );
+        if (billChks.length < 3) return;
+        const allSelected = billChks.every(
+          (chk) => chk.checked && !chk.indeterminate,
+        );
+        const nextChecked = !allSelected;
+        billChks.forEach((chk) => {
+          const bId = chk.dataset.billId || chk.value;
+          if (bId) toggleBillCheckboxes(bId, nextChecked);
+        });
+        updateToggleAllBillsButtonState();
+      }
+
       function toggleBillCheckboxes(billId, checked) {
+        const billChk = document.querySelector(
+          `.bill-merge-chk[data-bill-id="${billId}"]`,
+        );
+        if (billChk) {
+          billChk.checked = Boolean(checked);
+          billChk.indeterminate = false;
+        }
         document
           .querySelectorAll(`.split-chk[data-bill-id="${billId}"]`)
           .forEach((chk) => {
-            chk.checked = checked;
+            chk.checked = Boolean(checked);
+            chk.indeterminate = false;
             const id = Number(chk.value);
             const qtyInput = document.getElementById(`split-qty-${id}`);
             if (qtyInput && checked) {
               qtyInput.value = qtyInput.max || 1;
             }
           });
+        updateToggleAllBillsButtonState();
       }
 
       function selectTable(tableId) {
@@ -1200,18 +1995,34 @@
           `📋 Chi tiết ${table.table_number} (${table.zone || "Tầng trệt"})`;
         const listEl = document.getElementById("tableItemsList");
         const btnSplit = document.getElementById("btnSplitBill");
+        const btnMergeBills = document.getElementById("btnMergeBills");
+        const billActionBar = document.getElementById("billActionBar");
+        const billSelectAllBar = document.getElementById("billSelectAllBar");
 
-        const allItems = (table.bills || []).flatMap((b) => b.items || []);
-        if (allItems.length === 0) {
+        const bills = table.bills || [];
+        const allItems = bills.flatMap((b) => b.items || []);
+        if (allItems.length === 0 && bills.length === 0) {
           listEl.innerHTML = "Bàn đang trống, chưa có món gọi.";
           btnSplit.style.display = "none";
+          btnMergeBills.style.display = "none";
+          if (billActionBar) billActionBar.style.display = "none";
+          if (billSelectAllBar) billSelectAllBar.style.display = "none";
           return;
         }
 
-        btnSplit.style.display = "block";
-        listEl.innerHTML = table.bills
+        const showSplit = allItems.length > 0;
+        const showMerge = bills.length > 1;
+        btnSplit.style.display = showSplit ? "block" : "none";
+        btnMergeBills.style.display = showMerge ? "block" : "none";
+        if (billActionBar) {
+          billActionBar.style.display =
+            showSplit || showMerge ? "flex" : "none";
+        }
+
+        listEl.innerHTML = bills
           .map((bill, idx) => {
-            const itemsSum = (bill.items || []).reduce(
+            const groupedItems = groupBillItemsForDisplay(bill.items || []);
+            const itemsSum = groupedItems.reduce(
               (acc, it) =>
                 acc + Number(it.price || 0) * Number(it.quantity || 1),
               0,
@@ -1224,14 +2035,17 @@
             return `
                 <div class="bill-group">
                     <div class="bill-header">
-                        <span>Hóa đơn ${safeBillId ? `#${safeBillId}` : ""} ${idx === 0 ? "(Gốc)" : "(Đã tách)"}</span>
+                        <label class="bill-header-left" style="cursor:${bills.length > 1 ? "pointer" : "default"};">
+                            ${
+                              bills.length > 1 && safeBillId
+                                ? `<input type="checkbox" class="bill-merge-chk" value="${safeBillId}" data-bill-id="${safeBillId}" onchange="toggleBillCheckboxes('${safeBillId}', this.checked)" title="Chọn hóa đơn này để gộp và chọn/bỏ chọn tất cả món bên dưới">`
+                                : ""
+                            }
+                            <span>Hóa đơn ${safeBillId ? `#${safeBillId}` : ""} ${idx === 0 ? "(Gốc)" : "(Đã tách)"}</span>
+                        </label>
                         <span>${billAmount.toLocaleString("vi-VN")}đ</span>
                     </div>
-                    <div class="bill-select-actions">
-                        <button type="button" class="btn-bill-mini" onclick="toggleBillCheckboxes('${safeBillId}', true)">Chọn tất cả</button>
-                        <button type="button" class="btn-bill-mini" onclick="toggleBillCheckboxes('${safeBillId}', false)">Hủy chọn tất cả</button>
-                    </div>
-                    ${(bill.items || [])
+                    ${groupedItems
                       .map((item) => {
                         const dType = resolveDiningType(item);
                         const dBadge =
@@ -1242,9 +2056,9 @@
                         return `
                         <div class="bill-row">
                             <label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer; flex:1; min-width:0;">
-                                <input type="checkbox" class="split-chk" value="${item.id}" data-bill-id="${safeBillId}" style="margin-top:3px; flex-shrink:0;">
-                                <div style="min-width:0;">
-                                  <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.name} <b>x${item.quantity}</b></div>
+                                <input type="checkbox" class="split-chk" value="${item.id}" data-bill-id="${safeBillId}" onchange="handleSplitItemCheckboxChange(this, '${safeBillId}')" style="margin-top:3px; flex-shrink:0;">
+                                <div style="min-width:0; flex:1;">
+                                  <div style="line-height:1.35; word-break:break-word;">${item.name} <b style="white-space:nowrap;">x${item.quantity}</b></div>
                                   <div class="pos-item-meta">
                                     ${dBadge}
                                     ${cleanNote ? `<span class="pos-item-note">• ${cleanNote}</span>` : ""}
@@ -1254,7 +2068,7 @@
                             <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
                                 ${
                                   item.quantity > 1
-                                    ? `<input type="number" id="split-qty-${item.id}" min="1" max="${item.quantity}" value="1" style="width:48px; padding:4px 6px; text-align:center;" title="Số lượng ly/món muốn tách">`
+                                    ? `<input type="number" min="1" max="${item.quantity}" id="split-qty-${item.id}" data-max="${item.quantity}" value="1" oninput="handleSplitQtyChange(${item.id}, '${safeBillId}')" onblur="normalizeSplitQtyOnBlur(this); syncBillMergeCheckboxState('${safeBillId}');" style="width:56px; padding:4px 6px; text-align:center;" title="Nhập số lượng ly/món muốn tách (1 - ${item.quantity})">`
                                     : ""
                                 }
                                 <b>${(Number(item.price) * item.quantity).toLocaleString("vi-VN")}đ</b>
@@ -1267,62 +2081,414 @@
             `;
           })
           .join("");
+        updateToggleAllBillsButtonState();
       }
 
-      async function mergeTables() {
-        const source_table_id = document.getElementById("srcTable").value;
-        const target_table_id = document.getElementById("tgtTable").value;
-        const res = await fetch("/api/table/merge", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "ngrok-skip-browser-warning": "true",
-          },
-          body: JSON.stringify({ source_table_id, target_table_id }),
-        });
-        const data = await res.json();
-        alert(data.message);
-        loadTables();
+      // Thông báo chỉ dành riêng cho khu vực Gộp / Chuyển bàn
+      let tableOpAlertTimer = null;
+      function showTableOpAlert(message, type = "warning", duration = 4500) {
+        const el = document.getElementById("tableOpAlert");
+        const txt = document.getElementById("tableOpAlertText");
+        if (!el || !txt) return;
+        txt.textContent = String(message || "");
+        el.className = `table-op-alert show ${type}`;
+        if (tableOpAlertTimer) clearTimeout(tableOpAlertTimer);
+        if (duration > 0) {
+          tableOpAlertTimer = setTimeout(() => {
+            hideTableOpAlert();
+          }, duration);
+        }
+      }
+      function hideTableOpAlert() {
+        if (tableOpAlertTimer) clearTimeout(tableOpAlertTimer);
+        const el = document.getElementById("tableOpAlert");
+        if (el) el.className = "table-op-alert";
       }
 
-      async function transferTable() {
+      function validateTablePair(actionLabel) {
         const source_table_id = document.getElementById("srcTable").value;
         const target_table_id = document.getElementById("tgtTable").value;
-        const res = await fetch("/api/table/transfer", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "ngrok-skip-browser-warning": "true",
+
+        if (!source_table_id || !target_table_id) {
+          const msg = `Vui lòng chọn đầy đủ bàn nguồn và bàn đích để ${actionLabel}.`;
+          showTableOpAlert(msg, "warning");
+          return null;
+        }
+        if (String(source_table_id) === String(target_table_id)) {
+          const msg = "Bàn nguồn và bàn đích phải khác nhau!";
+          showTableOpAlert(msg, "warning");
+          return null;
+        }
+
+        const srcTable = tablesData.find(
+          (t) => String(t.id) === String(source_table_id),
+        );
+        const tgtTable = tablesData.find(
+          (t) => String(t.id) === String(target_table_id),
+        );
+        if (!srcTable || !tgtTable) {
+          const msg = "Không tìm thấy thông tin bàn đã chọn. Vui lòng thử lại!";
+          showTableOpAlert(msg, "error");
+          return null;
+        }
+        if (srcTable.status === "EMPTY") {
+          const msg = `${srcTable.table_number} đang trống, không thể ${actionLabel}!`;
+          showTableOpAlert(msg, "warning");
+          return null;
+        }
+
+        return { source_table_id, target_table_id, srcTable, tgtTable };
+      }
+
+      function mergeTables() {
+        const pair = validateTablePair("gộp bàn");
+        if (!pair) return;
+
+        const { source_table_id, target_table_id, srcTable, tgtTable } = pair;
+        const hasTargetBills =
+          Array.isArray(tgtTable.bills) && tgtTable.bills.length > 0;
+        if (tgtTable.status === "EMPTY" || !hasTargetBills) {
+          const msg = `Chỉ có thể gộp vào bàn đang phục vụ (${tgtTable.table_number} hiện đang trống)!`;
+          showTableOpAlert(msg, "warning");
+          return;
+        }
+
+        const srcText = `${srcTable.table_number} (${srcTable.zone || "Tầng trệt"})`;
+        const tgtText = `${tgtTable.table_number} (${tgtTable.zone || "Tầng trệt"})`;
+
+        openPosConfirmModal({
+          title: "🔗 Xác nhận gộp bàn",
+          srcLabel: srcText,
+          tgtLabel: tgtText,
+          showMergeOptions: true,
+          desc: `Sau khi gộp sang ${tgtTable.table_number}, bàn ${srcTable.table_number} sẽ trở về trạng thái trống.`,
+          confirmClass: "btn-primary",
+          onConfirm: async (merge_mode) => {
+            try {
+              const res = await fetch("/api/table/merge", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "ngrok-skip-browser-warning": "true",
+                },
+                body: JSON.stringify({
+                  source_table_id,
+                  target_table_id,
+                  merge_mode,
+                }),
+              });
+              const data = await res.json();
+              if (!res.ok) {
+                const msg = data.message || "Gộp bàn thất bại!";
+                showTableOpAlert(msg, "error");
+                return;
+              }
+              showTableOpAlert(
+                data.message || "Gộp bàn thành công!",
+                "success",
+              );
+              loadTables();
+            } catch (err) {
+              showTableOpAlert("Lỗi kết nối máy chủ khi gộp bàn.", "error");
+            }
           },
-          body: JSON.stringify({ source_table_id, target_table_id }),
         });
-        const data = await res.json();
-        alert(data.message);
-        loadTables();
+      }
+
+      function transferTable() {
+        const pair = validateTablePair("chuyển bàn");
+        if (!pair) return;
+
+        const { source_table_id, target_table_id, srcTable, tgtTable } = pair;
+        const hasTargetBills =
+          Array.isArray(tgtTable.bills) && tgtTable.bills.length > 0;
+        if (tgtTable.status !== "EMPTY" || hasTargetBills) {
+          const msg = `${tgtTable.table_number} đang có khách, chỉ có thể chuyển sang bàn trống!`;
+          showTableOpAlert(msg, "warning");
+          return;
+        }
+
+        const srcText = `${srcTable.table_number} (${srcTable.zone || "Tầng trệt"})`;
+        const tgtText = `${tgtTable.table_number} (${tgtTable.zone || "Tầng trệt"})`;
+
+        openPosConfirmModal({
+          title: "🔄 Xác nhận chuyển bàn",
+          srcLabel: srcText,
+          tgtLabel: tgtText,
+          showMergeOptions: false,
+          desc: `Giữ nguyên các hóa đơn hiện có và chuyển toàn bộ khách cùng món đang phục vụ từ ${srcTable.table_number} sang ${tgtTable.table_number}. Sau khi chuyển, ${srcTable.table_number} sẽ trở về trạng thái trống.`,
+          confirmClass: "btn-dark",
+          onConfirm: async () => {
+            try {
+              const res = await fetch("/api/table/transfer", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "ngrok-skip-browser-warning": "true",
+                },
+                body: JSON.stringify({ source_table_id, target_table_id }),
+              });
+              const data = await res.json();
+              if (!res.ok) {
+                const msg = data.message || "Chuyển bàn thất bại!";
+                showTableOpAlert(msg, "error");
+                return;
+              }
+              showTableOpAlert(
+                data.message || "Chuyển bàn thành công!",
+                "success",
+              );
+              loadTables();
+            } catch (err) {
+              showTableOpAlert("Lỗi kết nối máy chủ khi chuyển bàn.", "error");
+            }
+          },
+        });
       }
 
       async function splitSelectedItems() {
         const checked = Array.from(
-          document.querySelectorAll(".split-chk:checked"),
-        );
-        if (checked.length === 0)
-          return alert("Hãy tích chọn các món/ly cần tách!");
+          document.querySelectorAll(".split-chk"),
+        ).filter((c) => c.checked || c.indeterminate);
+        if (checked.length === 0) {
+          showPosToast("Hãy tích chọn các món/ly cần tách!", "warning");
+          return;
+        }
 
-        const itemsByBill = new Map();
-        checked.forEach((c) => {
+        const currentTable = tablesData.find(
+          (t) => String(t.id) === String(selectedTableId),
+        );
+        const billsInTable = currentTable?.bills || [];
+
+        const rawChosenByBill = new Map();
+        for (const c of checked) {
           const billId = Number(c.dataset.billId);
           const id = Number(c.value);
           const qtyInput = document.getElementById(`split-qty-${id}`);
-          const quantity = qtyInput ? Number(qtyInput.value) : 1;
-          if (!itemsByBill.has(billId)) {
-            itemsByBill.set(billId, []);
+          const maxQty = qtyInput
+            ? Math.max(1, Number(qtyInput.dataset.max || qtyInput.max || 1))
+            : 1;
+          const quantity = qtyInput
+            ? Number(String(qtyInput.value || "").trim())
+            : 1;
+          if (!Number.isFinite(quantity) || quantity < 1) {
+            showPosToast("Số lượng tách tối thiểu là 1!", "warning");
+            return;
           }
-          itemsByBill.get(billId).push({ id, quantity });
-        });
+          if (quantity > maxQty) {
+            showPosToast(
+              `Số lượng tách không thể vượt quá số lượng đang có (${maxQty})!`,
+              "warning",
+            );
+            if (qtyInput) qtyInput.value = maxQty;
+            return;
+          }
+          if (!rawChosenByBill.has(billId)) {
+            rawChosenByBill.set(billId, []);
+          }
+          rawChosenByBill.get(billId).push({ id, quantity });
+        }
 
-        const messages = [];
-        for (const [bill_id, split_items] of itemsByBill.entries()) {
-          const res = await fetch("/api/table/split-bill", {
+        const totalSelectedBills = rawChosenByBill.size;
+        const itemsByBill = new Map();
+        for (const [billId, chosenItems] of rawChosenByBill.entries()) {
+          const billObj = billsInTable.find(
+            (b) => Number(b.id ?? b.bill_id) === billId,
+          );
+          const groupedBillItems = billObj
+            ? groupBillItemsForDisplay(billObj.items || [])
+            : [];
+          if (groupedBillItems.length > 0) {
+            const chosenMap = new Map(
+              chosenItems.map((x) => [Number(x.id), Number(x.quantity)]),
+            );
+            let remainingTotalQty = 0;
+            let remainingLineCount = 0;
+            for (const gItem of groupedBillItems) {
+              const totalItemQty = Math.max(1, Number(gItem.quantity || 1));
+              const splitQty = chosenMap.get(Number(gItem.id)) || 0;
+              const leftQty = Math.max(0, totalItemQty - splitQty);
+              remainingTotalQty += leftQty;
+              if (leftQty > 0) remainingLineCount += 1;
+            }
+            if (remainingTotalQty < 1 || remainingLineCount < 1) {
+              const warnText =
+                totalSelectedBills > 1
+                  ? `Hóa đơn #${billId}: Hóa đơn phải còn lại ít nhất 1 món (số lượng tối thiểu 1) sau khi tách!`
+                  : "Hóa đơn phải còn lại ít nhất 1 món (số lượng tối thiểu 1) sau khi tách!";
+              showPosToast(warnText, "warning");
+              continue;
+            }
+
+            const expandedItems = [];
+            for (const item of chosenItems) {
+              const gItem = groupedBillItems.find(
+                (g) => Number(g.id) === Number(item.id),
+              );
+              if (
+                gItem &&
+                Array.isArray(gItem.source_items) &&
+                gItem.source_items.length > 1
+              ) {
+                let need = Number(item.quantity);
+                for (const srcRow of gItem.source_items) {
+                  if (need <= 0) break;
+                  const take = Math.min(need, Number(srcRow.quantity || 1));
+                  if (take > 0) {
+                    expandedItems.push({
+                      id: Number(srcRow.id),
+                      quantity: take,
+                    });
+                    need -= take;
+                  }
+                }
+              } else {
+                expandedItems.push(item);
+              }
+            }
+            itemsByBill.set(billId, expandedItems);
+          } else {
+            itemsByBill.set(billId, chosenItems);
+          }
+        }
+
+        if (itemsByBill.size === 0) {
+          return;
+        }
+
+        let anySuccess = false;
+        try {
+          for (const [bill_id, split_items] of itemsByBill.entries()) {
+            const res = await fetch("/api/table/split-bill", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "ngrok-skip-browser-warning": "true",
+              },
+              body: JSON.stringify({
+                table_id: selectedTableId,
+                bill_id,
+                split_items,
+              }),
+            });
+            let data = null;
+            try {
+              data = await res.json();
+            } catch (_) {
+              data = null;
+            }
+            const rawMsg =
+              (data && data.message) ||
+              (res.ok ? "Tách hóa đơn thành công!" : "Tách hóa đơn thất bại!");
+            const displayMsg =
+              totalSelectedBills > 1
+                ? `Hóa đơn #${bill_id}: ${rawMsg}`
+                : rawMsg;
+
+            if (res.ok) {
+              anySuccess = true;
+              showPosToast(displayMsg, "success");
+            } else {
+              const isRuleWarning =
+                res.status === 400 ||
+                /phải giữ lại|ít nhất|không thể tách|vượt quá|không đủ/i.test(
+                  rawMsg,
+                );
+              showPosToast(displayMsg, isRuleWarning ? "warning" : "error");
+            }
+          }
+
+          if (anySuccess) {
+            loadTables();
+          }
+        } catch (err) {
+          showPosToast("Lỗi kết nối máy chủ khi tách hóa đơn.", "error");
+        }
+      }
+
+      function isBillEligibleForMerge(billId) {
+        const itemChks = Array.from(
+          document.querySelectorAll(`.split-chk[data-bill-id="${billId}"]`),
+        );
+        if (itemChks.length === 0) return false;
+        for (const c of itemChks) {
+          if (!c.checked) return false;
+          const id = Number(c.value);
+          const qtyInput = document.getElementById(`split-qty-${id}`);
+          if (qtyInput) {
+            const maxVal = Math.max(
+              1,
+              Number(qtyInput.dataset.max || qtyInput.max || 1),
+            );
+            const curQty = Number(String(qtyInput.value || "").trim());
+            if (!Number.isFinite(curQty) || curQty < maxVal) {
+              return false;
+            }
+          }
+        }
+        return true;
+      }
+
+      async function mergeSelectedBills() {
+        if (!selectedTableId) return;
+        const allBillCheckboxes = Array.from(
+          document.querySelectorAll(".bill-merge-chk"),
+        );
+
+        const ineligibleBillIds = [];
+        for (const bChk of allBillCheckboxes) {
+          const bId = bChk.dataset.billId || bChk.value;
+          if (!bId) continue;
+          const hasAnyItemChecked = Array.from(
+            document.querySelectorAll(`.split-chk[data-bill-id="${bId}"]`),
+          ).some((c) => c.checked);
+          if (
+            (bChk.checked || hasAnyItemChecked) &&
+            !isBillEligibleForMerge(bId)
+          ) {
+            ineligibleBillIds.push(bId);
+          }
+        }
+
+        if (ineligibleBillIds.length > 0) {
+          ineligibleBillIds.forEach((bId, idx) => {
+            setTimeout(() => {
+              showPosToast(
+                `Hóa đơn #${bId} chưa tích đủ số lượng và tất cả món nên không thể gộp!`,
+                "warning",
+              );
+            }, idx * 140);
+          });
+          return;
+        }
+
+        const checkedBills = Array.from(
+          new Set(
+            allBillCheckboxes
+              .filter((chk) => {
+                const bId = chk.dataset.billId || chk.value;
+                return chk.checked && isBillEligibleForMerge(bId);
+              })
+              .map((chk) => {
+                const num = Number(chk.value);
+                return Number.isFinite(num) && num > 0
+                  ? num
+                  : String(chk.value || "").trim();
+              })
+              .filter(Boolean),
+          ),
+        );
+
+        if (checkedBills.length < 2) {
+          showPosToast(
+            "Vui lòng tích đủ số lượng và tất cả món của ít nhất 2 hóa đơn để gộp!",
+            "warning",
+          );
+          return;
+        }
+
+        try {
+          const res = await fetch("/api/table/merge-bills", {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
@@ -1330,22 +2496,34 @@
             },
             body: JSON.stringify({
               table_id: selectedTableId,
-              bill_id,
-              split_items,
+              bill_ids: checkedBills,
             }),
           });
-          const data = await res.json();
-          if (data && data.message) {
-            messages.push(
-              itemsByBill.size > 1
-                ? `Hóa đơn #${bill_id}: ${data.message}`
-                : data.message,
-            );
+          let data = null;
+          try {
+            data = await res.json();
+          } catch (_) {
+            data = null;
           }
+          if (!res.ok) {
+            showPosToast(
+              (data && data.message) ||
+                `Gộp hóa đơn thất bại (HTTP ${res.status}).`,
+              "error",
+            );
+            return;
+          }
+          showPosToast(
+            (data && data.message) || "Đã gộp hóa đơn thành công!",
+            "success",
+          );
+          await loadTables();
+        } catch (err) {
+          showPosToast(
+            `Lỗi kết nối máy chủ khi gộp hóa đơn: ${err && err.message ? err.message : "Vui lòng kiểm tra server."}`,
+            "error",
+          );
         }
-
-        alert(messages.join("\n") || "Tách hóa đơn thành công!");
-        loadTables();
       }
 
       function sendStaffChat() {

@@ -24,7 +24,7 @@
           sans-serif;
         background: #1c2833;
         color: white;
-        padding: 18px;
+        padding: 0 18px 18px;
       }
       .login-overlay {
         min-height: calc(100vh - 36px);
@@ -205,12 +205,28 @@
       .stock-list::-webkit-scrollbar-thumb:hover {
         background: #64748b;
       }
+      .kds-sticky-top {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: #1c2833;
+        padding-top: 18px;
+        padding-bottom: 12px;
+        margin-bottom: 16px;
+        border-bottom: 1px solid #2c3e50;
+      }
+      .kds-sticky-top .header {
+        margin-bottom: 14px;
+      }
+      .kds-sticky-top .stock-box {
+        margin-bottom: 12px;
+      }
       .toolbar {
         display: flex;
         justify-content: space-between;
         align-items: center;
         gap: 12px;
-        margin-bottom: 16px;
+        margin-bottom: 0;
         flex-wrap: wrap;
       }
       .filter-bar {
@@ -478,96 +494,99 @@
     </div>
 
     <div id="kdsApp" class="kds-app">
-      <div class="header">
-        <div>
-          <h2>👨‍🍳 BẾP & BAR — ĐIỀU PHỐI CHẾ BIẾN</h2>
-        </div>
-        <div class="header-right">
-          <span id="kdsStaffInfo" class="staff-badge">Bếp</span>
-          <button type="button" class="btn-logout" onclick="logoutKds()">
-            Đăng xuất
-          </button>
-        </div>
-      </div>
-
-      <div class="stock-box">
-        <div class="stock-header">
-          <div class="stock-title">
-            ⚠️ BÁO HẾT MÓN (<span id="stockOutCount">0 hết</span> /
-            <span id="stockTotalCount">0 món</span>):
+      <div class="kds-sticky-top">
+        <div class="header">
+          <div>
+            <h2>👨‍🍳 BẾP & BAR — ĐIỀU PHỐI CHẾ BIẾN</h2>
           </div>
-          <div class="stock-actions">
+          <div class="header-right">
+            <span id="kdsStaffInfo" class="staff-badge">Bếp</span>
+            <button type="button" class="btn-logout" onclick="logoutKds()">
+              Đăng xuất
+            </button>
+          </div>
+        </div>
+
+        <div class="stock-box">
+          <div class="stock-header">
+            <div class="stock-title">
+              ⚠️ BÁO HẾT MÓN (<span id="stockOutCount">0 hết</span> /
+              <span id="stockTotalCount">0 món</span>):
+            </div>
+            <div class="stock-actions">
+              <button
+                type="button"
+                id="btnRestockAll"
+                class="btn-restock-all"
+                style="display: none"
+                onclick="restockAllOutItems()"
+              >
+                ↻ Mở lại tất cả (0)
+              </button>
+              <input
+                type="text"
+                id="searchStockDishInput"
+                class="search-input"
+                placeholder="🔍 Tìm món..."
+                oninput="renderStockButtons()"
+              />
+            </div>
+          </div>
+          <div id="stockControlList" class="stock-list"></div>
+        </div>
+
+        <div class="toolbar">
+          <div class="filter-bar" id="statusFilterBar">
             <button
               type="button"
-              id="btnRestockAll"
-              class="btn-restock-all"
-              style="display: none"
-              onclick="restockAllOutItems()"
+              class="filter-btn active"
+              data-filter="ALL"
+              onclick="setStatusFilter('ALL')"
             >
-              ↻ Mở lại tất cả (0)
+              Tất cả (<span id="countAll">0</span>)
             </button>
+            <button
+              type="button"
+              class="filter-btn"
+              data-filter="PENDING"
+              onclick="setStatusFilter('PENDING')"
+            >
+              🔵 Chờ nấu (<span id="countPending">0</span>)
+            </button>
+            <button
+              type="button"
+              class="filter-btn"
+              data-filter="COOKING"
+              onclick="setStatusFilter('COOKING')"
+            >
+              🟡 Đang nấu (<span id="countCooking">0</span>)
+            </button>
+          </div>
+
+          <div class="search-bar">
             <input
               type="text"
-              id="searchStockDishInput"
+              id="searchDishInput"
               class="search-input"
-              placeholder="🔍 Tìm món..."
-              oninput="renderStockButtons()"
+              placeholder="🔍 Tìm món / ghi chú..."
+              oninput="handleSearchChange()"
             />
+            <input
+              type="text"
+              id="searchOrderInput"
+              class="search-input"
+              placeholder="Mã bàn (N01, T02, S03)..."
+              style="text-transform: uppercase"
+              oninput="handleTableSearchInput(this)"
+            />
+            <button
+              type="button"
+              class="btn-clear-filter"
+              onclick="resetFilters()"
+            >
+              Xóa lọc
+            </button>
           </div>
-        </div>
-        <div id="stockControlList" class="stock-list"></div>
-      </div>
-
-      <div class="toolbar">
-        <div class="filter-bar" id="statusFilterBar">
-          <button
-            type="button"
-            class="filter-btn active"
-            data-filter="ALL"
-            onclick="setStatusFilter('ALL')"
-          >
-            Tất cả (<span id="countAll">0</span>)
-          </button>
-          <button
-            type="button"
-            class="filter-btn"
-            data-filter="PENDING"
-            onclick="setStatusFilter('PENDING')"
-          >
-            🔵 Chờ nấu (<span id="countPending">0</span>)
-          </button>
-          <button
-            type="button"
-            class="filter-btn"
-            data-filter="COOKING"
-            onclick="setStatusFilter('COOKING')"
-          >
-            🟡 Đang nấu (<span id="countCooking">0</span>)
-          </button>
-        </div>
-
-        <div class="search-bar">
-          <input
-            type="text"
-            id="searchDishInput"
-            class="search-input"
-            placeholder="🔍 Tìm món / ghi chú..."
-            oninput="handleSearchChange()"
-          />
-          <input
-            type="text"
-            id="searchOrderInput"
-            class="search-input"
-            placeholder="🪑 Tìm bàn (VD: t01, T02)..."
-            oninput="handleSearchChange()"
-          />
-          <button
-            type="button"
-            class="btn-clear-filter"
-            onclick="resetFilters()"
-          >
-            Xóa lọc
-          </button>
         </div>
       </div>
 
@@ -585,6 +604,16 @@
           "ngrok-skip-browser-warning": "true",
         },
       });
+
+      function normalizeViSearch(str) {
+        return String(str || "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/đ/g, "d")
+          .replace(/Đ/g, "D")
+          .toLowerCase()
+          .trim();
+      }
 
       function resolveDiningType(item, fallbackType = "") {
         const noteStr = String(item?.custom_notes || "").trim();
@@ -847,13 +876,25 @@
         renderAllTickets();
       }
 
+      function handleTableSearchInput(inputEl) {
+        const cleaned = String(inputEl.value || "")
+          .toUpperCase()
+          .replace(/[^NTS0-9]/g, "");
+        if (inputEl.value !== cleaned) {
+          inputEl.value = cleaned;
+        }
+        handleSearchChange();
+      }
+
       function handleSearchChange() {
         dishQuery = (document.getElementById("searchDishInput").value || "")
           .trim()
           .toLowerCase();
-        orderQuery = (document.getElementById("searchOrderInput").value || "")
-          .trim()
-          .toLowerCase();
+        orderQuery = String(
+          document.getElementById("searchOrderInput")?.value || "",
+        )
+          .toUpperCase()
+          .replace(/[^NTS0-9]/g, "");
         renderAllTickets();
       }
 
@@ -970,19 +1011,19 @@
           if (dishQuery) {
             const diningLabel =
               ticket.dining_type === "TAKEAWAY" ? "mang ve" : "tai cho";
-            const dishHaystack =
-              `${ticket.name || ""} ${ticket.custom_notes || ""} ${diningLabel}`.toLowerCase();
-            if (!dishHaystack.includes(dishQuery)) {
+            const dishHaystack = normalizeViSearch(
+              `${ticket.name || ""} ${ticket.custom_notes || ""} ${diningLabel}`,
+            );
+            if (!dishHaystack.includes(normalizeViSearch(dishQuery))) {
               return false;
             }
           }
 
           if (orderQuery) {
-            const tableCode = getTableCode(
-              ticket.table_number,
-              ticket.table_id,
-            ).toLowerCase();
-            if (!tableCode.includes(orderQuery)) {
+            const codePart = getTableCode(ticket.table_number, ticket.table_id)
+              .toUpperCase()
+              .replace(/[^NTS0-9]/g, "");
+            if (!codePart.includes(orderQuery)) {
               return false;
             }
           }
@@ -1241,9 +1282,9 @@
         const filteredMenu = menuItemsCache
           .filter((item) => {
             if (!query) return true;
-            return String(item.name || "")
-              .toLowerCase()
-              .includes(query);
+            return normalizeViSearch(item.name || "").includes(
+              normalizeViSearch(query),
+            );
           })
           .sort(
             (a, b) =>

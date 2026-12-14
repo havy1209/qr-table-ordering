@@ -1648,6 +1648,13 @@
         flex-shrink: 0;
       }
 
+      body.lock-desktop-scroll {
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+        padding-bottom: 0;
+      }
+
       @media (min-width: 768px) {
         body {
           padding-bottom: 92px;
@@ -2008,6 +2015,23 @@
         justify-content: space-between;
         gap: 10px;
         animation: slideDownToast 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+        touch-action: none;
+        user-select: none;
+        will-change: transform, opacity;
+      }
+
+      .live-tracker.is-swiping {
+        animation: none;
+        transition: none;
+      }
+
+      .live-tracker.is-dismissing {
+        transition:
+          transform 0.22s ease-out,
+          opacity 0.22s ease-out;
+        opacity: 0;
+        transform: translate(-50%, -48px);
+        pointer-events: none;
       }
 
       .live-tracker-text {
@@ -2016,6 +2040,48 @@
         gap: 10px;
         color: var(--text-main);
         line-height: 1.35;
+        min-width: 0;
+        flex: 1;
+      }
+
+      .live-tracker-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+
+      .btn-toast-close {
+        display: none;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+        color: #64748b;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        transition: all 0.15s ease;
+      }
+
+      .btn-toast-close:hover {
+        background: #fee2e2;
+        border-color: #fecaca;
+        color: #dc2626;
+      }
+
+      @media (min-width: 768px) {
+        .live-tracker {
+          touch-action: auto;
+          user-select: text;
+        }
+        .btn-toast-close {
+          display: inline-flex;
+        }
       }
 
       .badge-status {
@@ -2088,6 +2154,64 @@
         overflow: hidden;
         flex-shrink: 0;
         background: #f1f5f9;
+      }
+
+      .no-dish-photo-box {
+        width: 100%;
+        height: 100%;
+        min-height: 44px;
+        border: 1.5px dashed #cbd5e1;
+        border-radius: inherit;
+        background: #f8fafc;
+        color: #64748b;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        text-align: center;
+        padding: 4px;
+        font-size: 10px;
+        font-weight: 600;
+        line-height: 1.15;
+        user-select: none;
+      }
+
+      .no-dish-photo-box svg {
+        opacity: 0.7;
+        flex-shrink: 0;
+      }
+
+      .review-dish-thumb-wrap {
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        overflow: hidden;
+        flex-shrink: 0;
+        background: #f1f5f9;
+      }
+      .review-dish-thumb-wrap .no-dish-photo-box svg {
+        width: 14px;
+        height: 14px;
+      }
+      .review-dish-thumb-wrap .no-dish-photo-box span {
+        font-size: 8.5px;
+      }
+
+      .dish-detail-thumb-wrap {
+        width: 56px;
+        height: 56px;
+        border-radius: 12px;
+        overflow: hidden;
+        flex-shrink: 0;
+        background: #ffffff;
+      }
+      .dish-detail-thumb-wrap .no-dish-photo-box svg {
+        width: 16px;
+        height: 16px;
+      }
+      .dish-detail-thumb-wrap .no-dish-photo-box span {
+        font-size: 9px;
       }
 
       @media (min-width: 768px) {
@@ -2293,7 +2417,7 @@
         font-family: inherit;
       }
 
-      @media (max-width: 767px) {
+      @media (max-width: 479px) {
         .header {
           flex-direction: column;
           align-items: stretch;
@@ -2309,10 +2433,22 @@
           gap: 6px;
           margin: 0 auto;
         }
+        .header-actions.no-review-actions {
+          justify-content: flex-end;
+        }
         .header-actions > button {
           flex: 0 1 auto;
           justify-content: center;
         }
+      }
+
+      @media (min-width: 480px) and (max-width: 767px) {
+        .header-actions {
+          justify-content: flex-end;
+        }
+      }
+
+      @media (max-width: 767px) {
         .card-actions .note-input {
           flex: 0 0 100%;
           width: 100%;
@@ -5251,11 +5387,13 @@
       function updateSessionReviewHeaderButton() {
         const btn = document.getElementById("btnSessionReviewHeader");
         const pill = document.getElementById("pendingReviewCountPill");
+        const actionsWrap = btn ? btn.closest(".header-actions") : null;
         if (!btn || !pill) return;
 
         const items = sessionReviewState.items || [];
         if (items.length === 0) {
           btn.classList.add("hidden");
+          if (actionsWrap) actionsWrap.classList.add("no-review-actions");
           if (typeof syncStickyFilterOffset === "function")
             syncStickyFilterOffset();
           return;
@@ -5263,6 +5401,7 @@
 
         const unreviewedCount = items.filter((it) => !it.reviewed).length;
         btn.classList.remove("hidden");
+        if (actionsWrap) actionsWrap.classList.remove("no-review-actions");
         if (unreviewedCount > 0) {
           pill.innerText = String(unreviewedCount);
           pill.style.background = "#f59e0b";
@@ -5560,27 +5699,15 @@
                   : entry.dateText || "Vừa xong"),
             };
             const currentArr = dishReviewsMap.get(dishId) || [];
-            const matchedIdx = currentArr.findIndex(
+            const exists = currentArr.some(
               (x) =>
-                (normalizedEntry.review_key &&
-                  x.review_key === normalizedEntry.review_key) ||
-                (x.reviewer === normalizedEntry.reviewer &&
-                  (x.dateTimeText || x.dateText) ===
-                    (normalizedEntry.dateTimeText || normalizedEntry.dateText)),
+                x.reviewer === normalizedEntry.reviewer &&
+                x.comment === normalizedEntry.comment &&
+                x.rating === normalizedEntry.rating &&
+                (x.dateTimeText || x.dateText) ===
+                  (normalizedEntry.dateTimeText || normalizedEntry.dateText),
             );
-            if (matchedIdx > -1) {
-              const prevRate = Number(currentArr[matchedIdx].rating || 5);
-              const nextRate = Number(normalizedEntry.rating || 5);
-              currentArr[matchedIdx] = {
-                ...currentArr[matchedIdx],
-                ...normalizedEntry,
-              };
-              dishReviewsMap.set(dishId, currentArr);
-              const st = statsByDish.get(dishId);
-              if (st) {
-                st.sum = st.sum - prevRate + nextRate;
-              }
-            } else {
+            if (!exists) {
               currentArr.unshift(normalizedEntry);
               dishReviewsMap.set(dishId, currentArr);
               const st = statsByDish.get(dishId) || { sum: 0, count: 0 };
@@ -5793,10 +5920,12 @@
       });
 
       function getDishThumbForReview(dish) {
-        const id = Number(dish.menu_item_id || dish.id || 0);
+        const rawDishImg = String(dish?.image_url || "").trim();
+        if (rawDishImg) return rawDishImg;
+        const id = Number(dish?.menu_item_id || dish?.id || 0);
         const found = allMenuItems.find((m) => Number(m.id) === id);
         if (found) return getFoodVisuals(found).img;
-        return "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=200&q=80";
+        return "";
       }
 
       function renderPublicRatingsSection() {
@@ -6130,22 +6259,6 @@
           const list = Array.isArray(data)
             ? data
             : data.reviews || data.data || [];
-          if (
-            sessionReviewState &&
-            sessionReviewState.venueReviewed &&
-            sessionReviewState.venueReviewId
-          ) {
-            const idx = list.findIndex(
-              (r) => String(r.id) === String(sessionReviewState.venueReviewId),
-            );
-            if (idx > -1) {
-              list[idx] = {
-                ...list[idx],
-                order_rating: Number(sessionReviewState.venueRating || 5),
-                order_comment: String(sessionReviewState.venueComment || ""),
-              };
-            }
-          }
           publicReviewsList = list;
           indexReviewsByDish(list);
           renderPublicRatingsSection();
@@ -6215,14 +6328,13 @@
 
       function appendQuickDishTag(entryKey, tagText) {
         const targetItem = (sessionReviewState.items || []).find(
-          (it) => String(it.entryKey) === String(entryKey),
+          (it) => it.entryKey === entryKey,
         );
-        if (!targetItem || isReviewItemLocked(targetItem)) return;
+        if (isReviewItemLocked(targetItem)) return;
 
         const inputEl = document.getElementById(`dishComment_${entryKey}`);
-        const current = (
-          inputEl ? inputEl.value : targetItem.comment || ""
-        ).trim();
+        if (!inputEl || inputEl.disabled) return;
+        const current = inputEl.value.trim();
         const parts = current
           ? current
               .split(",")
@@ -6231,18 +6343,16 @@
           : [];
         if (parts.includes(tagText)) {
           const nextParts = parts.filter((p) => p !== tagText);
-          targetItem.comment = nextParts.join(", ");
+          inputEl.value = nextParts.join(", ");
         } else {
           parts.push(tagText);
-          targetItem.comment = parts.join(", ");
+          inputEl.value = parts.join(", ");
         }
-        if (inputEl) {
-          inputEl.value = targetItem.comment;
-          inputEl.focus();
+        if (targetItem) {
+          targetItem.comment = inputEl.value;
+          if (!targetItem.editing) persistSessionReviewState();
         }
-        if (!targetItem.editing) {
-          persistSessionReviewState();
-        }
+        inputEl.focus();
       }
 
       function handleDishDraftCommentInput(entryKey, value) {
@@ -6355,20 +6465,12 @@
           sessionReviewState.venueReviewed &&
           !sessionReviewState.venueEditing
         ) {
-          const allSessionBillLabels = [
-            ...new Set(sessionItems.map((it) => it.billLabel).filter(Boolean)),
-          ];
-          const venueBillsBadgeHtml =
-            allSessionBillLabels.length > 0
-              ? `<span class="review-bill-badge">Áp dụng: ${allSessionBillLabels.join(", ")}</span>`
-              : "";
           venueHtml = `
             <div class="venue-review-box is-reviewed">
               <div class="venue-review-title" style="color:#334155;">
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                   <span>🏠 Không gian & Dịch vụ quán</span>
                   <span class="review-status-done-badge"> Đã gửi (${sessionReviewState.venueRating}★)</span>
-                  ${venueBillsBadgeHtml}
                 </div>
                 <button type="button" class="btn-edit-review-mini" onclick="toggleEditVenueReview(true)">✏️ Sửa đánh giá</button>
               </div>
@@ -6421,7 +6523,7 @@
                 <div class="review-card is-reviewed" id="dishReviewCard_${eKey}">
                   <div class="review-card-top" style="justify-content:space-between;">
                     <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-                      <img class="review-dish-thumb" src="${d.image_url || getDishThumbForReview(d)}" alt="${d.name}" />
+                      ${renderFoodThumbHtml(getDishThumbForReview(d), d.name, "review-dish-thumb", "review-dish-thumb-wrap")}
                       <div style="min-width:0;">
                         <div class="review-card-title">${d.name}</div>
                         <div class="review-badge-row">
@@ -6459,7 +6561,7 @@
               <div class="review-card" id="dishReviewCard_${eKey}">
                 <div class="review-card-top" style="justify-content:space-between;">
                   <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-                    <img class="review-dish-thumb" src="${d.image_url || getDishThumbForReview(d)}" alt="${d.name}" />
+                    ${renderFoodThumbHtml(getDishThumbForReview(d), d.name, "review-dish-thumb", "review-dish-thumb-wrap")}
                     <div style="min-width:0;">
                       <div class="review-card-title">${d.name}</div>
                       <div class="review-badge-row">
@@ -6543,71 +6645,21 @@
         }
       }
 
-      async function resolveLatestBackendReviewId(
-        localId,
-        reviewerName,
-        isVenueRecord = true,
-      ) {
+      async function upsertReviewToBackend(reviewId, payload) {
         const isPersistedBackendId =
-          localId &&
-          !String(localId).startsWith("venue_rev_") &&
-          !String(localId).startsWith("dish_rev_") &&
-          !String(localId).startsWith("grab_");
-        if (isPersistedBackendId) return localId;
+          reviewId &&
+          !String(reviewId).startsWith("venue_rev_") &&
+          !String(reviewId).startsWith("dish_rev_") &&
+          !String(reviewId).startsWith("grab_");
 
-        try {
-          const res = await fetch("/api/admin/reviews", {
-            headers: {
-              Accept: "application/json",
-              "ngrok-skip-browser-warning": "true",
-            },
-          });
-          if (!res.ok) return null;
-          const data = await res.json();
-          const list = Array.isArray(data)
-            ? data
-            : data.reviews || data.data || [];
-          const cleanName = String(reviewerName || "Quý khách")
-            .trim()
-            .toLowerCase();
-          const matched = list.find((r) => {
-            const sameTable =
-              !tableId || String(r.table_id ?? "") === String(tableId);
-            const sameName =
-              String(r.reviewer_name || "Quý khách")
-                .trim()
-                .toLowerCase() === cleanName;
-            const hasVenue =
-              r.order_rating !== null && r.order_rating !== undefined;
-            return (
-              sameTable && sameName && (isVenueRecord ? hasVenue : !hasVenue)
-            );
-          });
-          return matched && matched.id ? matched.id : null;
-        } catch (_) {
-          return null;
-        }
-      }
-
-      async function upsertReviewToBackend(
-        reviewId,
-        payload,
-        isUpdateFlow = false,
-      ) {
-        const resolvedId = await resolveLatestBackendReviewId(
-          reviewId,
-          payload.reviewer_name,
-          payload.order_rating !== null && payload.order_rating !== undefined,
-        );
-
-        if (resolvedId) {
+        if (isPersistedBackendId) {
           const updateAttempts = [
             {
-              url: `/api/admin/reviews/${encodeURIComponent(resolvedId)}`,
+              url: `/api/admin/reviews/${encodeURIComponent(reviewId)}`,
               method: "PUT",
             },
             {
-              url: `/api/admin/reviews/${encodeURIComponent(resolvedId)}`,
+              url: `/api/admin/reviews/${encodeURIComponent(reviewId)}`,
               method: "PATCH",
             },
           ];
@@ -6632,73 +6684,35 @@
                 try {
                   if (typeof socket !== "undefined" && socket) {
                     socket.emit("review:updated", {
-                      id: resolvedId,
                       table_id: payload.table_id || tableId || null,
                     });
                   }
                 } catch (_) {}
-                return {
-                  ok: true,
-                  data: { ...data, id: data.id || resolvedId },
-                };
+                return { ok: true, data };
               }
             } catch (_) {}
           }
-
-          // Nếu backend chưa mở route PUT/PATCH /api/admin/reviews/:id, xóa bản cũ rồi tạo lại bản đã cập nhật để Admin & khách thấy dữ liệu mới ngay
-          if (isUpdateFlow) {
-            try {
-              await fetch(
-                `/api/admin/reviews/${encodeURIComponent(resolvedId)}`,
-                {
-                  method: "DELETE",
-                  headers: {
-                    Accept: "application/json",
-                    "ngrok-skip-browser-warning": "true",
-                  },
-                },
-              );
-            } catch (_) {}
-          }
         }
-
         const postRes = await safePostJson("/api/admin/reviews", payload);
         if (postRes && postRes.ok) {
-          const freshId =
-            postRes?.data?.id ||
-            postRes?.data?.review?.id ||
-            (await resolveLatestBackendReviewId(
-              null,
-              payload.reviewer_name,
-              payload.order_rating !== null &&
-                payload.order_rating !== undefined,
-            ));
           try {
             if (typeof socket !== "undefined" && socket) {
               socket.emit("review:updated", {
-                id: freshId || null,
                 table_id: payload.table_id || tableId || null,
               });
             }
           } catch (_) {}
-          return {
-            ...postRes,
-            data: { ...(postRes.data || {}), id: freshId || postRes?.data?.id },
-          };
         }
         return postRes;
       }
 
       async function submitDishReviews() {
-        const allSessionItems = sessionReviewState.items || [];
-        const targetItems = allSessionItems.filter(
+        const targetItems = (sessionReviewState.items || []).filter(
           (it) => !it.reviewed || it.editing,
         );
-        const venueCommentInputEl =
-          document.getElementById("venueCommentInput");
-        const venueComment = venueCommentInputEl
-          ? venueCommentInputEl.value.trim()
-          : String(sessionReviewState.venueComment || "").trim();
+        const venueComment = (
+          document.getElementById("venueCommentInput")?.value || ""
+        ).trim();
         const canSubmitVenue =
           !sessionReviewState.venueReviewed || sessionReviewState.venueEditing;
         const isUpdatingExisting =
@@ -6718,7 +6732,7 @@
           const reviewerLabel = getLinkedReviewerName("");
           const nowIso = new Date().toISOString();
 
-          targetItems.forEach((d) => {
+          const itemReviewsPayload = targetItems.map((d) => {
             const rate = Number(
               dishRatingsMap.get(d.entryKey) || d.rating || 5,
             );
@@ -6733,22 +6747,25 @@
             d.reviewed = true;
             d.editing = false;
             delete d._backup;
+
+            return {
+              entryKey: d.entryKey,
+              menu_item_id: d.menu_item_id,
+              item_name: d.name,
+              rating: rate,
+              comment: cmt,
+            };
           });
 
-          // Gom toàn bộ món đã gửi trong phiên để khi sửa/cập nhật không làm mất các món đã đánh giá trước đó
-          const allReviewedSessionItems = allSessionItems.filter(
-            (it) => it.reviewed,
-          );
-
-          targetItems.forEach((d) => {
+          itemReviewsPayload.forEach((ir) => {
             appendDishReviewEntry(
-              d.menu_item_id,
-              d.name,
+              ir.menu_item_id,
+              ir.item_name,
               {
-                review_key: `${sessionReviewState.sessionKey}_${d.entryKey}`,
+                review_key: `${sessionReviewState.sessionKey}_${ir.entryKey}`,
                 reviewer: reviewerLabel,
-                rating: d.rating,
-                comment: d.comment,
+                rating: ir.rating,
+                comment: ir.comment,
                 created_at: nowIso,
                 dateTimeText: formatDateTimeVN(nowIso),
                 dateText: formatShortDateVN(nowIso),
@@ -6757,60 +6774,44 @@
             );
           });
 
-          const fullItemPayloadForApi = allReviewedSessionItems.map((d) => ({
-            menu_item_id: d.menu_item_id,
-            item_name: d.name,
-            bill_id: d.billId || null,
-            rating: Number(d.rating || 5),
-            comment: String(d.comment || "").trim(),
-          }));
+          const itemsByBillMap = new Map();
+          targetItems.forEach((d, idx) => {
+            const bKey = String(d.billId || "single");
+            if (!itemsByBillMap.has(bKey)) {
+              itemsByBillMap.set(bKey, {
+                billId: d.billId || null,
+                items: [],
+                cleanPayloads: [],
+              });
+            }
+            const bucket = itemsByBillMap.get(bKey);
+            bucket.items.push(d);
+            const { entryKey, ...restPayload } = itemReviewsPayload[idx];
+            bucket.cleanPayloads.push(restPayload);
+          });
 
-          const targetItemPayloadForApi = targetItems.map((d) => ({
-            menu_item_id: d.menu_item_id,
-            item_name: d.name,
-            bill_id: d.billId || null,
-            rating: Number(d.rating || 5),
-            comment: String(d.comment || "").trim(),
-          }));
-
-          // Nếu phiên đã đánh giá Không gian & Dịch vụ (hoặc đang gửi lần đầu), luôn gửi kèm order_rating & order_comment cho tất cả các đơn của bàn
-          const effectiveVenueRating = Number(
-            canSubmitVenue
-              ? venueRatingValue
-              : sessionReviewState.venueRating || venueRatingValue || 5,
-          );
-          const effectiveVenueComment = canSubmitVenue
-            ? venueComment
-            : String(sessionReviewState.venueComment || "").trim();
-
-          const allDistinctBillIds = [
-            ...new Set(
-              allSessionItems
-                .map((it) => it.billId)
-                .filter((id) => id !== null && id !== undefined && id !== ""),
-            ),
-          ];
+          const billGroups = Array.from(itemsByBillMap.values());
 
           if (canSubmitVenue) {
-            const primaryBillId =
-              allDistinctBillIds.length > 0
-                ? allDistinctBillIds[0]
-                : targetItems.length > 0
-                  ? targetItems[0].billId
-                  : null;
+            const primaryGroup = billGroups[0] || null;
+            const primaryItemsPayload = primaryGroup
+              ? primaryGroup.cleanPayloads
+              : [];
+            const numericPrimaryBillId =
+              primaryGroup && /^\d+$/.test(String(primaryGroup.billId))
+                ? Number(primaryGroup.billId)
+                : primaryGroup?.billId || null;
 
             const res = await upsertReviewToBackend(
               sessionReviewState.venueReviewId,
               {
                 table_id: tableId || null,
-                bill_id: primaryBillId,
-                bill_ids: allDistinctBillIds,
+                bill_id: numericPrimaryBillId,
                 reviewer_name: reviewerLabel,
-                order_rating: effectiveVenueRating,
-                order_comment: effectiveVenueComment,
-                item_reviews: fullItemPayloadForApi,
+                order_rating: venueRatingValue,
+                order_comment: venueComment,
+                item_reviews: primaryItemsPayload,
               },
-              Boolean(sessionReviewState.venueEditing || isUpdatingExisting),
             );
 
             const savedId =
@@ -6822,30 +6823,30 @@
             sessionReviewState.venueReviewed = true;
             sessionReviewState.venueEditing = false;
             sessionReviewState.venueReviewId = savedId;
-            sessionReviewState.venueRating = effectiveVenueRating;
-            sessionReviewState.venueComment = effectiveVenueComment;
+            sessionReviewState.venueRating = venueRatingValue;
+            sessionReviewState.venueComment = venueComment;
             delete sessionReviewState._venueBackup;
 
-            allReviewedSessionItems.forEach((it) => {
-              it.reviewRecordId = savedId;
-            });
+            if (primaryGroup) {
+              primaryGroup.items.forEach((it) => {
+                it.reviewRecordId = savedId;
+              });
+            }
 
             const existingIdx = publicReviewsList.findIndex(
               (r) => String(r.id) === String(savedId),
             );
             const venueRecord = {
               id: savedId,
-              table_id: tableId || null,
-              bill_id: primaryBillId,
-              bill_ids: allDistinctBillIds,
+              bill_id: numericPrimaryBillId,
               reviewer_name: reviewerLabel,
-              order_rating: effectiveVenueRating,
-              order_comment: effectiveVenueComment,
+              order_rating: venueRatingValue,
+              order_comment: venueComment,
               shop_reply:
                 existingIdx > -1
                   ? publicReviewsList[existingIdx].shop_reply
                   : "VRES cảm ơn bạn đã góp ý về không gian và dịch vụ của quán!",
-              item_reviews: fullItemPayloadForApi,
+              item_reviews: primaryItemsPayload,
               created_at: nowIso,
             };
             if (existingIdx > -1) {
@@ -6853,18 +6854,109 @@
             } else {
               publicReviewsList.unshift(venueRecord);
             }
-          } else if (targetItemPayloadForApi.length > 0) {
-            // Đơn sau trong cùng phiên bàn: kế thừa số sao & nhận xét Không gian & Dịch vụ của bàn (ví dụ 5*) cho cả đơn hàng mới và cập nhật lên backend/admin
-            const billIdForBatch =
-              targetItems[0]?.billId ||
-              (allDistinctBillIds.length > 0
-                ? allDistinctBillIds[allDistinctBillIds.length - 1]
-                : null);
 
-            const existingBatchReviewId =
-              targetItems.find((it) => it.reviewRecordId)?.reviewRecordId ||
-              null;
+            // Đồng bộ đánh giá Không gian & Dịch vụ sang tất cả các hóa đơn khác trong cùng 1 phiên bàn
+            const syncedExtraRecordIds = new Set([String(savedId)]);
+            (sessionReviewState.items || []).forEach((it) => {
+              const recId = it.reviewRecordId ? String(it.reviewRecordId) : "";
+              if (!recId || syncedExtraRecordIds.has(recId)) return;
+              const inCurrentGroups = billGroups.some(
+                (g) => String(g.billId) === String(it.billId),
+              );
+              if (inCurrentGroups) return;
+              syncedExtraRecordIds.add(recId);
 
+              const sameRecItems = (sessionReviewState.items || [])
+                .filter((x) => String(x.reviewRecordId) === recId)
+                .map((x) => ({
+                  menu_item_id: x.menu_item_id,
+                  item_name: x.name,
+                  rating: Number(x.rating || 5),
+                  comment: String(x.comment || "").trim(),
+                }));
+              const numOtherBillId = /^\d+$/.test(String(it.billId))
+                ? Number(it.billId)
+                : it.billId || null;
+
+              upsertReviewToBackend(recId, {
+                table_id: tableId || null,
+                bill_id: numOtherBillId,
+                reviewer_name: reviewerLabel,
+                order_rating: venueRatingValue,
+                order_comment: venueComment,
+                item_reviews: sameRecItems,
+              });
+
+              const exOtherIdx = publicReviewsList.findIndex(
+                (r) => String(r.id) === recId,
+              );
+              if (exOtherIdx > -1) {
+                publicReviewsList[exOtherIdx] = {
+                  ...publicReviewsList[exOtherIdx],
+                  order_rating: venueRatingValue,
+                  order_comment: venueComment,
+                };
+              }
+            });
+
+            // Các hóa đơn tách còn lại (ví dụ #171) cũng nhận cùng đánh giá Không gian & Dịch vụ của bàn
+            for (let gIdx = 1; gIdx < billGroups.length; gIdx++) {
+              const extraGroup = billGroups[gIdx];
+              const numericExtraBillId = /^\d+$/.test(String(extraGroup.billId))
+                ? Number(extraGroup.billId)
+                : extraGroup.billId || null;
+              const existingExtraId =
+                extraGroup.items.find(
+                  (it) =>
+                    it.reviewRecordId &&
+                    String(it.reviewRecordId) !== String(savedId),
+                )?.reviewRecordId || null;
+
+              const extraRes = await upsertReviewToBackend(existingExtraId, {
+                table_id: tableId || null,
+                bill_id: numericExtraBillId,
+                reviewer_name: reviewerLabel,
+                order_rating: venueRatingValue,
+                order_comment: venueComment,
+                item_reviews: extraGroup.cleanPayloads,
+              });
+
+              const savedExtraId =
+                extraRes?.data?.id ||
+                extraRes?.data?.review?.id ||
+                existingExtraId ||
+                `dish_rev_${numericExtraBillId || Date.now()}_${gIdx}`;
+
+              extraGroup.items.forEach((it) => {
+                it.reviewRecordId = savedExtraId;
+              });
+
+              const exIdx = publicReviewsList.findIndex(
+                (r) => String(r.id) === String(savedExtraId),
+              );
+              const extraDishRecord = {
+                id: savedExtraId,
+                bill_id: numericExtraBillId,
+                reviewer_name: reviewerLabel,
+                order_rating: venueRatingValue,
+                order_comment: venueComment,
+                shop_reply:
+                  exIdx > -1
+                    ? publicReviewsList[exIdx].shop_reply
+                    : "VRES cảm ơn bạn đã góp ý về không gian và dịch vụ của quán!",
+                item_reviews: extraGroup.cleanPayloads.map((ir) => ({
+                  ...ir,
+                  created_at: nowIso,
+                })),
+                created_at: nowIso,
+              };
+              if (exIdx > -1) {
+                publicReviewsList[exIdx] = extraDishRecord;
+              } else {
+                publicReviewsList.unshift(extraDishRecord);
+              }
+            }
+          } else if (billGroups.length > 0) {
             const inheritedVenueRating = sessionReviewState.venueReviewed
               ? Number(sessionReviewState.venueRating || 5)
               : null;
@@ -6872,67 +6964,60 @@
               ? String(sessionReviewState.venueComment || "").trim()
               : "";
 
-            const payloadItemsForBatch = existingBatchReviewId
-              ? allReviewedSessionItems
-                  .filter(
-                    (it) =>
-                      String(it.reviewRecordId || "") ===
-                      String(existingBatchReviewId),
-                  )
-                  .map((d) => ({
-                    menu_item_id: d.menu_item_id,
-                    item_name: d.name,
-                    bill_id: d.billId || null,
-                    rating: Number(d.rating || 5),
-                    comment: String(d.comment || "").trim(),
-                  }))
-              : targetItemPayloadForApi;
+            for (let gIdx = 0; gIdx < billGroups.length; gIdx++) {
+              const grp = billGroups[gIdx];
+              const numericGroupBillId = /^\d+$/.test(String(grp.billId))
+                ? Number(grp.billId)
+                : grp.billId || null;
+              const existingGroupId =
+                grp.items.find((it) => it.reviewRecordId)?.reviewRecordId ||
+                null;
 
-            const res = await upsertReviewToBackend(
-              existingBatchReviewId,
-              {
+              const res = await upsertReviewToBackend(existingGroupId, {
                 table_id: tableId || null,
-                bill_id: billIdForBatch,
-                bill_ids: allDistinctBillIds,
+                bill_id: numericGroupBillId,
                 reviewer_name: reviewerLabel,
                 order_rating: inheritedVenueRating,
                 order_comment: inheritedVenueComment,
-                item_reviews: payloadItemsForBatch,
-              },
-              Boolean(isUpdatingExisting),
-            );
+                item_reviews: grp.cleanPayloads,
+              });
 
-            const savedDishRevId =
-              res?.data?.id ||
-              res?.data?.review?.id ||
-              existingBatchReviewId ||
-              `dish_rev_${Date.now()}`;
+              const savedDishRevId =
+                res?.data?.id ||
+                res?.data?.review?.id ||
+                existingGroupId ||
+                `dish_rev_${numericGroupBillId || Date.now()}_${gIdx}`;
 
-            targetItems.forEach((it) => {
-              it.reviewRecordId = savedDishRevId;
-            });
+              grp.items.forEach((it) => {
+                it.reviewRecordId = savedDishRevId;
+              });
 
-            const existingIdx = publicReviewsList.findIndex(
-              (r) => String(r.id) === String(savedDishRevId),
-            );
-            const dishRecord = {
-              id: savedDishRevId,
-              table_id: tableId || null,
-              bill_id: billIdForBatch,
-              bill_ids: allDistinctBillIds,
-              reviewer_name: reviewerLabel,
-              order_rating: inheritedVenueRating,
-              order_comment: inheritedVenueComment,
-              item_reviews: payloadItemsForBatch.map((ir) => ({
-                ...ir,
+              const existingIdx = publicReviewsList.findIndex(
+                (r) => String(r.id) === String(savedDishRevId),
+              );
+              const dishRecord = {
+                id: savedDishRevId,
+                bill_id: numericGroupBillId,
+                reviewer_name: reviewerLabel,
+                order_rating: inheritedVenueRating,
+                order_comment: inheritedVenueComment,
+                shop_reply:
+                  existingIdx > -1
+                    ? publicReviewsList[existingIdx].shop_reply
+                    : inheritedVenueRating !== null
+                      ? "VRES cảm ơn bạn đã góp ý về không gian và dịch vụ của quán!"
+                      : "",
+                item_reviews: grp.cleanPayloads.map((ir) => ({
+                  ...ir,
+                  created_at: nowIso,
+                })),
                 created_at: nowIso,
-              })),
-              created_at: nowIso,
-            };
-            if (existingIdx > -1) {
-              publicReviewsList[existingIdx] = dishRecord;
-            } else {
-              publicReviewsList.unshift(dishRecord);
+              };
+              if (existingIdx > -1) {
+                publicReviewsList[existingIdx] = dishRecord;
+              } else {
+                publicReviewsList.unshift(dishRecord);
+              }
             }
           }
 
@@ -6957,7 +7042,7 @@
               ? `✅ Đã cập nhật lại đánh giá của ${reviewerLabel}!`
               : canSubmitVenue
                 ? `⭐ Đã lưu đánh giá món ăn và không gian/dịch vụ cho ${reviewerLabel}!`
-                : `⭐ Đã lưu đánh giá ${targetItemPayloadForApi.length} món ăn cho ${reviewerLabel}!`,
+                : `⭐ Đã lưu đánh giá ${itemReviewsPayload.length} món ăn cho ${reviewerLabel}!`,
             canSubmitVenue ? `${venueRatingValue}★` : "Đã lưu",
             true,
             isUpdatingExisting ? "Cập nhật đánh giá" : "Đánh giá hoàn tất",
@@ -7131,7 +7216,7 @@
 
           bodyEl.innerHTML = `
             <div class="dish-detail-header-box">
-              <img class="dish-detail-thumb" src="${visual.img}" alt="${menuItem.name}" />
+              ${renderFoodThumbHtml(visual.img, menuItem.name, "dish-detail-thumb", "dish-detail-thumb-wrap")}
               <div style="min-width:0; flex:1;">
                 <div style="font-size:15px; font-weight:800; color:#0f172a;">${menuItem.name}</div>
                 <div style="font-size:12.5px; color:#475569; margin-top:2px;">${Number(menuItem.price).toLocaleString("vi-VN")}đ</div>
@@ -7161,7 +7246,7 @@
 
         bodyEl.innerHTML = `
           <div class="dish-detail-header-box">
-            <img class="dish-detail-thumb" src="${visual.img}" alt="${menuItem.name}" />
+            ${renderFoodThumbHtml(visual.img, menuItem.name, "dish-detail-thumb", "dish-detail-thumb-wrap")}
             <div style="min-width:0; flex:1;">
               <div style="font-size:15px; font-weight:800; color:#0f172a;">${menuItem.name}</div>
               <div style="font-size:12.5px; color:#475569; margin-top:2px;">${Number(menuItem.price).toLocaleString("vi-VN")}đ</div>
@@ -7461,6 +7546,7 @@
       function backToWelcomeView() {
         toggleHamburgerDrawer(false);
         currentViewMode = "welcome";
+        document.body.classList.remove("lock-desktop-scroll");
         updateWelcomeUI();
         applyGuestNameToUI(true);
         if (isWelcomeReviewOpen) renderPublicRatingsSection();
@@ -7480,6 +7566,7 @@
       function showTablePickerView() {
         toggleHamburgerDrawer(false);
         currentViewMode = "picker";
+        document.body.classList.remove("lock-desktop-scroll");
         if (!hasScannedTable) {
           syncRouteUrl("/diner.html");
         }
@@ -7497,6 +7584,7 @@
         }
         toggleHamburgerDrawer(false);
         currentViewMode = "order";
+        document.body.classList.add("lock-desktop-scroll");
         const shortCode = normalizeShortCode(currentTableCode || rawParamId);
         syncRouteUrl(`/diner.html/b/${shortCode}/menu`);
         updateTableHeaderUI();
@@ -7669,6 +7757,7 @@
           tableId = "";
           currentTableCode = "";
           currentViewMode = "picker";
+          document.body.classList.remove("lock-desktop-scroll");
           syncRouteUrl("/diner.html");
           document
             .getElementById("tablePickerScreen")
@@ -7712,8 +7801,10 @@
 
         updateWelcomeUI();
         updateTableHeaderUI();
+        updateSessionReviewHeaderButton();
 
         if (currentViewMode === "order") {
+          document.body.classList.add("lock-desktop-scroll");
           syncRouteUrl(`/diner.html/b/${shortCode}/menu`);
           document
             .getElementById("dinerOrderScreen")
@@ -7830,7 +7921,11 @@
               itemsForReview = localMatchedByBill;
             } else if (cachedBillDishes.length > 0) {
               itemsForReview = cachedBillDishes;
-            } else if (!serverHasBillIds && serverItems.length > 0) {
+            } else if (
+              !serverHasBillIds &&
+              serverItems.length > 0 &&
+              tableBills.length <= 1
+            ) {
               itemsForReview = serverItems;
             }
           } else if (Array.isArray(data.items) && data.items.length > 0) {
@@ -8163,17 +8258,119 @@
         }
       }
 
+      let liveAlertDismissTimer = null;
+      let toastSwipeInitialized = false;
+
+      function dismissToast(animated = true) {
+        const alertBox = document.getElementById("liveAlert");
+        if (!alertBox || alertBox.style.display === "none") return;
+
+        if (liveAlertTimer) {
+          clearTimeout(liveAlertTimer);
+          liveAlertTimer = null;
+        }
+        if (liveAlertDismissTimer) {
+          clearTimeout(liveAlertDismissTimer);
+          liveAlertDismissTimer = null;
+        }
+
+        alertBox.classList.remove("is-swiping");
+        if (animated) {
+          alertBox.classList.add("is-dismissing");
+          liveAlertDismissTimer = setTimeout(() => {
+            alertBox.style.display = "none";
+            alertBox.classList.remove("is-dismissing");
+            alertBox.style.transform = "";
+            alertBox.style.opacity = "";
+          }, 220);
+        } else {
+          alertBox.style.display = "none";
+          alertBox.classList.remove("is-dismissing");
+          alertBox.style.transform = "";
+          alertBox.style.opacity = "";
+        }
+      }
+
+      function initToastSwipeHandlers() {
+        if (toastSwipeInitialized) return;
+        const alertBox = document.getElementById("liveAlert");
+        if (!alertBox) return;
+        toastSwipeInitialized = true;
+
+        let startY = 0;
+        let currentDeltaY = 0;
+        let isDragging = false;
+
+        alertBox.addEventListener(
+          "touchstart",
+          (e) => {
+            if (window.innerWidth >= 768) return;
+            if (!e.touches || e.touches.length === 0) return;
+            startY = e.touches[0].clientY;
+            currentDeltaY = 0;
+            isDragging = true;
+            alertBox.classList.add("is-swiping");
+            alertBox.classList.remove("is-dismissing");
+          },
+          { passive: true },
+        );
+
+        alertBox.addEventListener(
+          "touchmove",
+          (e) => {
+            if (!isDragging || window.innerWidth >= 768) return;
+            if (!e.touches || e.touches.length === 0) return;
+            const dy = e.touches[0].clientY - startY;
+            currentDeltaY = dy;
+            if (dy < 0) {
+              if (e.cancelable) e.preventDefault();
+              alertBox.style.transform = `translate(-50%, ${dy}px)`;
+              alertBox.style.opacity = String(Math.max(0.25, 1 + dy / 90));
+            }
+          },
+          { passive: false },
+        );
+
+        const handleTouchEnd = () => {
+          if (!isDragging) return;
+          isDragging = false;
+          alertBox.classList.remove("is-swiping");
+          if (currentDeltaY <= -16) {
+            dismissToast(true);
+          } else {
+            alertBox.style.transform = "";
+            alertBox.style.opacity = "";
+          }
+          currentDeltaY = 0;
+        };
+
+        alertBox.addEventListener("touchend", handleTouchEnd, {
+          passive: true,
+        });
+        alertBox.addEventListener("touchcancel", handleTouchEnd, {
+          passive: true,
+        });
+      }
+
       function showToast(
         msg,
         badgeText = "",
         isSuccess = false,
         subtitle = "Thông báo",
-        duration = 1600,
+        duration = 2500,
       ) {
+        initToastSwipeHandlers();
         const alertBox = document.getElementById("liveAlert");
         const cleanText = msg.replace(/^[^\w\sÀ-ỹ]+/u, "").trim();
         const iconMatch = msg.match(/^[^\w\sÀ-ỹ]+/u);
         const icon = iconMatch ? iconMatch[0] : "🛒";
+
+        if (liveAlertTimer) clearTimeout(liveAlertTimer);
+        if (liveAlertDismissTimer) clearTimeout(liveAlertDismissTimer);
+
+        alertBox.classList.remove("is-swiping", "is-dismissing");
+        alertBox.style.transform = "";
+        alertBox.style.opacity = "";
 
         alertBox.innerHTML = `
           <div class="live-tracker-text">
@@ -8183,14 +8380,16 @@
               <div style="font-weight:700;">${cleanText}</div>
             </div>
           </div>
-          ${badgeText ? `<span class="badge-status ${isSuccess ? "ready" : ""}">${badgeText}</span>` : ""}
+          <div class="live-tracker-actions">
+            ${badgeText ? `<span class="badge-status ${isSuccess ? "ready" : ""}">${badgeText}</span>` : ""}
+            <button type="button" class="btn-toast-close" title="Đóng thông báo" aria-label="Đóng thông báo" onclick="dismissToast(true)">✕</button>
+          </div>
         `;
         alertBox.style.display = "flex";
 
-        if (liveAlertTimer) clearTimeout(liveAlertTimer);
         liveAlertTimer = setTimeout(() => {
-          alertBox.style.display = "none";
-        }, duration);
+          dismissToast(true);
+        }, 2500);
       }
 
       function closeModal(id) {
@@ -8233,65 +8432,54 @@
       }
 
       function getFoodVisuals(item) {
-        const lower = (item.name || "").toLowerCase();
-        if (item.image_url) {
-          return {
-            img: item.image_url,
-            desc:
-              item.description ||
-              "Hương vị đặc trưng chế biến tươi mới mỗi ngày",
-          };
-        }
+        const rawImg = String(item?.image_url || "").trim();
+        const lower = (item?.name || "").toLowerCase();
+        let defaultDesc =
+          "Món ngon chế biến tươi mới, đậm đà hương vị đặc trưng của quán";
         if (lower.includes("muối")) {
-          return {
-            img: "https://bizweb.dktcdn.net/100/004/714/files/ca-phe-muoi.png?v=1686127752550",
-            desc: "Cà phê phin đậm đà hòa quyện lớp kem muối béo mặn thơm ngậy",
-          };
-        }
-        if (
+          defaultDesc =
+            "Cà phê phin đậm đà hòa quyện lớp kem muối béo mặn thơm ngậy";
+        } else if (
           lower.includes("bạc xỉu") ||
           lower.includes("cà phê") ||
           lower.includes("cafe")
         ) {
-          return {
-            img: "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=300&q=80",
-            desc: "Cà phê phin truyền thống kết hợp sữa tươi thanh béo, thơm ngon",
-          };
-        }
-        if (lower.includes("trà sữa")) {
-          return {
-            img: "https://images.unsplash.com/photo-1558857563-b371033873b8?auto=format&fit=crop&w=300&q=80",
-            desc: "Trà sữa thơm béo đậm vị trà cùng trân châu dai giòn sần sật",
-          };
-        }
-        if (lower.includes("trà đào") || lower.includes("trà")) {
-          return {
-            img: "https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=300&q=80",
-            desc: "Trà thanh mát kết hợp đào miếng giòn ngọt và hương sả dịu nhẹ",
-          };
-        }
-        if (lower.includes("bánh mì")) {
-          return {
-            img: "https://i1-giadinh.vnecdn.net/2023/11/03/Bc8Thnhphm18-1698986138-3039-1698986152.jpg?w=0&h=0&q=100&dpr=2&fit=crop&s=BY-kRUmbwIZtHhU4JxS-mQ",
-            desc: "Bánh mì giòn rụm ăn kèm pate béo ngậy, trứng ốp la và xúc xích",
-          };
-        }
-        if (lower.includes("bún") || lower.includes("phở")) {
-          return {
-            img: "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?auto=format&fit=crop&w=300&q=80",
-            desc: "Nước dùng ninh xương đậm đà, thịt mềm thơm chuẩn vị truyền thống",
-          };
-        }
-        if (lower.includes("cơm")) {
-          return {
-            img: "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=300&q=80",
-            desc: "Cơm dẻo thơm ăn kèm sườn nướng mật ong, bì, chả trứng hấp dẫn",
-          };
+          defaultDesc =
+            "Cà phê phin truyền thống kết hợp sữa tươi thanh béo, thơm ngon";
+        } else if (lower.includes("trà sữa")) {
+          defaultDesc =
+            "Trà sữa thơm béo đậm vị trà cùng trân châu dai giòn sần sật";
+        } else if (lower.includes("trà đào") || lower.includes("trà")) {
+          defaultDesc =
+            "Trà thanh mát kết hợp đào miếng giòn ngọt và hương sả dịu nhẹ";
+        } else if (lower.includes("bánh mì")) {
+          defaultDesc =
+            "Bánh mì giòn rụm ăn kèm pate béo ngậy, trứng ốp la và xúc xích";
+        } else if (lower.includes("bún") || lower.includes("phở")) {
+          defaultDesc =
+            "Nước dùng ninh xương đậm đà, thịt mềm thơm chuẩn vị truyền thống";
+        } else if (lower.includes("cơm")) {
+          defaultDesc =
+            "Cơm dẻo thơm ăn kèm sườn nướng mật ong, bì, chả trứng hấp dẫn";
         }
         return {
-          img: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=300&q=80",
-          desc: "Món ngon chế biến tươi mới, đậm đà hương vị đặc trưng của quán",
+          img: rawImg,
+          hasImg: Boolean(rawImg),
+          desc: String(item?.description || "").trim() || defaultDesc,
         };
+      }
+
+      function renderFoodThumbHtml(imgUrl, altText, imgClass, wrapClass = "") {
+        const cleanUrl = String(imgUrl || "").trim();
+        const safeAlt = String(altText || "Món ăn").replace(/"/g, "&quot;");
+        const noImgBox = `<div class="no-dish-photo-box" title="Không có ảnh"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>Không có ảnh</span></div>`;
+        if (!cleanUrl) {
+          return wrapClass
+            ? `<div class="${wrapClass}">${noImgBox}</div>`
+            : noImgBox;
+        }
+        const imgTag = `<img class="${imgClass}" src="${cleanUrl}" alt="${safeAlt}" loading="lazy" onerror="this.outerHTML='<div class=\'no-dish-photo-box\' title=\'Không có ảnh\'><svg width=\'20\' height=\'20\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'currentColor\' stroke-width=\'1.8\' stroke-linecap=\'round\' stroke-linejoin=\'round\'><rect x=\'3\' y=\'3\' width=\'18\' height=\'18\' rx=\'3\'/><circle cx=\'8.5\' cy=\'8.5\' r=\'1.5\'/><path d=\'M21 15l-5-5L5 21\'/></svg><span>Không có ảnh</span></div>'" />`;
+        return wrapClass ? `<div class="${wrapClass}">${imgTag}</div>` : imgTag;
       }
 
       function getDishRatingInfo(item) {
@@ -8737,9 +8925,7 @@
             return `
               <div class="menu-card ${isOut ? "is-sold-out" : ""}">
                 <div class="card-top">
-                  <div class="item-photo-wrap">
-                    <img class="item-photo" src="${visual.img}" alt="${item.name}" loading="lazy" />
-                  </div>
+                  ${renderFoodThumbHtml(visual.img, item.name, "item-photo", "item-photo-wrap")}
                   <div class="item-info">
                     <div>
                       <div class="item-title">${item.name}</div>
@@ -9008,11 +9194,17 @@
                 sessionStorage.removeItem(`vres_qr_token_${shortCode}`);
               } catch (e) {}
             }
-            alert("❌ " + errMsg);
+            showToast(`❌ ${errMsg}`, "", false, "Gọi món thất bại", 2500);
           }
         } catch (err) {
           console.error("Lỗi submitCartToKitchen:", err);
-          alert("❌ Mất kết nối tới máy chủ!");
+          showToast(
+            "❌ Mất kết nối tới máy chủ!",
+            "",
+            false,
+            "Lỗi kết nối",
+            2500,
+          );
         } finally {
           btn.disabled = false;
           btn.innerText = "🚀 Gọi món";
@@ -9041,14 +9233,7 @@
             qrToken = serverToken;
             resetSessionReviewStateForNewCustomerSession(qrToken);
           } else {
-            const isReviewModalOpen =
-              document.getElementById("reviewModal")?.style.display === "flex";
-            const isActivelyEditingReview =
-              Boolean(sessionReviewState?.venueEditing) ||
-              (sessionReviewState?.items || []).some((it) => it.editing);
-            if (!isReviewModalOpen && !isActivelyEditingReview) {
-              loadSessionReviewState();
-            }
+            loadSessionReviewState();
           }
 
           const activeIds = new Set(placedOrders.map((o) => o.id));
@@ -9907,7 +10092,13 @@
             4500,
           );
         } catch (err) {
-          alert("❌ Không thể gửi yêu cầu thanh toán!");
+          showToast(
+            "❌ Không thể gửi yêu cầu thanh toán!",
+            "",
+            false,
+            "Lỗi thanh toán",
+            2500,
+          );
         } finally {
           btn.disabled = false;
           selectPaymentMethod(selectedPaymentMethod);
@@ -10039,7 +10230,13 @@
             `<img src="${qrSrc}" alt="Mã VietQR" width="210" height="210" style="max-width:220px; width:100%; height:auto; border-radius:10px; display:block; margin:0 auto;" />`;
           document.getElementById("qrModal").style.display = "flex";
         } catch (err) {
-          alert("❌ " + (err.message || "Lỗi kết nối máy chủ thanh toán!"));
+          showToast(
+            `❌ ${err.message || "Lỗi kết nối máy chủ thanh toán!"}`,
+            "",
+            false,
+            "Lỗi thanh toán",
+            2500,
+          );
         } finally {
           btn.disabled = false;
           selectPaymentMethod(selectedPaymentMethod);
@@ -10138,14 +10335,6 @@
             throw lastErr || new Error("Không thể xác nhận thanh toán VietQR!");
           }
 
-          if (
-            confirmedData.message &&
-            String(confirmedData.message).toLowerCase().includes("tiền mặt")
-          ) {
-            confirmedData.message =
-              "Thanh toán chuyển khoản VietQR thành công!";
-          }
-
           currentQrPaymentContext = null;
           savePaidBillDishes(paidBillId, itemsSnapshot);
 
@@ -10176,7 +10365,13 @@
             );
           }
         } catch (err) {
-          alert("❌ " + (err.message || "Lỗi xác nhận thanh toán!"));
+          showToast(
+            `❌ ${err.message || "Lỗi xác nhận thanh toán!"}`,
+            "",
+            false,
+            "Lỗi xác nhận",
+            2500,
+          );
         } finally {
           if (mockBtn) {
             mockBtn.disabled = false;
@@ -10226,12 +10421,13 @@
           const dockedBoxTop =
             topOffset + containerTopGap + filterH + filterMarginBottom;
           const bottomH = bottomBarEl ? bottomBarEl.offsetHeight : 64;
-          const gapBottom = isDesktop ? 14 : 12;
+          const gapBottom = isDesktop ? 12 : 12;
           const availH = Math.max(
             220,
             window.innerHeight - dockedBoxTop - bottomH - gapBottom,
           );
           dishesBoxEl.style.maxHeight = `${availH}px`;
+          dishesBoxEl.style.height = `${availH}px`;
         }
       }
 

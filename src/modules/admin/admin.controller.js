@@ -242,10 +242,6 @@ router.post(
         ],
       );
 
-      const io = req.app.get("io");
-      if (io)
-        io.emit("voucher:updated", { action: "created", id: result.insertId });
-
       res.json({
         success: true,
         id: result.insertId,
@@ -296,9 +292,6 @@ router.put(
         ],
       );
 
-      const io = req.app.get("io");
-      if (io) io.emit("voucher:updated", { action: "updated", id });
-
       res.json({ success: true, message: "Đã cập nhật Voucher!" });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
@@ -317,29 +310,10 @@ router.patch(
         "UPDATE vouchers SET is_active = IF(is_active = 1, 0, 1) WHERE id = ?",
         [id],
       );
-      const io = req.app.get("io");
-      if (io) io.emit("voucher:updated", { action: "toggled", id });
       res.json({
         success: true,
         message: "Đã đổi trạng thái khóa/mở Voucher!",
       });
-    } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
-    }
-  },
-);
-
-router.delete(
-  "/vouchers/:id",
-  verifyJWT,
-  authorizeRoles("ADMIN"),
-  async (req, res) => {
-    try {
-      const { id } = req.params;
-      await pool.query("DELETE FROM vouchers WHERE id = ?", [id]);
-      const io = req.app.get("io");
-      if (io) io.emit("voucher:updated", { action: "deleted", id });
-      res.json({ success: true, message: "Đã xóa Voucher!" });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
     }
@@ -395,9 +369,6 @@ async function createStaffHandler(req, res) {
         activeVal,
       ],
     );
-
-    const io = req.app.get("io");
-    if (io) io.emit("staff:updated", { action: "created", id });
 
     res.json({
       success: true,
@@ -473,9 +444,6 @@ async function updateStaffHandler(req, res) {
       );
     }
 
-    const io = req.app.get("io");
-    if (io) io.emit("staff:updated", { action: "updated", id });
-
     res.json({
       success: true,
       message: "Đã cập nhật tài khoản nhân sự!",
@@ -513,8 +481,6 @@ async function deleteStaffHandler(req, res) {
     }
 
     await pool.query("DELETE FROM users WHERE id = ?", [id]);
-    const io = req.app.get("io");
-    if (io) io.emit("staff:updated", { action: "deleted", id });
     res.json({ success: true, message: "Đã xóa tài khoản nhân sự!" });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -557,8 +523,6 @@ router.post(
         hashed,
         id,
       ]);
-      const io = req.app.get("io");
-      if (io) io.emit("staff:updated", { action: "reset_password", id });
       res.json({
         success: true,
         message: `Đã cấp lại mật khẩu mới: ${newPass}`,
@@ -730,10 +694,7 @@ router.post("/reviews", async (req, res) => {
     }
 
     const io = req.app.get("io");
-    if (io) {
-      io.emit("review:updated", { action: "created", id: ins.insertId });
-      io.emit("menu:updated", { action: "rating_updated" });
-    }
+    if (io) io.emit("review:updated", { action: "created", id: ins.insertId });
 
     res.status(201).json({
       success: true,
@@ -801,10 +762,7 @@ router.delete(
       await pool.query("DELETE FROM customer_reviews WHERE id = ?", [id]);
       await recalculateAllMenuRatings();
       const io = req.app.get("io");
-      if (io) {
-        io.emit("review:updated", { action: "deleted", id });
-        io.emit("menu:updated", { action: "rating_updated" });
-      }
+      if (io) io.emit("review:updated", { action: "deleted", id });
       res.json({ success: true, message: "Đã xóa đánh giá!" });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
