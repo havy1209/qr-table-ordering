@@ -1007,8 +1007,7 @@
                 >Gộp chung thành 1 hóa đơn (Mặc định)</span
               >
               <span class="pos-merge-option-sub"
-                >Dồn toàn bộ món về 1 hóa đơn tại bàn đích và cộng dồn món giống
-                nhau.</span
+                >Dồn hết toàn bộ món về hóa đơn ở bàn gộp.</span
               >
             </div>
           </label>
@@ -1017,8 +1016,7 @@
             <div class="pos-merge-option-text">
               <span class="pos-merge-option-title">Giữ riêng hóa đơn tách</span>
               <span class="pos-merge-option-sub"
-                >Chuyển các hóa đơn sang bàn đích để thanh toán riêng, vẫn cộng
-                dồn món trùng trong từng hóa đơn.</span
+                >Giữ riêng từng hóa đơn qua bàn gộp để thanh toán độc lập.</span
               >
             </div>
           </label>
@@ -1384,6 +1382,8 @@
         socket.emit("join:room", "pos_cashier");
         socket.emit("join:room", "kitchen_room");
         socket.emit("join:room", "admin_room");
+        socket.emit("join:room", "kitchen");
+        socket.emit("join:room", "pos");
       }
 
       function getSavedPosSession() {
@@ -1407,6 +1407,10 @@
           joinPosRooms();
           restorePosChatHistory();
           loadTables();
+          if (window._posAutoSyncTimer) clearInterval(window._posAutoSyncTimer);
+          window._posAutoSyncTimer = setInterval(() => {
+            if (posSession && !document.hidden) loadTables();
+          }, 4000);
         } else {
           loginEl.style.display = "flex";
           shellEl.classList.remove("active");
@@ -1615,15 +1619,220 @@
         if (box) box.innerHTML = "";
       }
 
+      const POS_CASH_REQ_BILLS_KEY = "vres_cash_requested_bills_v1";
+      const POS_SPLIT_PARENT_MAP_KEY = "vres_split_parent_map_v1";
+      let posCashRequestedBillIds = readPosIdSet(POS_CASH_REQ_BILLS_KEY);
+      let posSplitChildToParentMap = readPosObjMap(POS_SPLIT_PARENT_MAP_KEY);
+      let posPrevOpenBillIdsByTable = {};
+
+      function readPosIdSet(key) {
+        try {
+          const raw = sessionStorage.getItem(key);
+          const arr = raw ? JSON.parse(raw) : [];
+          return new Set(
+            (Array.isArray(arr) ? arr : [])
+              .map((x) => Number(x))
+              .filter(Boolean),
+          );
+        } catch (e) {
+          return new Set();
+        }
+      }
+
+      function savePosIdSet(key, setObj) {
+        try {
+          sessionStorage.setItem(key, JSON.stringify(Array.from(setObj)));
+        } catch (e) {}
+      }
+
+      function readPosObjMap(key) {
+        try {
+          const raw = sessionStorage.getItem(key);
+          return raw && typeof JSON.parse(raw) === "object"
+            ? JSON.parse(raw)
+            : {};
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function savePosObjMap(key, mapObj) {
+        try {
+          sessionStorage.setItem(key, JSON.stringify(mapObj));
+        } catch (e) {}
+      }
+
+      function markPosBillCashRequested(billId) {
+        const idNum = Number(billId);
+        if (!idNum) return;
+        posCashRequestedBillIds.add(idNum);
+        savePosIdSet(POS_CASH_REQ_BILLS_KEY, posCashRequestedBillIds);
+      }
+
+      function unmarkPosBillCashRequested(billId) {
+        const idNum = Number(billId);
+        if (!idNum) return;
+        posCashRequestedBillIds.delete(idNum);
+        savePosIdSet(POS_CASH_REQ_BILLS_KEY, posCashRequestedBillIds);
+      }
+
+      function syncPosCashTrackingFromStorage() {
+        posCashRequestedBillIds = readPosIdSet(POS_CASH_REQ_BILLS_KEY);
+        posSplitChildToParentMap = readPosObjMap(POS_SPLIT_PARENT_MAP_KEY);
+      }
+
+      function trackPosSplitBillsFromTables(tables) {
+        const nextByTable = {};
+        let changed = false;
+
+        (tables || []).forEach((t) => {
+          const tId = String(t.id);
+          const openBills = (t.bills || []).filter((b) => !b.is_paid);
+          const currentIds = openBills
+            .map((b) => Number(b.id ?? b.bill_id ?? 0))
+            .filter(Boolean);
+          nextByTable[tId] = currentIds;
+
+          const prevIds = posPrevOpenBillIdsByTable[tId] || [];
+          const addedIds = currentIds.filter((id) => !prevIds.includes(id));
+          if (addedIds.length > 0 && prevIds.length > 0) {
+            const existingReqParent = prevIds.find((id) =>
+              posCashRequestedBillIds.has(id),
+            );
+            const fallbackParent = existingReqParent || prevIds[0];
+            addedIds.forEach((childId) => {
+              if (!posSplitChildToParentMap[String(childId)]) {
+                posSplitChildToParentMap[String(childId)] =
+                  Number(fallbackParent);
+                changed = true;
+              }
+            });
+          }
+        });
+
+        posPrevOpenBillIdsByTable = nextByTable;
+        if (changed) {
+          savePosIdSet(POS_CASH_REQ_BILLS_KEY, posCashRequestedBillIds);
+          savePosObjMap(POS_SPLIT_PARENT_MAP_KEY, posSplitChildToParentMap);
+        }
+      }
+
+      function isPosBillWaitingForBilling(bill) {
+        const billStatus = String(bill?.status || "").toUpperCase();
+        const explicitBillFlag =
+          billStatus === "BILLING" ||
+          Boolean(bill?.is_billing) ||
+          Boolean(bill?.request_payment) ||
+          Boolean(bill?.payment_requested);
+        if (explicitBillFlag) return true;
+
+        const billIdNum = Number(bill?.id ?? bill?.bill_id ?? 0);
+        if (!billIdNum) return false;
+
+        if (posCashRequestedBillIds.has(billIdNum)) {
+          return true;
+        }
+
+        const parentId = Number(
+          posSplitChildToParentMap[String(billIdNum)] || 0,
+        );
+        if (
+          parentId &&
+          posCashRequestedBillIds.has(parentId) &&
+          parentId !== billIdNum
+        ) {
+          return false;
+        }
+
+        return false;
+      }
+
+      function getEffectivePosTableStatus(t) {
+        const unpaidBills = (t.bills || []).filter((b) => !b.is_paid);
+        const hasActiveCashReq = unpaidBills.some((b) =>
+          isPosBillWaitingForBilling(b),
+        );
+        let st = t.status || "EMPTY";
+        if (st === "BILLING" && !hasActiveCashReq) {
+          st = unpaidBills.length > 0 ? "OCCUPIED" : "EMPTY";
+        } else if (hasActiveCashReq && st === "OCCUPIED") {
+          st = "BILLING";
+        }
+        return st;
+      }
+
       const refreshPosRealtime = () => {
         if (posSession) loadTables();
       };
-      socket.on("table:updated", refreshPosRealtime);
-      socket.on("table:order_synced", refreshPosRealtime);
-      socket.on("kds:new_order", refreshPosRealtime);
-      socket.on("kds:table_changed", refreshPosRealtime);
-      socket.on("order:status_updated", refreshPosRealtime);
-      socket.on("payment:success", refreshPosRealtime);
+      [
+        "table:updated",
+        "table:order_synced",
+        "kds:new_order",
+        "kds:table_changed",
+        "order:created",
+        "order:updated",
+        "order:status_updated",
+        "order:item_updated",
+        "bill:updated",
+        "table:merged",
+        "table:transferred",
+      ].forEach((evName) => {
+        socket.on(evName, refreshPosRealtime);
+      });
+
+      socket.on("payment:cash_requested", (payload) => {
+        if (!posSession) return;
+        const reqBillId = Number(
+          payload?.bill_id || payload?.original_bill_id || 0,
+        );
+        if (reqBillId) {
+          markPosBillCashRequested(reqBillId);
+        }
+        refreshPosRealtime();
+      });
+
+      socket.on("payment:success", (payload) => {
+        if (!posSession) return;
+        const paidBillId = Number(
+          payload?.bill_id || payload?.bill?.id || payload?.id || 0,
+        );
+        if (paidBillId) {
+          unmarkPosBillCashRequested(paidBillId);
+        }
+        refreshPosRealtime();
+      });
+
+      socket.on("bill:split", (payload) => {
+        if (!posSession) return;
+        const origId = Number(
+          payload?.source_bill_id ||
+            payload?.original_bill_id ||
+            payload?.parent_bill_id ||
+            payload?.bill_id ||
+            0,
+        );
+        const childId = Number(
+          payload?.new_bill_id ||
+            payload?.split_bill_id ||
+            payload?.child_bill_id ||
+            0,
+        );
+        if (origId && childId && origId !== childId) {
+          posSplitChildToParentMap[String(childId)] = origId;
+          savePosObjMap(POS_SPLIT_PARENT_MAP_KEY, posSplitChildToParentMap);
+        }
+        refreshPosRealtime();
+      });
+
+      window.addEventListener("storage", (e) => {
+        if (
+          e.key === POS_CASH_REQ_BILLS_KEY ||
+          e.key === POS_SPLIT_PARENT_MAP_KEY
+        ) {
+          syncPosCashTrackingFromStorage();
+          if (posSession) loadTables();
+        }
+      });
 
       socket.off("chat:receive_message");
       socket.on("chat:receive_message", (data) => {
@@ -1685,11 +1894,38 @@
         const prevSrc = document.getElementById("srcTable").value;
         const prevTgt = document.getElementById("tgtTable").value;
 
+        syncPosCashTrackingFromStorage();
         const res = await fetch("/api/table", {
           headers: { "ngrok-skip-browser-warning": "true" },
         });
         const data = await res.json();
-        tablesData = Array.isArray(data) ? data : data.tables || [];
+        const rawTables = Array.isArray(data) ? data : data.tables || [];
+        trackPosSplitBillsFromTables(rawTables);
+
+        const activeOpenBillIds = new Set();
+        rawTables.forEach((t) => {
+          (t.bills || []).forEach((b) => {
+            if (!b.is_paid) {
+              const idNum = Number(b.id ?? b.bill_id ?? 0);
+              if (idNum) activeOpenBillIds.add(idNum);
+            }
+          });
+        });
+        let cashSetChanged = false;
+        Array.from(posCashRequestedBillIds).forEach((idNum) => {
+          if (!activeOpenBillIds.has(idNum)) {
+            posCashRequestedBillIds.delete(idNum);
+            cashSetChanged = true;
+          }
+        });
+        if (cashSetChanged) {
+          savePosIdSet(POS_CASH_REQ_BILLS_KEY, posCashRequestedBillIds);
+        }
+
+        tablesData = rawTables.map((t) => ({
+          ...t,
+          status: getEffectivePosTableStatus(t),
+        }));
 
         const orderedZones = getOrderedZones();
         const srcSel = document.getElementById("srcTable");

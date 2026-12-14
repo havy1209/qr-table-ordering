@@ -105,7 +105,7 @@ async function hasUnfinishedItems(billId) {
 
 async function isBillReadyForCashCheckout(billId) {
   const [rows] = await pool.query(
-    `SELECT b.id, b.is_paid, t.status AS table_status
+    `SELECT b.id, b.is_paid, b.payment_method, t.status AS table_status
      FROM bills_payments b
      LEFT JOIN tables t ON b.table_id = t.id
      WHERE b.id = ?
@@ -114,7 +114,10 @@ async function isBillReadyForCashCheckout(billId) {
   );
   const row = rows[0];
   if (!row || row.is_paid) return false;
-  return String(row.table_status || "").toUpperCase() === "BILLING";
+  return (
+    String(row.table_status || "").toUpperCase() === "BILLING" ||
+    String(row.payment_method || "").toUpperCase() === "CASH"
+  );
 }
 
 async function settleBillAndNotify(
@@ -150,14 +153,22 @@ async function settleBillAndNotify(
   }
 
   const [remainingBills] = await pool.query(
-    "SELECT COUNT(*) AS unpaid_count FROM bills_payments WHERE table_id = ? AND is_paid = FALSE",
+    `SELECT
+       COUNT(*) AS unpaid_count,
+       SUM(CASE WHEN UPPER(COALESCE(payment_method, '')) = 'CASH' THEN 1 ELSE 0 END) AS pending_cash_count
+     FROM bills_payments
+     WHERE table_id = ? AND is_paid = FALSE`,
     [bill.table_id],
   );
 
+  const unpaidCount = Number(
+    remainingBills[0] ? remainingBills[0].unpaid_count : 0,
+  );
+  const pendingCashCount = Number(
+    remainingBills[0] ? remainingBills[0].pending_cash_count : 0,
+  );
   const newTableStatus =
-    Number(remainingBills[0] ? remainingBills[0].unpaid_count : 0) > 0
-      ? "OCCUPIED"
-      : "EMPTY";
+    unpaidCount <= 0 ? "EMPTY" : pendingCashCount > 0 ? "BILLING" : "OCCUPIED";
   await pool.query("UPDATE tables SET status = ? WHERE id = ?", [
     newTableStatus,
     bill.table_id,
