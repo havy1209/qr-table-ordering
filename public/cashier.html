@@ -110,6 +110,30 @@
       .login-field input:focus {
         border-color: var(--primary);
       }
+      .password-input-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+      .password-input-wrap input {
+        padding-right: 40px;
+      }
+      .toggle-pw-btn {
+        position: absolute;
+        right: 10px;
+        background: transparent;
+        border: none;
+        color: var(--text-muted);
+        cursor: pointer;
+        padding: 4px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: 0.15s;
+      }
+      .toggle-pw-btn:hover {
+        color: #ffffff;
+      }
       .login-error {
         color: #e74c3c;
         font-size: 12px;
@@ -983,19 +1007,62 @@
     <div id="cashierLoginScreen" class="login-overlay">
       <div class="login-card">
         <h2>🖥️ ĐĂNG NHẬP THU NGÂN</h2>
-        <p>Sử dụng tài khoản Thu ngân hoặc Quản trị để xử lý thanh toán</p>
         <div class="login-field">
           <label>Tên đăng nhập</label>
-          <input id="cashierUsername" type="text" placeholder="VD: thungan01" />
+          <input id="cashierUsername" type="text" placeholder="VD: cashier01" />
         </div>
         <div class="login-field">
           <label>Mật khẩu</label>
-          <input
-            id="cashierPassword"
-            type="password"
-            placeholder="Nhập mật khẩu..."
-            onkeydown="if (event.key === 'Enter') loginCashier();"
-          />
+          <div class="password-input-wrap">
+            <input
+              id="cashierPassword"
+              type="password"
+              placeholder="Nhập mật khẩu..."
+              onkeydown="if (event.key === 'Enter') loginCashier();"
+            />
+            <button
+              type="button"
+              id="toggleCashierPwBtn"
+              class="toggle-pw-btn"
+              aria-label="Hiện mật khẩu"
+              title="Hiện/ẩn mật khẩu"
+              onclick="toggleCashierPassword()"
+            >
+              <svg
+                id="eyeIconShow"
+                xmlns="http://www.w3.org/2000/svg"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              <svg
+                id="eyeIconHide"
+                xmlns="http://www.w3.org/2000/svg"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                style="display: none"
+              >
+                <path
+                  d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"
+                />
+                <line x1="1" y1="1" x2="23" y2="23" />
+              </svg>
+            </button>
+          </div>
         </div>
         <div id="cashierLoginError" class="login-error"></div>
         <button
@@ -1643,7 +1710,7 @@
         const sess =
           cashierSession ||
           (typeof getSavedSession === "function" ? getSavedSession() : null);
-        const account = sess?.username || "thungan01";
+        const account = sess?.username || "cashier01";
         const role = String(sess?.role || "CASHIER").toUpperCase();
         try {
           sessionStorage.setItem(
@@ -1836,7 +1903,9 @@
 
       function readReceiptSnapshots() {
         try {
-          const raw = sessionStorage.getItem(RECEIPT_SNAPSHOT_KEY);
+          const raw =
+            localStorage.getItem(RECEIPT_SNAPSHOT_KEY) ||
+            sessionStorage.getItem(RECEIPT_SNAPSHOT_KEY);
           return raw ? JSON.parse(raw) : {};
         } catch (e) {
           return {};
@@ -1857,7 +1926,7 @@
             bill: { ...(prev.bill || {}), ...(receiptPayload.bill || {}) },
             items: nextItems,
           };
-          sessionStorage.setItem(RECEIPT_SNAPSHOT_KEY, JSON.stringify(store));
+          localStorage.setItem(RECEIPT_SNAPSHOT_KEY, JSON.stringify(store));
         } catch (e) {}
       }
 
@@ -2128,7 +2197,13 @@
         cashierSession = session;
         const loginEl = document.getElementById("cashierLoginScreen");
         const shellEl = document.getElementById("cashierShell");
-        if (session && session.username) {
+        if (
+          session &&
+          session.username &&
+          ["CASHIER", "ADMIN"].includes(
+            String(session.role || "").toUpperCase(),
+          )
+        ) {
           loginEl.style.display = "none";
           shellEl.style.display = "flex";
           document.getElementById("cashierStaffInfo").innerText =
@@ -2144,6 +2219,23 @@
           loginEl.style.display = "flex";
           shellEl.style.display = "none";
         }
+      }
+
+      function toggleCashierPassword() {
+        const pwInput = document.getElementById("cashierPassword");
+        const btn = document.getElementById("toggleCashierPwBtn");
+        const iconShow = document.getElementById("eyeIconShow");
+        const iconHide = document.getElementById("eyeIconHide");
+        if (!pwInput) return;
+        const isHidden = pwInput.type === "password";
+        pwInput.type = isHidden ? "text" : "password";
+        if (btn)
+          btn.setAttribute(
+            "aria-label",
+            isHidden ? "Ẩn mật khẩu" : "Hiện mật khẩu",
+          );
+        if (iconShow) iconShow.style.display = isHidden ? "none" : "block";
+        if (iconHide) iconHide.style.display = isHidden ? "block" : "none";
       }
 
       async function loginCashier() {
@@ -2173,8 +2265,10 @@
             throw new Error(data.message || "Đăng nhập thất bại");
           }
           const role = String(data.user?.role || "").toUpperCase();
-          if (role && !["CASHIER", "ADMIN", "STAFF"].includes(role)) {
-            throw new Error("Tài khoản này không có quyền Thu ngân");
+          if (!["CASHIER", "ADMIN"].includes(role)) {
+            throw new Error(
+              "Truy cập bị từ chối! Chỉ admin/thu ngân mới được vào trang này.",
+            );
           }
           const sess = {
             username: data.user?.username || username,
