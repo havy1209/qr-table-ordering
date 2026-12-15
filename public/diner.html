@@ -1396,6 +1396,10 @@
         border-radius: 14px;
         overflow: hidden;
         box-shadow: 0 2px 8px rgba(234, 88, 12, 0.05);
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        flex: 0 1 auto;
       }
 
       .desktop-menu-header-btn {
@@ -1411,6 +1415,7 @@
         font-weight: 800;
         cursor: pointer;
         font-family: inherit;
+        flex-shrink: 0;
       }
 
       .desktop-menu-header-left {
@@ -1431,28 +1436,44 @@
 
       .desktop-submenu-list {
         position: relative;
-        padding: 8px 10px 10px 18px;
+        direction: rtl;
+        padding: 8px 12px 10px 8px;
         display: flex;
         flex-direction: column;
         gap: 4px;
+        max-height: calc(100vh - 365px);
+        min-height: 150px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        scrollbar-color: #fb923c #fff7ed;
+      }
+
+      .desktop-submenu-list::-webkit-scrollbar {
+        width: 5px;
+      }
+
+      .desktop-submenu-list::-webkit-scrollbar-track {
+        background: #fff7ed;
+        border-radius: 999px;
+        margin: 6px 0;
+      }
+
+      .desktop-submenu-list::-webkit-scrollbar-thumb {
+        background: linear-gradient(180deg, #fdba74, #ea580c);
+        border-radius: 999px;
+      }
+
+      .desktop-submenu-list::-webkit-scrollbar-thumb:hover {
+        background: #c2410c;
       }
 
       .desktop-submenu-list.collapsed {
         display: none;
       }
 
-      .desktop-submenu-list::before {
-        content: "";
-        position: absolute;
-        left: 12px;
-        top: 12px;
-        bottom: 14px;
-        width: 2px;
-        background: #fdba74;
-        border-radius: 2px;
-      }
-
       .desktop-sub-btn {
+        direction: ltr;
         width: 100%;
         border: none;
         background: transparent;
@@ -2804,9 +2825,9 @@
 
       .bill-selector-bar {
         display: flex;
-        gap: 8px;
+        gap: 10px;
         overflow-x: auto;
-        padding-bottom: 10px;
+        padding: 4px 4px 12px;
         margin-bottom: 10px;
         border-bottom: 1px solid var(--border);
         scrollbar-width: none;
@@ -2816,24 +2837,168 @@
         display: none;
       }
 
+      @media (min-width: 768px) {
+        .bill-selector-bar {
+          padding: 4px 4px 10px;
+          scrollbar-width: thin;
+          scrollbar-color: #cbd5e1 #f1f5f9;
+        }
+
+        .bill-selector-bar::-webkit-scrollbar {
+          display: block;
+          height: 6px;
+        }
+
+        .bill-selector-bar::-webkit-scrollbar-track {
+          background: #f1f5f9;
+          border-radius: 999px;
+        }
+
+        .bill-selector-bar::-webkit-scrollbar-thumb {
+          background: #cbd5e1;
+          border-radius: 999px;
+        }
+
+        .bill-selector-bar::-webkit-scrollbar-thumb:hover {
+          background: #94a3b8;
+        }
+      }
+
       .bill-pill-btn {
-        border: 1.5px solid var(--border);
-        background: var(--bg-body);
-        color: var(--text-main);
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        border: 1.5px solid #cbd5e1;
+        background: #f8fafc;
+        color: #334155;
         border-radius: 12px;
-        padding: 8px 12px;
+        padding: 8px 13px;
         font-size: 12.5px;
         font-weight: 700;
         cursor: pointer;
         white-space: nowrap;
         text-align: left;
         line-height: 1.3;
+        transition:
+          background-color 0.16s ease,
+          border-color 0.16s ease,
+          box-shadow 0.16s ease,
+          transform 0.14s ease;
       }
 
-      .bill-pill-btn.active {
-        border-color: #fcd34d;
+      .bill-pill-btn:hover {
+        background: #f1f5f9;
+        border-color: #94a3b8;
+        box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08);
+        transform: translateY(-1px);
+      }
+
+      /* Xám (màu gốc): chưa thanh toán được vì còn món chưa xong */
+      .bill-pill-btn.is-unready {
+        background: #f1f5f9;
+        border: 1.5px solid #cbd5e1;
+        color: #475569;
+      }
+
+      .bill-pill-btn.is-unready:hover {
+        background: #e2e8f0;
+        border-color: #94a3b8;
+      }
+
+      .bill-pill-btn.is-unready.active {
+        background: #f1f5f9;
+        border: 2.5px solid #64748b;
+        color: #1e293b;
+        box-shadow: 0 4px 12px rgba(100, 116, 139, 0.22);
+      }
+
+      /* Vàng: đã xong món, thanh toán được tiền mặt hoặc chuyển khoản */
+      .bill-pill-btn.is-ready-pay {
+        background: #fffbeb;
+        border: 1.5px solid #fcd34d;
+        color: #b45309;
+      }
+
+      .bill-pill-btn.is-ready-pay:hover {
+        background: #fef3c7;
+        border-color: #f59e0b;
+        box-shadow: 0 3px 10px rgba(245, 158, 11, 0.18);
+        transform: translateY(-1px);
+      }
+
+      .bill-pill-btn.is-ready-pay.active {
+        border: 2.5px solid #f59e0b;
         background: #fffbeb;
         color: #b45309;
+        box-shadow: 0 4px 12px rgba(245, 158, 11, 0.26);
+      }
+
+      .bill-pill-btn.is-ready-pay.active:hover {
+        background: #fef3c7;
+        border-color: #d97706;
+        box-shadow: 0 5px 14px rgba(245, 158, 11, 0.32);
+      }
+
+      /* Xanh lá: đang trong trạng thái gọi thu tiền mặt + chấm xanh tỏa sáng bên trái giống mẫu */
+      .bill-pill-btn.cash-requested {
+        background: #ecfdf5;
+        border: 1.5px solid #6ee7b7;
+        color: #065f46;
+      }
+
+      .bill-pill-btn.cash-requested:hover {
+        background: #d1fae5;
+        border-color: #10b981;
+        box-shadow: 0 3px 10px rgba(16, 185, 129, 0.2);
+        transform: translateY(-1px);
+      }
+
+      .bill-pill-btn.cash-requested.active {
+        background: #ecfdf5;
+        border: 2.5px solid #059669;
+        color: #065f46;
+        box-shadow: 0 4px 12px rgba(5, 150, 105, 0.28);
+      }
+
+      .bill-pill-btn.cash-requested.active:hover {
+        background: #d1fae5;
+        border-color: #047857;
+        box-shadow: 0 5px 14px rgba(5, 150, 105, 0.34);
+      }
+
+      .bill-cash-dot {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        background: #10b981;
+        box-shadow:
+          0 0 0 3px rgba(16, 185, 129, 0.24),
+          0 0 10px 3px rgba(16, 185, 129, 0.65);
+        animation: greenDotPulse 1.8s ease-in-out infinite;
+        pointer-events: none;
+      }
+
+      @keyframes greenDotPulse {
+        0%,
+        100% {
+          box-shadow:
+            0 0 0 2px rgba(16, 185, 129, 0.22),
+            0 0 8px 2px rgba(16, 185, 129, 0.55);
+        }
+        50% {
+          box-shadow:
+            0 0 0 5px rgba(16, 185, 129, 0.14),
+            0 0 14px 5px rgba(16, 185, 129, 0.85);
+        }
+      }
+
+      .bill-pill-text-col {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
       }
 
       .bill-pill-btn small {
@@ -2843,8 +3008,19 @@
         color: var(--text-muted);
       }
 
-      .bill-pill-btn.active small {
+      .bill-pill-btn.is-unready small,
+      .bill-pill-btn.is-unready.active small {
+        color: #64748b;
+      }
+
+      .bill-pill-btn.is-ready-pay small,
+      .bill-pill-btn.is-ready-pay.active small {
         color: #d97706;
+      }
+
+      .bill-pill-btn.cash-requested small,
+      .bill-pill-btn.cash-requested.active small {
+        color: #047857;
       }
 
       .order-line {
@@ -2978,6 +3154,11 @@
         border-color: var(--primary);
       }
 
+      .voucher-input.input-error {
+        border-color: #dc2626 !important;
+        box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.14);
+      }
+
       .btn-apply-voucher {
         background: #0f172a;
         color: #fff;
@@ -2992,8 +3173,10 @@
 
       .voucher-msg {
         font-size: 12px;
+        margin-top: -4px;
         margin-bottom: 10px;
         font-weight: 600;
+        display: none;
       }
 
       .pay-method-grid {
@@ -3567,31 +3750,69 @@
 
       /* ===== Khung đánh giá ở Welcome: cân đối laptop/mobile ===== */
       .single-bill-info-banner {
+        position: relative;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 8px;
-        background: #fffbeb;
-        border: 1.5px solid #fcd34d;
-        color: #b45309;
+        gap: 9px;
+        background: #f1f5f9;
+        border: 2px solid #cbd5e1;
+        color: #475569;
         border-radius: 12px;
-        padding: 9px 13px;
+        padding: 9px 14px;
         margin-bottom: 10px;
         font-size: 13px;
         font-weight: 800;
+        box-shadow: 0 3px 10px rgba(100, 116, 139, 0.14);
+        transition:
+          background-color 0.16s ease,
+          border-color 0.16s ease,
+          box-shadow 0.16s ease;
       }
       .single-bill-info-banner .bill-code-tag {
-        color: #b45309;
+        color: #334155;
         font-size: 13px;
         font-weight: 800;
         white-space: nowrap;
       }
       .single-bill-info-banner .bill-meta-tag {
         font-size: 12.5px;
-        color: #d97706;
+        color: #64748b;
         font-weight: 700;
         white-space: nowrap;
         margin-left: auto;
+      }
+      .single-bill-info-banner.is-ready-pay {
+        background: #fffbeb;
+        border: 2.5px solid #f59e0b;
+        color: #b45309;
+        box-shadow: 0 4px 12px rgba(245, 158, 11, 0.22);
+      }
+      .single-bill-info-banner.is-ready-pay:hover {
+        background: #fef3c7;
+        border-color: #d97706;
+      }
+      .single-bill-info-banner.is-ready-pay .bill-code-tag {
+        color: #b45309;
+      }
+      .single-bill-info-banner.is-ready-pay .bill-meta-tag {
+        color: #d97706;
+      }
+      .single-bill-info-banner.cash-requested {
+        background: #ecfdf5;
+        border: 2.5px solid #059669;
+        color: #065f46;
+        box-shadow: 0 4px 12px rgba(5, 150, 105, 0.24);
+      }
+      .single-bill-info-banner.cash-requested:hover {
+        background: #d1fae5;
+        border-color: #047857;
+      }
+      .single-bill-info-banner.cash-requested .bill-code-tag {
+        color: #065f46;
+      }
+      .single-bill-info-banner.cash-requested .bill-meta-tag {
+        color: #047857;
       }
 
       .welcome-review-box {
@@ -4651,7 +4872,10 @@
               type="text"
               id="dinerVoucherInput"
               class="voucher-input"
-              placeholder="Nhập mã Voucher (VD: VRES10)"
+              placeholder="Nhập mã Voucher (VD: VRES10)..."
+              oninput="handleDinerVoucherInputChange()"
+              onblur="handleDinerVoucherInputBlur()"
+              onkeydown="if (event.key === 'Enter') applyDinerVoucher();"
             />
             <button class="btn-apply-voucher" onclick="applyDinerVoucher()">
               Áp mã
@@ -6259,10 +6483,18 @@
           const list = Array.isArray(data)
             ? data
             : data.reviews || data.data || [];
+          const prevReviewHash = JSON.stringify(
+            allMenuItems.map((m) => [m.id, m.rating_count, m.avg_rating]),
+          );
           publicReviewsList = list;
           indexReviewsByDish(list);
           renderPublicRatingsSection();
-          if (menuLoaded) renderSideMenuAndDishes();
+          const nextReviewHash = JSON.stringify(
+            allMenuItems.map((m) => [m.id, m.rating_count, m.avg_rating]),
+          );
+          if (menuLoaded && prevReviewHash !== nextReviewHash) {
+            renderSideMenuAndDishes();
+          }
         } catch (err) {
           publicReviewsList = [];
           indexReviewsByDish([]);
@@ -7693,6 +7925,29 @@
             `;
           })
           .join("");
+
+        savedNotes.forEach((val, id) => {
+          const inp = document.getElementById(id);
+          if (inp && !inp.disabled) inp.value = val;
+        });
+        savedQtys.forEach((val, id) => {
+          const sp = document.getElementById(id);
+          if (sp) sp.innerText = val;
+        });
+        if (dishesBox && savedScrollTop > 0) {
+          dishesBox.scrollTop = savedScrollTop;
+        }
+        if (focusedId) {
+          const reFocused = document.getElementById(focusedId);
+          if (reFocused && !reFocused.disabled) {
+            reFocused.focus({ preventScroll: true });
+            if (selStart !== null && selEnd !== null) {
+              try {
+                reFocused.setSelectionRange(selStart, selEnd);
+              } catch (_) {}
+            }
+          }
+        }
       }
 
       async function loadAllTablesForPicker() {
@@ -7937,6 +8192,15 @@
           if (itemsForReview.length > 0) {
             savePaidBillDishes(targetBillId, itemsForReview);
           }
+          if (targetBillId != null && tableId) {
+            try {
+              const cashReqKey = `vres_cash_requested_bills_t_${tableId}`;
+              const existingIds = getCashRequestedBillIds().filter(
+                (id) => id !== String(targetBillId),
+              );
+              localStorage.setItem(cashReqKey, JSON.stringify(existingIds));
+            } catch (e) {}
+          }
 
           const hasOtherUnpaidBills =
             targetBillId != null &&
@@ -7945,8 +8209,11 @@
           if ((data.status && data.status !== "EMPTY") || hasOtherUnpaidBills) {
             closeModal("qrModal");
             closeModal("paymentModal");
+            dinerAppliedVoucherCode = "";
+            dinerVoucherLockedErrorCode = "";
+            dinerVoucherEmptyPromptShown = false;
             document.getElementById("dinerVoucherInput").value = "";
-            document.getElementById("dinerVoucherMsg").textContent = "";
+            setDinerVoucherStatus("", "");
             showToast(
               `✅ Đã thanh toán Hóa đơn #${targetBillId || ""}! Bạn có thể đánh giá các món đã thanh toán.`,
               "",
@@ -7993,15 +8260,13 @@
         if (dinerAutoSyncTimer) clearInterval(dinerAutoSyncTimer);
         dinerAutoSyncTimer = setInterval(() => {
           if (document.hidden) return;
+          if (socket && socket.connected) return;
           if (currentViewMode === "picker" || !hasScannedTable) {
             loadAllTablesForPicker();
           } else if (tableId) {
             restoreTableSession();
           }
-          if (typeof loadPublicReviews === "function") {
-            loadPublicReviews();
-          }
-        }, 2500);
+        }, 8000);
       }
 
       document.addEventListener("visibilitychange", () => {
@@ -8243,9 +8508,12 @@
         tableBills = [];
         currentBillId = null;
         appliedDiscount = 0;
+        dinerAppliedVoucherCode = "";
+        dinerVoucherLockedErrorCode = "";
+        dinerVoucherEmptyPromptShown = false;
         setDiningType("DINE_IN");
         document.getElementById("dinerVoucherInput").value = "";
-        document.getElementById("dinerVoucherMsg").textContent = "";
+        setDinerVoucherStatus("", "");
         clearDinerChatStorage();
         updateTableOrderUI();
         renderTableOrderList();
@@ -8858,6 +9126,32 @@
 
       function renderDishesList(items) {
         const container = document.getElementById("menuContainer");
+        const dishesBox = document.querySelector(
+          "#dinerOrderScreen .dishes-content-box",
+        );
+        const savedScrollTop = dishesBox ? dishesBox.scrollTop : 0;
+        const activeEl = document.activeElement;
+        const focusedId =
+          activeEl && activeEl.id && activeEl.id.startsWith("note_")
+            ? activeEl.id
+            : "";
+        const selStart =
+          focusedId && typeof activeEl.selectionStart === "number"
+            ? activeEl.selectionStart
+            : null;
+        const selEnd =
+          focusedId && typeof activeEl.selectionEnd === "number"
+            ? activeEl.selectionEnd
+            : null;
+
+        const savedNotes = new Map();
+        const savedQtys = new Map();
+        container.querySelectorAll(".note-input").forEach((inp) => {
+          if (inp.id && inp.value) savedNotes.set(inp.id, inp.value);
+        });
+        container.querySelectorAll(".qty-val").forEach((sp) => {
+          if (sp.id && sp.innerText !== "1") savedQtys.set(sp.id, sp.innerText);
+        });
         if (!items || items.length === 0) {
           const emptyHint =
             selectedLeftKey === "menu_suggested"
@@ -9256,7 +9550,13 @@
           updateSessionReviewHeaderButton();
           renderTableOrderList();
           renderPaymentOrderList();
-          if (menuLoaded) renderSideMenuAndDishes();
+          const nextSoldSignature = JSON.stringify(
+            allMenuItems.map((m) => [m.id, getDishSoldCount(m)]),
+          );
+          if (menuLoaded && window._lastDinerSoldSig !== nextSoldSignature) {
+            window._lastDinerSoldSig = nextSoldSignature;
+            renderSideMenuAndDishes();
+          }
         } catch (err) {
           console.error("Lỗi đồng bộ đơn bàn:", err);
         }
@@ -9273,12 +9573,74 @@
         return placedOrders.filter((o) => o.bill_id === activeBill.id);
       }
 
+      function getCashRequestedBillIds() {
+        if (!tableId) return [];
+        try {
+          const raw = localStorage.getItem(
+            `vres_cash_requested_bills_t_${tableId}`,
+          );
+          const arr = raw ? JSON.parse(raw) : [];
+          return Array.isArray(arr) ? arr.map((x) => String(x)) : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function markBillCashRequested(billId) {
+        if (!tableId || billId == null) return;
+        try {
+          const key = `vres_cash_requested_bills_t_${tableId}`;
+          const existing = getCashRequestedBillIds();
+          const idStr = String(billId);
+          if (!existing.includes(idStr)) {
+            existing.push(idStr);
+            localStorage.setItem(key, JSON.stringify(existing));
+          }
+        } catch (e) {}
+      }
+
+      function isBillCashRequested(billObjOrId) {
+        if (!billObjOrId) return false;
+        const billObj =
+          typeof billObjOrId === "object"
+            ? billObjOrId
+            : (tableBills || []).find(
+                (b) => String(b.id) === String(billObjOrId),
+              ) || { id: billObjOrId };
+        const idStr = billObj.id != null ? String(billObj.id) : "";
+        if (!idStr) return false;
+
+        // Kiểm tra cờ riêng từ backend trên từng hóa đơn (nếu có) hoặc lưu cục bộ theo từng bill_id
+        const pm = String(
+          billObj.payment_method || billObj.requested_payment_method || "",
+        ).toUpperCase();
+        const st = String(
+          billObj.status || billObj.payment_status || "",
+        ).toUpperCase();
+        if (
+          billObj.cash_requested === true ||
+          billObj.is_cash_requested === true ||
+          billObj.cash_requested === 1 ||
+          (pm === "CASH" &&
+            (st === "BILLING" ||
+              st === "WAITING_CASH" ||
+              st === "PENDING_CASH"))
+        ) {
+          return true;
+        }
+        return getCashRequestedBillIds().includes(idStr);
+      }
+
       function selectCustomerBill(billId) {
         currentBillId = billId;
         appliedDiscount = 0;
+        dinerAppliedVoucherCode = "";
+        dinerVoucherLockedErrorCode = "";
+        dinerVoucherEmptyPromptShown = false;
         document.getElementById("dinerVoucherInput").value = "";
-        document.getElementById("dinerVoucherMsg").textContent = "";
+        setDinerVoucherStatus("", "");
         renderPaymentOrderList();
+        selectPaymentMethod(selectedPaymentMethod);
       }
 
       function updateTableOrderUI() {
@@ -9737,44 +10099,233 @@
           .classList.toggle("active", method === "VIETQR");
 
         const btn = document.getElementById("btnCreateVietQR");
+        if (!btn) return;
         if (method === "CASH") {
-          btn.innerHTML = "💵 Báo nhân viên ra thu tiền mặt";
+          const activeBill = getActiveBill();
+          const activeOrders = getActiveBillOrders();
+          const targetBill =
+            activeBill ||
+            (activeOrders[0]?.bill_id ? { id: activeOrders[0].bill_id } : null);
+          const allReady =
+            activeOrders.length > 0 &&
+            activeOrders.every((o) => o.status === "READY");
+          if (targetBill && isBillCashRequested(targetBill) && allReady) {
+            btn.innerHTML = "💵 Báo lại nhân viên ra thu tiền mặt";
+          } else {
+            btn.innerHTML = "💵 Báo nhân viên ra thu tiền mặt";
+          }
         } else {
           btn.innerHTML = "📱 Tạo mã VietQR thanh toán";
         }
       }
 
-      function applyDinerVoucher() {
-        const code = document
-          .getElementById("dinerVoucherInput")
-          .value.trim()
+      let dinerAppliedVoucherCode = "";
+      let dinerVoucherLockedErrorCode = "";
+      let dinerVoucherEmptyPromptShown = false;
+
+      function setDinerVoucherStatus(msg, type) {
+        const el = document.getElementById("dinerVoucherMsg");
+        const inputEl = document.getElementById("dinerVoucherInput");
+        if (!el) return;
+        if (!msg) {
+          el.textContent = "";
+          el.style.display = "none";
+          if (inputEl) inputEl.classList.remove("input-error");
+          return;
+        }
+        el.textContent = msg;
+        el.style.display = "block";
+        if (type === "error") {
+          el.style.color = "#dc2626";
+          if (inputEl) inputEl.classList.add("input-error");
+        } else if (type === "ok") {
+          el.style.color = "#16a34a";
+          if (inputEl) inputEl.classList.remove("input-error");
+        } else {
+          el.style.color = "#64748b";
+          if (inputEl) inputEl.classList.remove("input-error");
+        }
+      }
+
+      function handleDinerVoucherInputBlur() {
+        const inputEl = document.getElementById("dinerVoucherInput");
+        if (inputEl) {
+          const noSpaces = String(inputEl.value || "")
+            .replace(/\s+/g, "")
+            .toUpperCase();
+          if (inputEl.value !== noSpaces) inputEl.value = noSpaces;
+        }
+        const typed = String(inputEl?.value || "");
+        if (!typed && dinerVoucherEmptyPromptShown) {
+          dinerVoucherEmptyPromptShown = false;
+          setDinerVoucherStatus("", "");
+        }
+      }
+
+      function handleDinerVoucherInputChange() {
+        const inputEl = document.getElementById("dinerVoucherInput");
+        if (!inputEl) return;
+        const noSpaces = String(inputEl.value || "")
+          .replace(/\s+/g, "")
           .toUpperCase();
-        const msgEl = document.getElementById("dinerVoucherMsg");
+        if (inputEl.value !== noSpaces) {
+          inputEl.value = noSpaces;
+        }
+        const typed = noSpaces;
+
+        if (
+          dinerVoucherLockedErrorCode &&
+          typed !== dinerVoucherLockedErrorCode
+        ) {
+          dinerVoucherLockedErrorCode = "";
+        }
+        if (typed) {
+          dinerVoucherEmptyPromptShown = false;
+        }
+
+        if (!typed) {
+          if (dinerAppliedVoucherCode || appliedDiscount > 0) {
+            dinerAppliedVoucherCode = "";
+            appliedDiscount = 0;
+            renderPaymentOrderList();
+          }
+          if (!dinerVoucherEmptyPromptShown) {
+            setDinerVoucherStatus("", "");
+          }
+          return;
+        }
+
+        if (
+          dinerVoucherLockedErrorCode &&
+          typed === dinerVoucherLockedErrorCode
+        ) {
+          return;
+        }
+
+        if (typed !== dinerAppliedVoucherCode) {
+          setDinerVoucherStatus(
+            `Đang đổi sang mã ${typed} — bấm Áp mã để cập nhật.`,
+            "info",
+          );
+        } else if (dinerAppliedVoucherCode && appliedDiscount > 0) {
+          const activeOrders = getActiveBillOrders();
+          const subtotal = activeOrders.reduce(
+            (sum, i) => sum + i.price * i.quantity,
+            0,
+          );
+          setDinerVoucherStatus(
+            `✓ Đang áp mã ${dinerAppliedVoucherCode} (giảm ${appliedDiscount.toLocaleString("vi-VN")}đ từ ${subtotal.toLocaleString("vi-VN")}đ)`,
+            "ok",
+          );
+        } else {
+          setDinerVoucherStatus("", "");
+        }
+      }
+
+      async function applyDinerVoucher() {
+        const inputEl = document.getElementById("dinerVoucherInput");
+        const code = String(inputEl?.value || "")
+          .replace(/\s+/g, "")
+          .toUpperCase();
+        if (inputEl && inputEl.value !== code) {
+          inputEl.value = code;
+        }
+
+        const activeBill = getActiveBill();
         const activeOrders = getActiveBillOrders();
         const subtotal = activeOrders.reduce(
           (sum, i) => sum + i.price * i.quantity,
           0,
         );
 
-        if (subtotal <= 0) {
-          msgEl.style.color = "#dc2626";
-          msgEl.textContent = "Chưa có món ăn nào để áp dụng mã.";
+        if (!code) {
+          dinerVoucherLockedErrorCode = "";
+          dinerAppliedVoucherCode = "";
+          appliedDiscount = 0;
+          dinerVoucherEmptyPromptShown = true;
+          if (inputEl) inputEl.focus();
+          renderPaymentOrderList();
+          setDinerVoucherStatus("Vui lòng nhập mã giảm giá", "error");
           return;
+        }
+
+        dinerVoucherEmptyPromptShown = false;
+
+        if (subtotal <= 0) {
+          dinerVoucherLockedErrorCode = code;
+          setDinerVoucherStatus("✗ Chưa có món ăn nào để áp dụng mã.", "error");
+          return;
+        }
+
+        // Thử gọi API /api/payment/apply-voucher đồng bộ với thu ngân nếu có bill_id
+        if (activeBill && activeBill.id) {
+          try {
+            const res = await fetch("/api/payment/apply-voucher", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+                "ngrok-skip-browser-warning": "true",
+                ...(qrToken ? { "x-table-token": qrToken } : {}),
+              },
+              body: JSON.stringify({
+                bill_id: activeBill.id,
+                table_id: tableId,
+                voucher_code: code,
+              }),
+            });
+            if (res.status !== 404 && res.status !== 405) {
+              const data = await parseSafeJsonResponse(res);
+              if (!res.ok || data.success === false) {
+                dinerVoucherLockedErrorCode = code;
+                setDinerVoucherStatus(
+                  `✗ ${data.message || "Mã voucher không hợp lệ"}`,
+                  "error",
+                );
+                return;
+              }
+              const serverDisc =
+                data.discount_amount !== undefined &&
+                data.discount_amount !== null
+                  ? Number(data.discount_amount)
+                  : code === "VRES10"
+                    ? Math.round(subtotal * 0.1)
+                    : code === "GIAM20K"
+                      ? Math.min(20000, subtotal)
+                      : 0;
+              dinerAppliedVoucherCode = code;
+              dinerVoucherLockedErrorCode = "";
+              appliedDiscount = Math.max(0, serverDisc);
+              setDinerVoucherStatus(
+                `✓ Mã ${code} hợp lệ — ${data.message || "đã áp dụng"}`,
+                "ok",
+              );
+              renderPaymentOrderList();
+              return;
+            }
+          } catch (_) {}
         }
 
         if (code === "VRES10") {
           appliedDiscount = Math.round(subtotal * 0.1);
-          msgEl.style.color = "#16a34a";
-          msgEl.textContent = `✅ Đã áp dụng mã VRES10 (Giảm 10%: -${appliedDiscount.toLocaleString("vi-VN")}đ)`;
+          dinerAppliedVoucherCode = code;
+          dinerVoucherLockedErrorCode = "";
+          setDinerVoucherStatus(
+            `✓ Mã ${code} hợp lệ — giảm 10% (-${appliedDiscount.toLocaleString("vi-VN")}đ)`,
+            "ok",
+          );
         } else if (code === "GIAM20K") {
           appliedDiscount = Math.min(20000, subtotal);
-          msgEl.style.color = "#16a34a";
-          msgEl.textContent = `✅ Đã áp dụng mã GIAM20K (Giảm -${appliedDiscount.toLocaleString("vi-VN")}đ)`;
+          dinerAppliedVoucherCode = code;
+          dinerVoucherLockedErrorCode = "";
+          setDinerVoucherStatus(
+            `✓ Mã ${code} hợp lệ — giảm -${appliedDiscount.toLocaleString("vi-VN")}đ`,
+            "ok",
+          );
         } else {
-          appliedDiscount = 0;
-          msgEl.style.color = "#dc2626";
-          msgEl.textContent =
-            "❌ Mã voucher không hợp lệ (Thử: VRES10 hoặc GIAM20K).";
+          dinerVoucherLockedErrorCode = code;
+          setDinerVoucherStatus("✗ Mã voucher không hợp lệ", "error");
+          return;
         }
         renderPaymentOrderList();
       }
@@ -9786,6 +10337,23 @@
         const activeBill = getActiveBill();
         const activeOrders = getActiveBillOrders();
 
+        const getBillVisualStateClass = (billObjOrId, ordersForBill) => {
+          const isCashReq = billObjOrId
+            ? isBillCashRequested(billObjOrId)
+            : false;
+          const allReady =
+            Array.isArray(ordersForBill) &&
+            ordersForBill.length > 0 &&
+            ordersForBill.every((o) => o.status === "READY");
+          if (isCashReq && allReady) {
+            return { stateClass: "cash-requested", isCashReq: true };
+          }
+          if (allReady) {
+            return { stateClass: "is-ready-pay", isCashReq: false };
+          }
+          return { stateClass: "is-unready", isCashReq: false };
+        };
+
         if (tableBills && tableBills.length > 1) {
           selectorEl.className = "bill-selector-bar";
           selectorEl.innerHTML = tableBills
@@ -9796,10 +10364,17 @@
                 0,
               );
               const isAct = activeBill && b.id === activeBill.id;
+              const { stateClass, isCashReq } = getBillVisualStateClass(
+                b,
+                bOrders,
+              );
               return `
-                <button type="button" class="bill-pill-btn ${isAct ? "active" : ""}" onclick="selectCustomerBill(${b.id})">
-                  Hóa đơn ${idx + 1} (#${b.id})
-                  <small>${bOrders.length} món • ${bTotal.toLocaleString("vi-VN")}đ</small>
+                <button type="button" class="bill-pill-btn ${stateClass} ${isAct ? "active" : ""}" onclick="selectCustomerBill(${b.id})">
+                  ${isCashReq ? '<span class="bill-cash-dot" aria-hidden="true"></span>' : ""}
+                  <span class="bill-pill-text-col">
+                    <span>Hóa đơn ${idx + 1} (#${b.id})</span>
+                    <small>${bOrders.length} món • ${bTotal.toLocaleString("vi-VN")}đ</small>
+                  </span>
                 </button>
               `;
             })
@@ -9813,8 +10388,13 @@
             (s, o) => s + Number(o.quantity || 1),
             0,
           );
-          selectorEl.className = "single-bill-info-banner";
+          const { stateClass, isCashReq } = getBillVisualStateClass(
+            singleBill,
+            bOrders,
+          );
+          selectorEl.className = `single-bill-info-banner ${stateClass}`;
           selectorEl.innerHTML = `
+            ${isCashReq ? '<span class="bill-cash-dot" aria-hidden="true"></span>' : ""}
             <span class="bill-code-tag">Hóa đơn 1 (#${singleBill.id})</span>
             <span class="bill-meta-tag">${itemCount} món</span>
           `;
@@ -9824,8 +10404,13 @@
             (s, o) => s + Number(o.quantity || 1),
             0,
           );
-          selectorEl.className = "single-bill-info-banner";
+          const { stateClass, isCashReq } = getBillVisualStateClass(
+            fallbackBillId,
+            activeOrders,
+          );
+          selectorEl.className = `single-bill-info-banner ${stateClass}`;
           selectorEl.innerHTML = `
+            ${isCashReq ? '<span class="bill-cash-dot" aria-hidden="true"></span>' : ""}
             <span class="bill-code-tag">${fallbackBillId ? `Hóa đơn 1 (#${fallbackBillId})` : "Hóa đơn 1"}</span>
             <span class="bill-meta-tag">${itemCount} món</span>
           `;
@@ -9929,6 +10514,7 @@
 
         container.innerHTML = warningHtml + itemsHtml;
         payBtn.disabled = hasUnfinished;
+        selectPaymentMethod(selectedPaymentMethod);
       }
 
       function openTableOrderModal() {
@@ -10347,8 +10933,11 @@
           if (hasRemainingBills) {
             closeModal("qrModal");
             closeModal("paymentModal");
+            dinerAppliedVoucherCode = "";
+            dinerVoucherLockedErrorCode = "";
+            dinerVoucherEmptyPromptShown = false;
             document.getElementById("dinerVoucherInput").value = "";
-            document.getElementById("dinerVoucherMsg").textContent = "";
+            setDinerVoucherStatus("", "");
             showToast(
               `✅ Đã thanh toán ${paidBillId ? `Hóa đơn #${paidBillId}` : "chuyển khoản"}!`,
               "",
@@ -10426,8 +11015,11 @@
             220,
             window.innerHeight - dockedBoxTop - bottomH - gapBottom,
           );
-          dishesBoxEl.style.maxHeight = `${availH}px`;
-          dishesBoxEl.style.height = `${availH}px`;
+          const nextH = `${availH}px`;
+          if (dishesBoxEl.style.height !== nextH) {
+            dishesBoxEl.style.maxHeight = nextH;
+            dishesBoxEl.style.height = nextH;
+          }
         }
       }
 

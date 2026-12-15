@@ -1001,6 +1001,216 @@
           line-height: 1.45;
         }
       }
+      /* ===== Nút thanh toán cố định dưới cùng ===== */
+      .bill-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow-y: auto;
+      }
+      .open-bill-search-row {
+        flex-shrink: 0;
+      }
+      .pay-footer {
+        flex-shrink: 0;
+        padding-top: 10px;
+        padding-right: 6px;
+        background: var(--surface);
+      }
+      @media (max-width: 1180px) {
+        body {
+          overflow: visible;
+        }
+        .topbar {
+          position: static;
+        }
+        .bill-body {
+          overflow: visible;
+        }
+        .pay-footer {
+          position: sticky;
+          bottom: 0;
+          z-index: 10;
+          padding-bottom: 10px;
+        }
+      }
+
+      /* ===== Thanh kéo nhỏ màu xanh, có mũi tên ===== */
+      /* Muốn đổi màu: sửa màu ở đây và màu %235dade2 trong 2 mũi tên bên dưới */
+      :root {
+        --scroll-color: #5dade2;
+      }
+      /* Danh sách bàn: đưa thanh kéo sang trái */
+      #cashierTableList {
+        direction: rtl;
+        padding-left: 6px;
+      }
+      #cashierTableList > * {
+        direction: ltr;
+      }
+      #paidHistoryList,
+      .bill-body {
+        padding-right: 6px;
+      }
+      :is(
+        #cashierTableList,
+        #billItemsBox,
+        #paidHistoryList,
+        .bill-body
+      )::-webkit-scrollbar {
+        width: 9px;
+      }
+      :is(
+        #cashierTableList,
+        #billItemsBox,
+        #paidHistoryList,
+        .bill-body
+      )::-webkit-scrollbar-track {
+        background: rgba(93, 173, 226, 0.1);
+        border-radius: 999px;
+      }
+      :is(
+        #cashierTableList,
+        #billItemsBox,
+        #paidHistoryList,
+        .bill-body
+      )::-webkit-scrollbar-thumb {
+        background: var(--scroll-color);
+        border-radius: 999px;
+        border: 1px solid transparent;
+        background-clip: padding-box;
+      }
+      :is(
+          #cashierTableList,
+          #billItemsBox,
+          #paidHistoryList,
+          .bill-body
+        )::-webkit-scrollbar-button:single-button {
+        display: block;
+        width: 9px;
+        height: 10px;
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: 9px 9px;
+      }
+      :is(
+          #cashierTableList,
+          #billItemsBox,
+          #paidHistoryList,
+          .bill-body
+        )::-webkit-scrollbar-button:single-button:vertical:decrement {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 2 9 8H1z' fill='%235dade2'/%3E%3C/svg%3E");
+      }
+      :is(
+          #cashierTableList,
+          #billItemsBox,
+          #paidHistoryList,
+          .bill-body
+        )::-webkit-scrollbar-button:single-button:vertical:increment {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 8 1 2h8z' fill='%235dade2'/%3E%3C/svg%3E");
+      }
+      /* Firefox */
+      @supports not selector(::-webkit-scrollbar) {
+        #cashierTableList,
+        #billItemsBox,
+        #paidHistoryList,
+        .bill-body {
+          scrollbar-width: thin;
+          scrollbar-color: var(--scroll-color) transparent;
+        }
+      }
+      /* Bỏ khoảng trống thừa dưới ô Gmail */
+      .bill-body > div:last-child > div:last-child {
+        margin-bottom: 0 !important;
+      }
+
+      /* ===== Khung món dài theo số món, hết chỗ mới kéo ===== */
+      #billItemsBox {
+        flex: 0 0 auto;
+        min-height: 0;
+      }
+      /* Từ 3 món: được co lại và kéo, luôn thấy khoảng 2 món rưỡi */
+      #billItemsBox:has(> .item-line:nth-of-type(3)) {
+        flex-shrink: 1;
+        min-height: 102px;
+      }
+      /* ===== Chưa có món: khung thông báo lấp đầy ô ===== */
+      #billItemsBox:not(:has(> .item-line)) {
+        flex: 1 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+      }
+
+      /* ===== Màu thẻ HĐ: lấy theo màu của Danh sách bàn ===== */
+      /* Đỏ: đang yêu cầu thu tiền mặt */
+      .bill-chip.billing-req {
+        background: #2e1b1d;
+        border: 1.5px solid var(--c-bill);
+        color: #ffb3ad;
+      }
+      .bill-chip.billing-req:not(.active):hover {
+        background: #331c1f;
+        border-color: var(--c-bill);
+        color: #ffffff;
+      }
+      .bill-chip.billing-req.active {
+        background: #3d2023;
+        border: 1.5px solid var(--c-bill);
+        color: #ffffff;
+        box-shadow: 0 0 0 2px rgba(231, 76, 60, 0.4);
+      }
+      .bill-chip.billing-req .bill-dot-req {
+        width: 8px;
+        height: 8px;
+        background: var(--c-bill);
+        animation: billDotPulse 2s ease-in-out infinite;
+      }
+      @keyframes billDotPulse {
+        0%,
+        100% {
+          box-shadow: 0 0 3px 1px rgba(231, 76, 60, 0.25);
+        }
+        50% {
+          box-shadow: 0 0 7px 5px rgba(231, 76, 60, 0.38);
+        }
+      }
+      /* Xanh lá: xong hết món, chưa yêu cầu thu tiền mặt */
+      .bill-chip.all-ready {
+        background: #152921;
+        border: 1.5px solid var(--green);
+        color: #9be0b9;
+      }
+      .bill-chip.all-ready:not(.active):hover {
+        background: #162d24;
+        border-color: var(--green);
+        color: #ffffff;
+      }
+      .bill-chip.all-ready.active {
+        background: #1a382b;
+        border: 1.5px solid var(--green);
+        color: #ffffff;
+        box-shadow: 0 0 0 2px rgba(39, 174, 96, 0.4);
+      }
+      /* Vàng: còn món chờ nấu / đang nấu */
+      .bill-chip:not(.billing-req):not(.all-ready) {
+        background: #2b2616;
+        border: 1.5px solid var(--c-occ);
+        color: #f2cf7a;
+      }
+      .bill-chip:not(.billing-req):not(.all-ready):not(.active):hover {
+        background: #312b17;
+        border-color: var(--c-occ);
+        color: #ffffff;
+      }
+      .bill-chip:not(.billing-req):not(.all-ready).active {
+        background: #3d3418;
+        border: 1.5px solid var(--c-occ);
+        color: #ffffff;
+        box-shadow: 0 0 0 2px rgba(205, 138, 0, 0.4);
+      }
     </style>
   </head>
   <body>
@@ -1145,84 +1355,89 @@
               </button>
             </div>
             <div id="billChips" class="bill-selector-row"></div>
-            <div id="billItemsBox" class="items-box">
-              <div style="color: #bdc3c7; font-size: 13px">
-                Chưa chọn bàn hoặc hóa đơn mở.
+            <div class="bill-body">
+              <div id="billItemsBox" class="items-box">
+                <div style="color: #bdc3c7; font-size: 13px">
+                  Chưa chọn bàn hoặc hóa đơn mở.
+                </div>
+              </div>
+
+              <div style="flex-shrink: 0">
+                <div
+                  style="
+                    display: grid;
+                    grid-template-columns: 1fr auto;
+                    gap: 8px;
+                    margin-bottom: 10px;
+                  "
+                >
+                  <input
+                    type="text"
+                    id="voucherInput"
+                    placeholder="Nhập mã Voucher (VD: VRES10)..."
+                    style="text-transform: uppercase"
+                    oninput="handleVoucherInputChange()"
+                    onblur="handleVoucherInputBlur()"
+                    onkeydown="if (event.key === 'Enter') applyVoucher();"
+                  />
+                  <button
+                    type="button"
+                    class="btn btn-secondary"
+                    onclick="applyVoucher()"
+                  >
+                    Áp mã
+                  </button>
+                </div>
+                <div id="voucherStatus" class="voucher-status"></div>
+
+                <div class="summary-box">
+                  <div class="sum-row">
+                    <span>Tạm tính</span>
+                    <strong id="sumSubtotal">0đ</strong>
+                  </div>
+                  <div class="sum-row">
+                    <span>Giảm giá (<span id="sumVoucherCode">-</span>)</span>
+                    <strong id="sumDiscount" style="color: #52be80">-0đ</strong>
+                  </div>
+                  <div class="sum-total">
+                    <span>Tổng thanh toán</span>
+                    <span id="sumFinal">0đ</span>
+                  </div>
+                </div>
+
+                <div style="margin-bottom: 10px">
+                  <label
+                    style="
+                      display: block;
+                      font-size: 12px;
+                      color: var(--text-muted);
+                      margin-bottom: 5px;
+                      font-weight: 700;
+                    "
+                    >Gmail nhận E-Receipt (không bắt buộc, dạng
+                    @gmail.com)</label
+                  >
+                  <input
+                    type="text"
+                    id="checkoutEmail"
+                    placeholder="khachhang@gmail.com"
+                    oninput="validateCheckoutEmailField(false)"
+                    onblur="validateCheckoutEmailField(true)"
+                  />
+                  <div
+                    id="checkoutEmailError"
+                    style="
+                      color: #e74c3c;
+                      font-size: 12px;
+                      margin-top: 5px;
+                      display: none;
+                    "
+                  ></div>
+                </div>
               </div>
             </div>
 
-            <div style="margin-top: auto; flex-shrink: 0">
-              <div
-                style="
-                  display: grid;
-                  grid-template-columns: 1fr auto;
-                  gap: 8px;
-                  margin-bottom: 10px;
-                "
-              >
-                <input
-                  type="text"
-                  id="voucherInput"
-                  placeholder="Nhập mã Voucher (VD: VRES10)..."
-                  style="text-transform: uppercase"
-                  oninput="handleVoucherInputChange()"
-                  onblur="handleVoucherInputBlur()"
-                  onkeydown="if (event.key === 'Enter') applyVoucher();"
-                />
-                <button
-                  type="button"
-                  class="btn btn-secondary"
-                  onclick="applyVoucher()"
-                >
-                  Áp mã
-                </button>
-              </div>
-              <div id="voucherStatus" class="voucher-status"></div>
-
-              <div class="summary-box">
-                <div class="sum-row">
-                  <span>Tạm tính</span>
-                  <strong id="sumSubtotal">0đ</strong>
-                </div>
-                <div class="sum-row">
-                  <span>Giảm giá (<span id="sumVoucherCode">-</span>)</span>
-                  <strong id="sumDiscount" style="color: #52be80">-0đ</strong>
-                </div>
-                <div class="sum-total">
-                  <span>Tổng thanh toán</span>
-                  <span id="sumFinal">0đ</span>
-                </div>
-              </div>
-
-              <div style="margin-bottom: 10px">
-                <label
-                  style="
-                    display: block;
-                    font-size: 12px;
-                    color: var(--text-muted);
-                    margin-bottom: 5px;
-                    font-weight: 700;
-                  "
-                  >Gmail nhận E-Receipt (không bắt buộc, dạng @gmail.com)</label
-                >
-                <input
-                  type="text"
-                  id="checkoutEmail"
-                  placeholder="khachhang@gmail.com"
-                  oninput="validateCheckoutEmailField(false)"
-                  onblur="validateCheckoutEmailField(true)"
-                />
-                <div
-                  id="checkoutEmailError"
-                  style="
-                    color: #e74c3c;
-                    font-size: 12px;
-                    margin-top: 5px;
-                    display: none;
-                  "
-                ></div>
-              </div>
-
+            <div class="pay-footer">
               <div
                 style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px"
               >
@@ -2666,9 +2881,16 @@
             ? filteredOpenBills
                 .map(({ bill: b, tag }) => {
                   const isActive = Number(b.id) === Number(selectedBillId);
-                  const isReq = isWaitingForBilling(table, b);
+                  // Còn món chờ nấu / đang nấu thì thẻ trở về màu thường
+                  const isReq =
+                    isWaitingForBilling(table, b) &&
+                    countUnreadyItems(b.items) === 0;
+                  const isDone =
+                    !isReq &&
+                    (b.items || []).length > 0 &&
+                    countUnreadyItems(b.items) === 0;
                   return `
-                  <button type="button" class="bill-chip ${isReq ? "billing-req" : ""} ${isActive ? "active" : ""}" onclick="pickBill(${b.id})">
+                  <button type="button" class="bill-chip ${isReq ? "billing-req" : isDone ? "all-ready" : ""} ${isActive ? "active" : ""}" onclick="pickBill(${b.id})">
                     ${isReq ? `<span class="bill-dot-req" title="Khách yêu cầu thu tiền mặt"></span>` : ""}HĐ #${b.id} ${tag} - ${fmtMoney(b.final_amount)}
                   </button>
                 `;
@@ -2783,9 +3005,14 @@
       }
 
       function handleVoucherInputBlur() {
-        const typed = String(
-          document.getElementById("voucherInput")?.value || "",
-        ).trim();
+        const inputEl = document.getElementById("voucherInput");
+        if (inputEl) {
+          const noSpaces = String(inputEl.value || "")
+            .replace(/\s+/g, "")
+            .toUpperCase();
+          if (inputEl.value !== noSpaces) inputEl.value = noSpaces;
+        }
+        const typed = String(inputEl?.value || "");
         if (!typed && voucherEmptyPromptShown) {
           voucherEmptyPromptShown = false;
           setVoucherStatus("", "");
@@ -2793,10 +3020,15 @@
       }
 
       function handleVoucherInputChange() {
-        const typed = String(
-          document.getElementById("voucherInput")?.value || "",
-        )
-          .trim()
+        const inputEl = document.getElementById("voucherInput");
+        if (inputEl) {
+          const noSpaces = String(inputEl.value || "")
+            .replace(/\s+/g, "")
+            .toUpperCase();
+          if (inputEl.value !== noSpaces) inputEl.value = noSpaces;
+        }
+        const typed = String(inputEl?.value || "")
+          .replace(/\s+/g, "")
           .toUpperCase();
         const bill = getCurrentOpenBillObject();
         const billKey = selectedBillId ? String(Number(selectedBillId)) : "";
@@ -2903,8 +3135,11 @@
       async function applyVoucher() {
         const inputEl = document.getElementById("voucherInput");
         const code = String(inputEl?.value || "")
-          .trim()
+          .replace(/\s+/g, "")
           .toUpperCase();
+        if (inputEl && inputEl.value !== code) {
+          inputEl.value = code;
+        }
         if (!code) {
           voucherLockedErrorCode = "";
           voucherEmptyPromptShown = true;
