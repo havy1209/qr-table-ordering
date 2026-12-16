@@ -1121,6 +1121,103 @@
           padding: 10px;
         }
       }
+      /* Thanh kéo nhỏ giống thu ngân */
+      ::-webkit-scrollbar {
+        width: 9px;
+        height: 9px;
+      }
+      ::-webkit-scrollbar-track {
+        background: var(--bg-body);
+        border-radius: 999px;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 999px;
+        border: 1px solid transparent;
+        background-clip: padding-box;
+      }
+      ::-webkit-scrollbar-button:single-button:vertical {
+        display: block;
+        height: 10px;
+        background: no-repeat center / 9px 9px;
+      }
+      ::-webkit-scrollbar-button:single-button:vertical:decrement {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 2 9 8H1z' fill='%23bdc3c7'/%3E%3C/svg%3E");
+      }
+      ::-webkit-scrollbar-button:single-button:vertical:increment {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 8 1 2h8z' fill='%23bdc3c7'/%3E%3C/svg%3E");
+      }
+      @supports not selector(::-webkit-scrollbar) {
+        * {
+          scrollbar-width: thin;
+          scrollbar-color: var(--border) transparent;
+        }
+      }
+      /* Cặp nút đổi vị trí danh mục */
+      .cat-move {
+        display: inline-flex;
+        vertical-align: middle;
+        margin-right: 8px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface-elevated);
+      }
+      .cat-move button {
+        width: 32px;
+        height: 30px;
+        padding: 0;
+        border: none;
+        background: transparent;
+        color: var(--text-main);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .cat-move button + button {
+        border-left: 1px solid var(--border);
+      }
+      .cat-move button:hover:not(:disabled) {
+        background: var(--blue);
+      }
+      .cat-move button:disabled {
+        opacity: 0.25;
+        cursor: default;
+      }
+      .cat-head {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+      .cat-head span {
+        text-align: center;
+      }
+      .cat-head span:first-child {
+        width: 66px;
+      }
+      .cat-head span:last-child,
+      .cat-del {
+        width: 52px;
+        justify-content: center;
+        text-align: center;
+      }
+      /* Danh sách thực đơn: không rớt chữ, chỉ mô tả được xuống dòng */
+      table:has(#menuItemsBody) th,
+      #menuItemsBody td,
+      #menuItemsBody .badge {
+        white-space: nowrap;
+      }
+      #menuItemsBody td:first-child {
+        white-space: normal;
+        min-width: 240px;
+      }
+      #menuItemsBody td:first-child strong {
+        display: block;
+      }
+      #menuItemsBody img {
+        flex-shrink: 0;
+      }
     </style>
   </head>
   <body>
@@ -1139,12 +1236,57 @@
         </div>
         <div class="form-group">
           <label>Mật khẩu</label>
-          <input
-            type="password"
-            id="loginPassword"
-            value="123456"
-            placeholder="Nhập mật khẩu..."
-          />
+          <div style="position: relative">
+            <input
+              type="password"
+              id="loginPassword"
+              value="123456"
+              style="padding-right: 40px; width: 100%"
+              placeholder="Nhập mật khẩu..."
+            />
+            <button
+              type="button"
+              id="toggleAdminPwBtn"
+              class="pwd-toggle-btn"
+              aria-label="Hiện mật khẩu"
+              title="Hiện/ẩn mật khẩu"
+              onclick="toggleAdminPassword()"
+            >
+              <svg
+                id="adminEyeShow"
+                xmlns="http://www.w3.org/2000/svg"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              <svg
+                id="adminEyeHide"
+                xmlns="http://www.w3.org/2000/svg"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                style="display: none"
+              >
+                <path
+                  d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"
+                />
+                <line x1="1" y1="1" x2="23" y2="23" />
+              </svg>
+            </button>
+          </div>
         </div>
         <div
           id="loginError"
@@ -1352,7 +1494,11 @@
                   <thead>
                     <tr>
                       <th>Tên danh mục</th>
-                      <th style="width: 70px; text-align: right">Xóa</th>
+                      <th style="width: 150px">
+                        <div class="cat-head">
+                          <span>Vị trí</span><span>Xóa</span>
+                        </div>
+                      </th>
                     </tr>
                   </thead>
                   <tbody id="categoriesBody"></tbody>
@@ -2430,6 +2576,7 @@
             "bill:updated",
             "bill:split",
             "payment:success",
+            "payment:cash_requested",
             "menu:updated",
             "menu:availability_changed",
             "voucher:updated",
@@ -2632,29 +2779,67 @@
         }
       }
 
+      let dragCatIndex = null;
+
+      async function moveCategory(from, to) {
+        if (
+          from === null ||
+          from === to ||
+          !allCategories[from] ||
+          !allCategories[to]
+        )
+          return;
+        const [moved] = allCategories.splice(from, 1);
+        allCategories.splice(to, 0, moved);
+        renderCategories();
+        try {
+          await apiFetch("/api/menu/categories/reorder", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ids: allCategories.map((c) => c.id) }),
+          });
+        } catch (err) {
+          alert("Không lưu được thứ tự: " + err.message);
+        }
+        loadCategoriesAndMenu();
+      }
+
       function renderCategories() {
         const tbody = document.getElementById("categoriesBody");
-        tbody.innerHTML = allCategories
+        const catRowsHtml = allCategories
           .map(
-            (c) => `
-        <tr>
-          <td>${c.name}</td>
-          <td style="text-align:right;">
-            <button class="btn btn-danger btn-sm" onclick="deleteCategory(${c.id})">Xóa</button>
+            (c, i) => `
+        <tr draggable="true" style="cursor:grab" title="Kéo để đổi vị trí"
+          ondragstart="dragCatIndex = ${i}; event.dataTransfer.setData('text/plain', '${i}')"
+          ondragover="event.preventDefault()"
+          ondrop="event.preventDefault(); moveCategory(dragCatIndex, ${i})"
+          ondragend="dragCatIndex = null">
+          <td>☰ ${c.name}</td>
+          <td style="text-align:right; white-space:nowrap;">
+            <span class="cat-move">
+              <button type="button" title="Lên" aria-label="Lên" ${i === 0 ? "disabled" : ""} onclick="moveCategory(${i}, ${i - 1})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg></button>
+              <button type="button" title="Xuống" aria-label="Xuống" ${i === allCategories.length - 1 ? "disabled" : ""} onclick="moveCategory(${i}, ${i + 1})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+            </span>
+            <button class="btn btn-danger btn-sm cat-del" onclick="deleteCategory(${c.id})">Xóa</button>
           </td>
         </tr>
       `,
           )
           .join("");
+        patchRows(tbody, catRowsHtml);
 
         const filterSel = document.getElementById("filterCatSelect");
         const itemSel = document.getElementById("itemCategory");
         const opts = allCategories
           .map((c) => `<option value="${c.id}">${c.name}</option>`)
           .join("");
-        filterSel.innerHTML =
-          '<option value="">Tất cả danh mục</option>' + opts;
-        itemSel.innerHTML = opts;
+        // Không vẽ lại ô chọn nếu danh mục không đổi (tránh đang mở bị đóng)
+        if (filterSel.dataset.opts !== opts) {
+          filterSel.dataset.opts = opts;
+          filterSel.innerHTML =
+            '<option value="">Tất cả danh mục</option>' + opts;
+          itemSel.innerHTML = opts;
+        }
       }
 
       async function createCategory() {
@@ -2703,6 +2888,21 @@
         }
       }
 
+      // Chỉ thay những dòng thật sự đổi để cập nhật ngầm không bị giật
+      function patchRows(tbody, html) {
+        const temp = document.createElement("tbody");
+        temp.innerHTML = html.trim();
+        const rows = Array.from(temp.children);
+        rows.forEach((row, i) => {
+          const current = tbody.children[i];
+          if (!current) tbody.appendChild(row);
+          else if (current.outerHTML !== row.outerHTML)
+            tbody.replaceChild(row, current);
+        });
+        while (tbody.children.length > rows.length)
+          tbody.lastElementChild.remove();
+      }
+
       function renderMenuTable() {
         const keywordNorm = removeVietnameseDiacritics(
           document.getElementById("searchMenuInput").value,
@@ -2727,7 +2927,7 @@
           return;
         }
 
-        tbody.innerHTML = filtered
+        const rowsHtml = filtered
           .map((item) => {
             return `
           <tr>
@@ -2761,6 +2961,7 @@
         `;
           })
           .join("");
+        patchRows(tbody, rowsHtml);
       }
 
       function updateImagePreview(url) {
@@ -2941,11 +3142,32 @@
       async function loadTables() {
         try {
           const res = await apiFetch("/api/table");
-          allTables = Array.isArray(res) ? res : res.tables || [];
+          allTables = (Array.isArray(res) ? res : res.tables || []).map(
+            (t) => ({
+              ...t,
+              status: getTableDisplayStatus(t),
+            }),
+          );
           renderFloorMap();
         } catch (err) {
           console.error(err);
         }
+      }
+
+      // Cùng quy tắc với POS: có hd đã gọi tính tiền và xong hết món -> BILLING
+      function getTableDisplayStatus(t) {
+        if (!t || t.status === "EMPTY") return "EMPTY";
+        const waiting = (t.bills || []).some(
+          (b) =>
+            !b.is_paid &&
+            String(b.payment_method || "").toUpperCase() === "CASH" &&
+            (b.items || []).every((it) =>
+              ["READY", "COMPLETED", "DONE", "SERVED"].includes(
+                String(it.status || "").toUpperCase(),
+              ),
+            ),
+        );
+        return waiting ? "BILLING" : "OCCUPIED";
       }
 
       function setZoneFilter(zone) {
@@ -3014,7 +3236,7 @@
                       const statusText = isBilling
                         ? "Chờ tính tiền"
                         : isOccupied
-                          ? "Có khách"
+                          ? "Đang phục vụ"
                           : "Trống";
 
                       const displayName = t.table_number || t.table_name;
@@ -4208,6 +4430,23 @@
 
       if (authToken) {
         showApp();
+      }
+
+      function toggleAdminPassword() {
+        const pwInput = document.getElementById("loginPassword");
+        const btn = document.getElementById("toggleAdminPwBtn");
+        const iconShow = document.getElementById("adminEyeShow");
+        const iconHide = document.getElementById("adminEyeHide");
+        if (!pwInput) return;
+        const isHidden = pwInput.type === "password";
+        pwInput.type = isHidden ? "text" : "password";
+        if (btn)
+          btn.setAttribute(
+            "aria-label",
+            isHidden ? "Ẩn mật khẩu" : "Hiện mật khẩu",
+          );
+        if (iconShow) iconShow.style.display = isHidden ? "none" : "block";
+        if (iconHide) iconHide.style.display = isHidden ? "block" : "none";
       }
     </script>
   </body>

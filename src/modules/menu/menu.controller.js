@@ -38,6 +38,16 @@ async function ensureMenuSchema() {
         "ALTER TABLE menu_items ADD COLUMN menu_tag VARCHAR(20) NOT NULL DEFAULT 'NONE'",
       );
     }
+
+    // Cột lưu thứ tự danh mục
+    const [sortCols] = await pool.query(
+      "SHOW COLUMNS FROM categories LIKE 'sort_order'",
+    );
+    if (sortCols.length === 0) {
+      await pool.query(
+        "ALTER TABLE categories ADD COLUMN sort_order INT NOT NULL DEFAULT 0",
+      );
+    }
   } catch (err) {
     console.warn("Kiểm tra schema menu_items:", err.message);
   }
@@ -96,7 +106,7 @@ router.get("/", async (req, res) => {
   const { category_id, search, tag } = req.query;
   try {
     const [categories] = await pool.query(
-      "SELECT * FROM categories ORDER BY id ASC",
+      "SELECT * FROM categories ORDER BY sort_order ASC, id ASC",
     );
 
     const [soldRows] = await pool
@@ -219,7 +229,7 @@ router.post(
     }
     try {
       const [result] = await pool.query(
-        "INSERT INTO categories (name) VALUES (?)",
+        "INSERT INTO categories (name, sort_order) SELECT ?, COALESCE(MAX(sort_order), 0) + 1 FROM categories",
         [name.trim()],
       );
       res.json({
@@ -229,6 +239,39 @@ router.post(
       });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+    }
+  },
+);
+
+// Đổi vị trí danh mục (phải đặt trước /categories/:id)
+router.put(
+  "/categories/reorder",
+  verifyJWT,
+  authorizeRoles("ADMIN"),
+  async (req, res) => {
+    const ids = Array.isArray(req.body.ids) ? req.body.ids.map(Number) : [];
+    if (ids.length === 0 || ids.some((id) => !Number.isInteger(id))) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Danh sách danh mục không hợp lệ!" });
+    }
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      for (const [index, id] of ids.entries()) {
+        await conn.query("UPDATE categories SET sort_order = ? WHERE id = ?", [
+          index + 1,
+          id,
+        ]);
+      }
+      await conn.commit();
+      getIO().emit("menu:updated", { action: "REORDER_CATEGORIES" });
+      res.json({ success: true, message: "Đã lưu thứ tự danh mục!" });
+    } catch (err) {
+      await conn.rollback();
+      res.status(500).json({ success: false, message: err.message });
+    } finally {
+      conn.release();
     }
   },
 );

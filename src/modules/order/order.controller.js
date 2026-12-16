@@ -71,7 +71,7 @@ async function createOrderHandler(req, res) {
 
   try {
     const [existingBills] = await pool.query(
-      "SELECT id FROM bills_payments WHERE table_id = ? AND is_paid = FALSE ORDER BY id ASC LIMIT 1",
+      "SELECT id FROM bills_payments WHERE table_id = ? AND is_paid = FALSE ORDER BY merge_rank ASC, id ASC LIMIT 1",
       [table_id],
     );
 
@@ -80,7 +80,7 @@ async function createOrderHandler(req, res) {
       billId = existingBills[0].id;
     } else {
       const [billResult] = await pool.query(
-        "INSERT INTO bills_payments (table_id, subtotal, discount_amount, final_amount, is_paid) VALUES (?, 0, 0, 0, FALSE)",
+        "INSERT INTO bills_payments (table_id, subtotal, discount_amount, final_amount, is_paid, payment_method) VALUES (?, 0, 0, 0, FALSE, NULL)",
         [table_id],
       );
       billId = billResult.insertId;

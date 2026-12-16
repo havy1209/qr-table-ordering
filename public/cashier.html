@@ -1976,31 +1976,11 @@
       }
 
       function isWaitingForBilling(table, bill) {
-        const billStatus = String(bill?.status || "").toUpperCase();
-        const explicitBillFlag =
-          billStatus === "BILLING" ||
-          Boolean(bill?.is_billing) ||
-          Boolean(bill?.request_payment) ||
-          Boolean(bill?.payment_requested);
-        if (explicitBillFlag) return true;
-
-        const billIdNum = Number(bill?.id || 0);
-        if (!billIdNum) return false;
-
-        if (cashRequestedBillIds.has(billIdNum)) {
-          return true;
-        }
-
-        const parentId = Number(splitChildToParentMap[String(billIdNum)] || 0);
-        if (
-          parentId &&
-          cashRequestedBillIds.has(parentId) &&
-          parentId !== billIdNum
-        ) {
-          return false;
-        }
-
-        return false;
+        // Server là nguồn chính: /request-cash ghi payment_method = CASH vào bill
+        return (
+          !bill?.is_paid &&
+          String(bill?.payment_method || "").toUpperCase() === "CASH"
+        );
       }
 
       function fmtMoney(v) {
@@ -2655,8 +2635,9 @@
         listEl.innerHTML = filtered
           .map((t) => {
             const unpaidBills = (t.bills || []).filter((b) => !b.is_paid);
-            const hasActiveCashReq = unpaidBills.some((b) =>
-              isWaitingForBilling(t, b),
+            const hasActiveCashReq = unpaidBills.some(
+              (b) =>
+                isWaitingForBilling(t, b) && countUnreadyItems(b.items) === 0,
             );
             let st = t.status || "EMPTY";
             if (st === "BILLING" && !hasActiveCashReq) {

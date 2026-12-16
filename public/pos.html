@@ -996,6 +996,103 @@
         background: #475569;
         color: #ffffff;
       }
+      .password-input-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+      .password-input-wrap input {
+        padding-right: 40px;
+      }
+      .toggle-pw-btn {
+        position: absolute;
+        right: 10px;
+        background: transparent;
+        border: none;
+        color: var(--text-muted);
+        cursor: pointer;
+        padding: 4px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: 0.15s;
+      }
+      .toggle-pw-btn:hover {
+        color: #ffffff;
+      }
+      .password-input-wrap input {
+        width: 100%;
+      }
+      :is(
+        .main-area,
+        .panel-bill-scroll,
+        .chat-messages,
+        .bill-selector-row
+      )::-webkit-scrollbar {
+        width: 9px;
+      }
+      :is(
+        .main-area,
+        .panel-bill-scroll,
+        .chat-messages,
+        .bill-selector-row
+      )::-webkit-scrollbar-track {
+        background: rgba(93, 173, 226, 0.1);
+        border-radius: 999px;
+      }
+      :is(
+        .main-area,
+        .panel-bill-scroll,
+        .chat-messages,
+        .bill-selector-row
+      )::-webkit-scrollbar-thumb {
+        background: #5dade2;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        background-clip: padding-box;
+      }
+      :is(
+          .main-area,
+          .panel-bill-scroll,
+          .chat-messages,
+          .bill-selector-row
+        )::-webkit-scrollbar-button:single-button {
+        display: block;
+        width: 9px;
+        height: 10px;
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: 9px 9px;
+      }
+      :is(
+          .main-area,
+          .panel-bill-scroll,
+          .chat-messages,
+          .bill-selector-row
+        )::-webkit-scrollbar-button:single-button:vertical:decrement {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 2 9 8H1z' fill='%235dade2'/%3E%3C/svg%3E");
+      }
+      :is(
+          .main-area,
+          .panel-bill-scroll,
+          .chat-messages,
+          .bill-selector-row
+        )::-webkit-scrollbar-button:single-button:vertical:increment {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 8 1 2h8z' fill='%235dade2'/%3E%3C/svg%3E");
+      }
+      /* Firefox */
+      @supports not selector(::-webkit-scrollbar) {
+        .main-area,
+        .panel-bill-scroll,
+        .chat-messages,
+        .bill-selector-row {
+          scrollbar-width: thin;
+          scrollbar-color: #5dade2 transparent;
+        }
+      }
+      .bill-selector-row::-webkit-scrollbar {
+        height: 9px;
+      }
     </style>
   </head>
   <body>
@@ -1088,11 +1185,55 @@
         </div>
         <div class="login-field">
           <label>Mật khẩu</label>
-          <input
-            id="posPassword"
-            type="password"
-            placeholder="Nhập mật khẩu..."
-          />
+          <div class="password-input-wrap">
+            <input
+              id="posPassword"
+              type="password"
+              placeholder="Nhập mật khẩu..."
+            />
+            <button
+              type="button"
+              id="togglePosPwBtn"
+              class="toggle-pw-btn"
+              aria-label="Hiện mật khẩu"
+              title="Hiện/ẩn mật khẩu"
+              onclick="togglePosPassword()"
+            >
+              <svg
+                id="posEyeShow"
+                xmlns="http://www.w3.org/2000/svg"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              <svg
+                id="posEyeHide"
+                xmlns="http://www.w3.org/2000/svg"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                style="display: none"
+              >
+                <path
+                  d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"
+                />
+                <line x1="1" y1="1" x2="23" y2="23" />
+              </svg>
+            </button>
+          </div>
         </div>
         <div id="posLoginError" class="login-error"></div>
         <button
@@ -1420,20 +1561,11 @@
       }
 
       function isBillWaitingCash(table, bill, idx, bills) {
-        const st = String(bill?.status || "").toUpperCase();
-        if (
-          st === "BILLING" ||
-          bill?.is_billing ||
-          bill?.request_payment ||
-          bill?.payment_requested
-        ) {
-          return true;
-        }
-        const idNum = Number(bill?.id ?? bill?.bill_id ?? 0);
-        if (idNum && posCashRequestedBillIds.has(idNum)) return true;
-        // Không dùng table.status === "BILLING" của server để suy ra (dễ bị kẹt,
-        // thu ngân cũng bỏ qua trạng thái này) -> chỉ tính theo từng hóa đơn
-        return false;
+        // Server là nguồn chính: /request-cash ghi payment_method = CASH vào bill
+        return (
+          !bill?.is_paid &&
+          String(bill?.payment_method || "").toUpperCase() === "CASH"
+        );
       }
 
       // Trạng thái hiển thị của bàn: còn ít nhất 1 hóa đơn chờ thu tiền -> BILLING,
@@ -1441,8 +1573,12 @@
       function getTableDisplayStatus(t) {
         if (!t || t.status === "EMPTY") return "EMPTY";
         const bills = t.bills || [];
-        const anyWaiting = bills.some((b, i) =>
-          isBillWaitingCash(t, b, i, bills),
+        const anyWaiting = bills.some(
+          (b, i) =>
+            isBillWaitingCash(t, b, i, bills) &&
+            (b.items || []).every(
+              (it) => normalizePosItemStatus(it.status).key === "READY",
+            ),
         );
         return anyWaiting ? "BILLING" : "OCCUPIED";
       }
@@ -1816,10 +1952,11 @@
             );
             const opts = zTables
               .map((t) => {
+                const dispStatus = getTableDisplayStatus(t);
                 const statusLabel =
-                  t.status === "EMPTY"
+                  dispStatus === "EMPTY"
                     ? "Trống"
-                    : t.status === "BILLING"
+                    : dispStatus === "BILLING"
                       ? "Chờ tính tiền"
                       : "Đang phục vụ";
                 return `<option value="${t.id}">${t.table_number} (${statusLabel})</option>`;
@@ -2667,6 +2804,23 @@
       }
 
       applyPosAuthView(getSavedPosSession());
+
+      function togglePosPassword() {
+        const pwInput = document.getElementById("posPassword");
+        const btn = document.getElementById("togglePosPwBtn");
+        const iconShow = document.getElementById("posEyeShow");
+        const iconHide = document.getElementById("posEyeHide");
+        if (!pwInput) return;
+        const isHidden = pwInput.type === "password";
+        pwInput.type = isHidden ? "text" : "password";
+        if (btn)
+          btn.setAttribute(
+            "aria-label",
+            isHidden ? "Ẩn mật khẩu" : "Hiện mật khẩu",
+          );
+        if (iconShow) iconShow.style.display = isHidden ? "none" : "block";
+        if (iconHide) iconHide.style.display = isHidden ? "block" : "none";
+      }
     </script>
   </body>
 </html>

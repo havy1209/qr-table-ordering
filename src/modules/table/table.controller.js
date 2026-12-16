@@ -32,7 +32,7 @@ router.get("/", async (req, res) => {
       "SELECT * FROM tables ORDER BY zone ASC, table_number ASC",
     );
     const [bills] = await pool.query(
-      "SELECT * FROM bills_payments WHERE is_paid = FALSE ORDER BY id ASC",
+      "SELECT * FROM bills_payments WHERE is_paid = FALSE ORDER BY merge_rank ASC, id ASC",
     );
     const [items] = await pool.query(`
       SELECT o.*, m.name, m.price
@@ -88,7 +88,7 @@ router.get("/:id/session", async (req, res) => {
     }
 
     const [bills] = await pool.query(
-      "SELECT * FROM bills_payments WHERE table_id = ? AND is_paid = FALSE ORDER BY id ASC",
+      "SELECT * FROM bills_payments WHERE table_id = ? AND is_paid = FALSE ORDER BY merge_rank ASC, id ASC",
       [table.id],
     );
 
@@ -170,7 +170,7 @@ router.get("/:id", async (req, res) => {
     }
 
     const [bills] = await pool.query(
-      "SELECT * FROM bills_payments WHERE table_id = ? AND is_paid = FALSE ORDER BY id ASC",
+      "SELECT * FROM bills_payments WHERE table_id = ? AND is_paid = FALSE ORDER BY merge_rank ASC, id ASC",
       [id],
     );
 
@@ -339,7 +339,7 @@ router.post("/merge", async (req, res) => {
     await conn.beginTransaction();
 
     const [srcBills] = await conn.query(
-      "SELECT * FROM bills_payments WHERE table_id = ? AND (is_paid = FALSE OR is_paid = 0) ORDER BY id ASC",
+      "SELECT * FROM bills_payments WHERE table_id = ? AND (is_paid = FALSE OR is_paid = 0) ORDER BY merge_rank ASC, id ASC",
       [source_table_id],
     );
     if (srcBills.length === 0) {
@@ -352,6 +352,18 @@ router.post("/merge", async (req, res) => {
 
     if (normalizedMode === "SEPARATE") {
       const srcBillIds = srcBills.map((b) => b.id);
+
+      // Bàn đích đã có hóa đơn: hd chuyển đến xếp sau, hd gốc bàn đích vẫn là gốc
+      const [[tgtRank]] = await conn.query(
+        "SELECT MAX(merge_rank) AS max_rank FROM bills_payments WHERE table_id = ? AND (is_paid = FALSE OR is_paid = 0)",
+        [target_table_id],
+      );
+      if (tgtRank.max_rank !== null) {
+        await conn.query(
+          "UPDATE bills_payments SET merge_rank = merge_rank + ? WHERE id IN (?)",
+          [Number(tgtRank.max_rank) + 1, srcBillIds],
+        );
+      }
       await conn.query(
         "UPDATE bills_payments SET table_id = ? WHERE id IN (?)",
         [target_table_id, srcBillIds],
@@ -362,7 +374,7 @@ router.post("/merge", async (req, res) => {
       );
 
       const [allTargetBills] = await conn.query(
-        "SELECT id FROM bills_payments WHERE table_id = ? AND (is_paid = FALSE OR is_paid = 0) ORDER BY id ASC",
+        "SELECT id FROM bills_payments WHERE table_id = ? AND (is_paid = FALSE OR is_paid = 0) ORDER BY merge_rank ASC, id ASC",
         [target_table_id],
       );
       for (const b of allTargetBills) {
@@ -371,7 +383,7 @@ router.post("/merge", async (req, res) => {
       }
     } else {
       let [tgtBills] = await conn.query(
-        "SELECT * FROM bills_payments WHERE table_id = ? AND (is_paid = FALSE OR is_paid = 0) ORDER BY id ASC LIMIT 1",
+        "SELECT * FROM bills_payments WHERE table_id = ? AND (is_paid = FALSE OR is_paid = 0) ORDER BY merge_rank ASC, id ASC LIMIT 1",
         [target_table_id],
       );
       let tgtBillId;
@@ -379,10 +391,22 @@ router.post("/merge", async (req, res) => {
         tgtBillId = tgtBills[0].id;
       } else {
         const [ins] = await conn.query(
-          "INSERT INTO bills_payments (table_id, subtotal, discount_amount, final_amount, is_paid) VALUES (?, 0, 0, 0, FALSE)",
+          "INSERT INTO bills_payments (table_id, subtotal, discount_amount, final_amount, is_paid, payment_method) VALUES (?, 0, 0, 0, FALSE, NULL)",
           [target_table_id],
         );
         tgtBillId = ins.insertId;
+      }
+
+      // Gộp: có bill đã gọi tính tiền thì bill còn lại giữ đánh dấu
+      if (
+        srcBills.some(
+          (b) => String(b.payment_method || "").toUpperCase() === "CASH",
+        )
+      ) {
+        await conn.query(
+          "UPDATE bills_payments SET payment_method = 'CASH' WHERE id = ?",
+          [tgtBillId],
+        );
       }
 
       for (const srcBill of srcBills) {
@@ -536,10 +560,27 @@ router.post("/split-bill", async (req, res) => {
     }
 
     const [newBillRes] = await conn.query(
-      "INSERT INTO bills_payments (table_id, subtotal, discount_amount, final_amount, is_paid) VALUES (?, ?, 0, ?, FALSE)",
+      "INSERT INTO bills_payments (table_id, subtotal, discount_amount, final_amount, is_paid, payment_method) VALUES (?, ?, 0, ?, FALSE, NULL)",
       [table_id, splitAmount, splitAmount],
     );
     const newBillId = newBillRes.insertId;
+
+    // HD gốc đã gọi tính tiền + món tách đã xong hết -> HD mới cũng chờ tính tiền (đỏ).
+    // Còn món chờ nấu / đang nấu thì HD mới không đánh dấu (vàng -> xanh).
+    const allSplitReady = validatedSplits.every(({ dbItem }) =>
+      ["READY", "COMPLETED", "DONE", "SERVED"].includes(
+        String(dbItem.status || "").toUpperCase(),
+      ),
+    );
+    if (
+      String(oldBill.payment_method || "").toUpperCase() === "CASH" &&
+      allSplitReady
+    ) {
+      await conn.query(
+        "UPDATE bills_payments SET payment_method = 'CASH' WHERE id = ?",
+        [newBillId],
+      );
+    }
 
     for (const { dbItem, qtyToMove } of validatedSplits) {
       if (qtyToMove === Number(dbItem.quantity)) {
@@ -626,7 +667,7 @@ router.post("/merge-bills", async (req, res) => {
     await conn.beginTransaction();
 
     const [bills] = await conn.query(
-      "SELECT * FROM bills_payments WHERE table_id = ? AND id IN (?) AND (is_paid = FALSE OR is_paid = 0) ORDER BY id ASC",
+      "SELECT * FROM bills_payments WHERE table_id = ? AND id IN (?) AND (is_paid = FALSE OR is_paid = 0) ORDER BY merge_rank ASC, id ASC",
       [table_id, uniqueIds],
     );
 
@@ -649,6 +690,15 @@ router.post("/merge-bills", async (req, res) => {
     await conn.query("DELETE FROM bills_payments WHERE id IN (?)", [
       secondaryBillIds,
     ]);
+
+    if (
+      bills.some((b) => String(b.payment_method || "").toUpperCase() === "CASH")
+    ) {
+      await conn.query(
+        "UPDATE bills_payments SET payment_method = 'CASH' WHERE id = ?",
+        [primaryBillId],
+      );
+    }
 
     await mergeDuplicateItemsInBill(conn, primaryBillId);
     await recalculateBillTotals(conn, primaryBillId);
@@ -697,7 +747,7 @@ router.post("/transfer", async (req, res) => {
     await conn.beginTransaction();
 
     const [srcBills] = await conn.query(
-      "SELECT id FROM bills_payments WHERE table_id = ? AND is_paid = FALSE ORDER BY id ASC",
+      "SELECT id FROM bills_payments WHERE table_id = ? AND is_paid = FALSE ORDER BY merge_rank ASC, id ASC",
       [source_table_id],
     );
     if (srcBills.length === 0) {
