@@ -5229,6 +5229,7 @@
         urlParams.get("table") ||
         "";
       const urlToken = urlParams.get("token") || "";
+      const urlShortToken = (urlParams.get("t") || "").trim();
       let qrToken = urlToken;
       let hasScannedTable = Boolean(rawParamId);
 
@@ -7925,29 +7926,6 @@
             `;
           })
           .join("");
-
-        savedNotes.forEach((val, id) => {
-          const inp = document.getElementById(id);
-          if (inp && !inp.disabled) inp.value = val;
-        });
-        savedQtys.forEach((val, id) => {
-          const sp = document.getElementById(id);
-          if (sp) sp.innerText = val;
-        });
-        if (dishesBox && savedScrollTop > 0) {
-          dishesBox.scrollTop = savedScrollTop;
-        }
-        if (focusedId) {
-          const reFocused = document.getElementById(focusedId);
-          if (reFocused && !reFocused.disabled) {
-            reFocused.focus({ preventScroll: true });
-            if (selStart !== null && selEnd !== null) {
-              try {
-                reFocused.setSelectionRange(selStart, selEnd);
-              } catch (_) {}
-            }
-          }
-        }
       }
 
       async function loadAllTablesForPicker() {
@@ -8028,6 +8006,47 @@
             4500,
           );
           return;
+        }
+
+        // Chỉ cho vào bàn khi link QR đúng (?t=8 ký tự cuối của mã QR hiện tại)
+        const fullServerToken = String(matched.qr_token || "").trim();
+        const verifyKey = `vres_qr_verified_${normalizeShortCode(matched.table_number)}`;
+        let storedVerified = "";
+        try {
+          storedVerified = sessionStorage.getItem(verifyKey) || "";
+        } catch (e) {}
+        const isQrLinkValid =
+          !fullServerToken ||
+          (urlShortToken && fullServerToken.slice(-8) === urlShortToken) ||
+          (urlToken && urlToken === fullServerToken) ||
+          storedVerified === fullServerToken;
+
+        if (!isQrLinkValid) {
+          hasScannedTable = false;
+          tableId = "";
+          currentTableCode = "";
+          currentViewMode = "picker";
+          document.body.classList.remove("lock-desktop-scroll");
+          syncRouteUrl("/diner.html");
+          document
+            .getElementById("tablePickerScreen")
+            .classList.remove("hidden");
+          joinPickerRooms();
+          renderTablePicker();
+          loadMenu();
+          showToast(
+            "⚠️ Link không hợp lệ hoặc mã QR đã đổi. Vui lòng quét lại mã QR đặt tại bàn!",
+            "Không hợp lệ",
+            false,
+            "Sơ đồ bàn",
+            5000,
+          );
+          return;
+        }
+        if (fullServerToken) {
+          try {
+            sessionStorage.setItem(verifyKey, fullServerToken);
+          } catch (e) {}
         }
 
         tableId = matched.id;
@@ -9225,6 +9244,29 @@
             `;
           })
           .join("");
+
+        savedNotes.forEach((val, id) => {
+          const inp = document.getElementById(id);
+          if (inp && !inp.disabled) inp.value = val;
+        });
+        savedQtys.forEach((val, id) => {
+          const sp = document.getElementById(id);
+          if (sp) sp.innerText = val;
+        });
+        if (dishesBox && savedScrollTop > 0) {
+          dishesBox.scrollTop = savedScrollTop;
+        }
+        if (focusedId) {
+          const reFocused = document.getElementById(focusedId);
+          if (reFocused && !reFocused.disabled) {
+            reFocused.focus({ preventScroll: true });
+            if (selStart !== null && selEnd !== null) {
+              try {
+                reFocused.setSelectionRange(selStart, selEnd);
+              } catch (_) {}
+            }
+          }
+        }
       }
 
       function handleSearch() {

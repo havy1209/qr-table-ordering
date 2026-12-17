@@ -562,6 +562,60 @@
       }
 
       /* ===== MODAL ===== */
+
+      .admin-qr-card-clean {
+        background: #ffffff;
+        color: #0f172a;
+        border-radius: 14px;
+        padding: 16px;
+        text-align: center;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        max-width: 260px;
+        margin: 10px auto 12px;
+      }
+      .admin-qr-card-clean .qr-table-name {
+        font-size: 18px;
+        font-weight: 800;
+        color: #0f172a;
+      }
+      .admin-qr-card-clean .qr-zone-label {
+        font-size: 12px;
+        color: #64748b;
+        font-weight: 600;
+      }
+      .admin-qr-card-clean .qr-img-box {
+        width: 170px;
+        height: 170px;
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+        padding: 6px;
+        background: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .admin-qr-card-clean .qr-img-box img,
+      .admin-qr-card-clean .qr-img-box canvas {
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: contain;
+        display: block;
+      }
+      .admin-qr-card-clean .qr-link-text {
+        font-size: 11px;
+        color: #475569;
+        word-break: break-all;
+        background: #f8fafc;
+        padding: 6px 8px;
+        border-radius: 8px;
+        width: 100%;
+        border: 1px solid #e2e8f0;
+      }
+
       .modal-backdrop {
         position: fixed;
         inset: 0;
@@ -1275,6 +1329,33 @@
         font-size: 13px;
         font-weight: 700;
         color: var(--text-muted);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+      #topPageInput {
+        width: 48px;
+        padding: 4px 6px;
+        text-align: center;
+        font-size: 13px;
+        font-weight: 700;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: #17212b;
+        color: #ffffff;
+        appearance: none;
+        -moz-appearance: textfield;
+      }
+      #topPageInput::-webkit-outer-spin-button,
+      #topPageInput::-webkit-inner-spin-button {
+        appearance: none;
+        -webkit-appearance: none;
+        margin: 0;
+      }
+      #topPageInput:focus {
+        border-color: var(--primary);
+        outline: none;
       }
 
       /* Cột "Thao tác" nằm giữa */
@@ -1349,6 +1430,221 @@
       #tab-vouchers table td {
         text-align: center;
         vertical-align: middle;
+      }
+
+      /* ===== TỐI ƯU GIAO DIỆN MOBILE (CHỈ <= 768px, KHÔNG ẢNH HƯỞNG LAPTOP) ===== */
+      @media (max-width: 768px) {
+        html,
+        body {
+          height: auto;
+          overflow-x: hidden;
+        }
+        .app-shell {
+          height: auto;
+          min-height: 100vh;
+          min-height: 100dvh;
+          overflow: visible;
+        }
+        .main-content {
+          padding: 12px 10px 20px;
+          overflow: visible;
+          display: block;
+        }
+        .main-content > section:not(.hidden) {
+          display: block;
+          overflow: visible;
+        }
+        .main-content > section > .panel {
+          display: block;
+          overflow: visible;
+          padding: 14px 12px;
+          margin-bottom: 14px;
+        }
+
+        /* Topbar & navigation gọn trên mobile */
+        .topbar {
+          padding: 10px 12px;
+          gap: 10px;
+          flex-direction: column;
+          align-items: stretch;
+          position: sticky;
+          top: 0;
+        }
+        .topbar-left-col,
+        .topbar-right-col {
+          width: 100%;
+          margin-left: 0;
+          align-items: stretch;
+          gap: 8px;
+        }
+        .brand {
+          font-size: 14px;
+          white-space: normal;
+          line-height: 1.3;
+        }
+        .nav-tabs {
+          flex-wrap: nowrap;
+          overflow-x: auto;
+          -webkit-overflow-scrolling: touch;
+          padding-bottom: 4px;
+          gap: 6px;
+          scrollbar-width: none;
+        }
+        .nav-tabs::-webkit-scrollbar {
+          display: none;
+        }
+        .nav-tab {
+          padding: 6px 10px;
+          font-size: 12px;
+          flex-shrink: 0;
+        }
+        .account-bar {
+          justify-content: space-between;
+          width: 100%;
+          gap: 8px;
+        }
+        #adminUserLabel {
+          font-size: 11.5px;
+          padding: 5px 10px;
+          max-width: 68%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .module-links {
+          justify-content: flex-start;
+          flex-wrap: nowrap;
+          overflow-x: auto;
+          -webkit-overflow-scrolling: touch;
+          padding-bottom: 2px;
+          gap: 6px;
+          scrollbar-width: none;
+        }
+        .module-links::-webkit-scrollbar {
+          display: none;
+        }
+        .module-links .btn {
+          flex-shrink: 0;
+          font-size: 11.5px;
+          padding: 6px 9px;
+        }
+
+        /* Thẻ thống kê 2 cột gọn gàng */
+        .stats-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 10px;
+          margin-bottom: 14px;
+        }
+        .stat-card {
+          padding: 12px;
+          border-radius: 10px;
+        }
+        .stat-label {
+          font-size: 10.5px;
+          margin-bottom: 4px;
+        }
+        .stat-value {
+          font-size: 18px;
+        }
+
+        /* Header của panel & ô tìm kiếm/bộ lọc full width */
+        .panel-header {
+          flex-direction: column;
+          align-items: stretch;
+          gap: 10px;
+          margin-bottom: 12px;
+          padding-bottom: 10px;
+        }
+        .panel-title {
+          font-size: 14.5px;
+        }
+        .panel-header > div {
+          width: 100%;
+        }
+        .panel-header input,
+        .panel-header select {
+          width: 100% !important;
+          max-width: none !important;
+        }
+
+        /* Bảng cuộn ngang mượt mà */
+        .panel > .table-wrap,
+        .table-wrap {
+          overflow-x: auto;
+          -webkit-overflow-scrolling: touch;
+          max-height: none;
+        }
+        .panel > .table-wrap thead th {
+          position: static;
+        }
+        table {
+          font-size: 12px;
+        }
+        th,
+        td {
+          padding: 8px 9px;
+        }
+
+        /* Sơ đồ bàn & filter zone */
+        .zone-filter-bar {
+          flex-direction: column;
+          align-items: stretch;
+          gap: 10px;
+        }
+        .zone-pills {
+          flex-wrap: nowrap;
+          overflow-x: auto;
+          -webkit-overflow-scrolling: touch;
+          padding-bottom: 4px;
+          scrollbar-width: none;
+        }
+        .zone-pills::-webkit-scrollbar {
+          display: none;
+        }
+        .zone-pill {
+          flex-shrink: 0;
+          padding: 6px 12px;
+          font-size: 12px;
+        }
+        .zone-section {
+          padding: 12px;
+        }
+        .tables-floor-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 10px;
+        }
+        .floor-table-card {
+          padding: 10px;
+        }
+        .table-name {
+          font-size: 14px;
+        }
+        #floorMapContainer {
+          overflow-y: visible;
+          padding-right: 0;
+        }
+
+        /* Tab Đánh giá gọn hơn */
+        #tab-reviews table td {
+          padding: 10px 8px;
+          height: auto;
+        }
+        .rev-actions-group {
+          flex-wrap: wrap;
+        }
+
+        /* Modal gọn vừa màn hình điện thoại */
+        .modal-backdrop {
+          padding: 10px;
+        }
+        .modal-box {
+          padding: 16px 14px;
+          max-height: 88vh;
+        }
+        .batch-qr-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 10px;
+        }
       }
     </style>
   </head>
@@ -1636,7 +1932,24 @@
                   <path d="M15 18l-6-6 6-6" />
                 </svg>
               </button>
-              <span id="topPageInfo"></span>
+              <span id="topPageInfo"
+                >Trang
+                <input
+                  type="number"
+                  id="topPageInput"
+                  min="1"
+                  value="1"
+                  aria-label="Nhập số trang"
+                  onchange="jumpToTopPage(this.value)"
+                  onkeydown="
+                    if (event.key === 'Enter') {
+                      this.blur();
+                    }
+                  "
+                  onfocus="this.select()"
+                />
+                / <span id="topTotalPages">1</span></span
+              >
               <button
                 type="button"
                 id="topNextBtn"
@@ -2112,23 +2425,13 @@
         </div>
         <div class="form-group">
           <label>Hình ảnh món ăn (Tải ảnh từ máy)</label>
-          <div style="display: flex; gap: 8px; align-items: center">
-            <input
-              type="file"
-              id="itemImageFile"
-              accept="image/*"
-              onchange="handleImageFileSelect(event)"
-              style="padding: 6px; cursor: pointer; flex: 1"
-            />
-            <button
-              type="button"
-              id="uploadImageBtn"
-              class="btn btn-secondary btn-sm"
-              onclick="uploadSelectedMenuImage()"
-            >
-              Tải lên
-            </button>
-          </div>
+          <input
+            type="file"
+            id="itemImageFile"
+            accept="image/*"
+            onchange="handleImageFileSelect(event)"
+            style="padding: 6px; cursor: pointer"
+          />
           <input type="hidden" id="itemImage" />
           <div
             id="imagePreviewWrap"
@@ -2428,30 +2731,12 @@
             Đóng
           </button>
         </div>
-        <div id="qrPrintArea" class="qr-preview-box">
-          <div
-            style="font-weight: 800; font-size: 18px; color: #184c78"
-            id="qrTableTitle"
-          >
-            BÀN T01
-          </div>
-          <div style="font-size: 12px; color: #7f8c8d" id="qrTableZone">
-            Khu vực: Tầng trệt
-          </div>
-          <div id="qrcode"></div>
-          <div style="font-size: 12px; font-weight: 700">
-            Quét mã bằng camera để xem menu & gọi món
-          </div>
+        <div id="qrPrintArea" class="admin-qr-card-clean">
+          <div class="qr-table-name" id="qrTableTitle">BÀN T01</div>
+          <div class="qr-zone-label" id="qrTableZone">📍 Tầng trệt</div>
+          <div class="qr-img-box" id="qrcode"></div>
+          <div class="qr-link-text" id="qrUrlText"></div>
         </div>
-        <div
-          style="
-            font-size: 12px;
-            color: #bdc3c7;
-            word-break: break-all;
-            margin: 10px 0;
-          "
-          id="qrUrlText"
-        ></div>
         <div
           style="
             display: flex;
@@ -2540,7 +2825,6 @@
       let adminSocket = null;
       let autoSyncTimer = null;
 
-      // Trạng thái "Hết hiệu lực" của voucher cập nhật theo thời gian thực (không cần F5)
       setInterval(() => {
         const tab = document.getElementById("tab-vouchers");
         if (
@@ -2719,7 +3003,7 @@
       function removeVietnameseDiacritics(str) {
         return String(str || "")
           .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[̀-ͯ]/g, "")
           .replace(/đ/g, "d")
           .replace(/Đ/g, "D")
           .toLowerCase()
@@ -2753,13 +3037,63 @@
         }
       }
 
+      let isHandlingSessionExpiry = false;
+
+      function handleSessionExpired(
+        message = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
+      ) {
+        if (isHandlingSessionExpiry) return;
+        isHandlingSessionExpiry = true;
+
+        authToken = "";
+        localStorage.removeItem("admin_token");
+        localStorage.removeItem("admin_user");
+        localStorage.removeItem("vres_admin_sso_v1");
+
+        const appShell = document.getElementById("appShell");
+        const loginScreen = document.getElementById("loginScreen");
+        if (appShell) appShell.style.display = "none";
+        if (loginScreen) loginScreen.style.display = "flex";
+
+        if (window.location.hash !== "#login") {
+          history.replaceState(null, "", "#login");
+        }
+
+        const errEl = document.getElementById("loginError");
+        if (errEl) {
+          errEl.textContent = message;
+          errEl.style.display = "block";
+        }
+        showAdminNotify(message, "warning");
+
+        setTimeout(() => {
+          isHandlingSessionExpiry = false;
+        }, 500);
+      }
+
       async function apiFetch(url, options = {}) {
+        const isLoginEndpoint = url === "/api/admin/login";
+        if (!isLoginEndpoint) {
+          const currentToken = localStorage.getItem("admin_token") || "";
+          if (!currentToken) {
+            handleSessionExpired(
+              "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
+            );
+            throw new Error(
+              "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
+            );
+          }
+          authToken = currentToken;
+        }
+
         const headers = {
           "Content-Type": "application/json",
           "ngrok-skip-browser-warning": "true",
           ...(options.headers || {}),
         };
-        if (authToken) headers["Authorization"] = "Bearer " + authToken;
+        if (authToken && !isLoginEndpoint) {
+          headers["Authorization"] = "Bearer " + authToken;
+        }
         const res = await fetch(url, { ...options, headers });
         const rawText = await res.text();
         let data;
@@ -2769,6 +3103,19 @@
           throw new Error(
             `API ${url} trả về trang HTML (lỗi ${res.status}). Hãy kiểm tra route backend!`,
           );
+        }
+        const rawErrMsg = String(data?.message || "");
+        const isAuthExpired =
+          res.status === 401 ||
+          res.status === 403 ||
+          /(phiên đăng nhập|đăng nhập|jwt|unauthorized).*(hết hạn|không hợp lệ)|token đăng nhập/i.test(
+            rawErrMsg,
+          );
+        if (isAuthExpired && !isLoginEndpoint) {
+          const expiredMsg =
+            "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.";
+          handleSessionExpired(expiredMsg);
+          throw new Error(expiredMsg);
         }
         if (!res.ok)
           throw new Error(
@@ -2925,6 +3272,9 @@
         localStorage.removeItem("admin_user");
         document.getElementById("appShell").style.display = "none";
         document.getElementById("loginScreen").style.display = "flex";
+        if (window.location.hash !== "#login") {
+          history.replaceState(null, "", "#login");
+        }
       }
 
       function renderAdminUserLabel() {
@@ -2974,6 +3324,12 @@
       }
 
       function switchTab(tabName) {
+        if (!localStorage.getItem("admin_token")) {
+          handleSessionExpired(
+            "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
+          );
+          return;
+        }
         const target = VALID_TABS.includes(tabName) ? tabName : "dashboard";
         if (window.location.hash !== "#" + target) {
           history.replaceState(null, "", "#" + target);
@@ -2999,7 +3355,6 @@
       });
 
       // ===== 2. DASHBOARD =====
-      // Số dòng mỗi trang = vừa đúng chiều cao khung, không cần thanh kéo
       function getTopPageSize() {
         const wrap = document.getElementById("topTableWrap");
         const main = document.querySelector(".main-content");
@@ -3021,6 +3376,14 @@
         renderTopItems();
       }
 
+      function jumpToTopPage(rawVal) {
+        const num = parseInt(rawVal, 10);
+        if (!Number.isNaN(num)) {
+          topPage = num;
+        }
+        renderTopItems();
+      }
+
       function renderTopItems() {
         const tbody = document.getElementById("topItemsBody");
         const keyword = removeVietnameseDiacritics(
@@ -3035,7 +3398,6 @@
           return removeVietnameseDiacritics(item.name).includes(keyword);
         });
         let pageSize = getTopPageSize();
-        // Thanh chuyển trang chiếm chỗ -> hiện trước rồi đo lại
         if (list.length > pageSize) {
           document.getElementById("topPager").style.display = "flex";
           pageSize = getTopPageSize();
@@ -3045,8 +3407,13 @@
 
         document.getElementById("topPager").style.display =
           pages > 1 ? "flex" : "none";
-        document.getElementById("topPageInfo").textContent =
-          `Trang ${topPage} / ${pages}`;
+        const topPageInput = document.getElementById("topPageInput");
+        const topTotalPages = document.getElementById("topTotalPages");
+        if (topPageInput && document.activeElement !== topPageInput) {
+          topPageInput.value = topPage;
+          topPageInput.max = pages;
+        }
+        if (topTotalPages) topTotalPages.textContent = pages;
         document.getElementById("topPrevBtn").disabled = topPage === 1;
         document.getElementById("topNextBtn").disabled = topPage === pages;
 
@@ -3094,7 +3461,6 @@
             `${occupied} / ${totalTables}`;
           document.getElementById("statCookingItems").textContent = cooking;
 
-          // Xếp hạng toàn bộ thực đơn theo số đã bán (cùng nguồn /api/menu với diner)
           const menuData = await apiFetch("/api/menu");
           topDishes = (menuData.menu || [])
             .map((item) => ({
@@ -3192,7 +3558,6 @@
         const opts = allCategories
           .map((c) => `<option value="${c.id}">${c.name}</option>`)
           .join("");
-        // Không vẽ lại ô chọn nếu danh mục không đổi (tránh đang mở bị đóng)
         if (filterSel.dataset.opts !== opts) {
           filterSel.dataset.opts = opts;
           filterSel.innerHTML =
@@ -3247,7 +3612,6 @@
         }
       }
 
-      // Chỉ thay những dòng thật sự đổi để cập nhật ngầm không bị giật
       function patchRows(tbody, html) {
         const temp = document.createElement("tbody");
         temp.innerHTML = html.trim();
@@ -3349,62 +3713,22 @@
         updateImagePreview("");
       }
 
-      let pendingImageFile = null;
-
       function handleImageFileSelect(event) {
         const file = event.target.files[0];
-        pendingImageFile = file || null;
-      }
-
-      function uploadSelectedMenuImage() {
-        const fileInput = document.getElementById("itemImageFile");
-        const file =
-          pendingImageFile ||
-          (fileInput && fileInput.files ? fileInput.files[0] : null);
-
-        if (!file) {
-          showAdminNotify(
-            "Vui lòng chọn một file ảnh trước khi bấm Tải lên!",
-            "warning",
-          );
-          return;
-        }
-
-        // 1. Chặn file sai định dạng ngay từ Frontend (VD: .exe, .txt, .pdf...)
-        const allowedExtensions = /\.(jpg|jpeg|png|gif|webp|bmp|svg)$/i;
-        const isImageMime = file.type && file.type.startsWith("image/");
-        const isImageExt = allowedExtensions.test(file.name || "");
-        if (!isImageMime || !isImageExt) {
-          showAdminNotify(
-            "Định dạng file không hợp lệ! Vui lòng chỉ chọn file ảnh (JPG, JPEG, PNG, GIF, WEBP, BMP, SVG).",
-            "error",
-          );
-          if (fileInput) fileInput.value = "";
-          pendingImageFile = null;
-          return;
-        }
-
-        // 2. Chặn file quá dung lượng (giới hạn tối đa 5MB, chặn mọi file >5MB / >10MB)
+        if (!file) return;
         if (file.size > 5 * 1024 * 1024) {
           showAdminNotify(
-            "Dung lượng ảnh vượt quá giới hạn! Vui lòng chọn ảnh nhỏ hơn 5MB.",
-            "error",
+            "Vui lòng chọn ảnh có dung lượng nhỏ hơn 5MB!",
+            "warning",
           );
-          if (fileInput) fileInput.value = "";
-          pendingImageFile = null;
+          event.target.value = "";
           return;
-        }
-
-        const btn = document.getElementById("uploadImageBtn");
-        const prevText = btn ? btn.textContent : "Tải lên";
-        if (btn) {
-          btn.disabled = true;
-          btn.textContent = "Đang tải...";
         }
 
         const reader = new FileReader();
         reader.onload = async function (e) {
           const base64 = e.target.result;
+          updateImagePreview(base64);
           try {
             const res = await apiFetch("/api/menu/upload-image", {
               method: "POST",
@@ -3414,22 +3738,8 @@
               }),
             });
             document.getElementById("itemImage").value = res.image_url;
-            updateImagePreview(res.image_url || base64);
-            showAdminNotify("Tải ảnh lên thành công!", "success");
           } catch (err) {
             showAdminNotify("Tải ảnh lên thất bại: " + err.message, "error");
-          } finally {
-            if (btn) {
-              btn.disabled = false;
-              btn.textContent = prevText;
-            }
-          }
-        };
-        reader.onerror = function () {
-          showAdminNotify("Không thể đọc file đã chọn!", "error");
-          if (btn) {
-            btn.disabled = false;
-            btn.textContent = prevText;
           }
         };
         reader.readAsDataURL(file);
@@ -3552,6 +3862,28 @@
       }
 
       // ===== 4. SƠ ĐỒ BÀN 3 KHU VỰC & MÃ QR =====
+      const QR_BASE_ORIGIN = "https://qr-table-ordering-irbg.onrender.com";
+
+      function normalizeTableShortCode(rawVal, fallbackId) {
+        const raw = String(rawVal || fallbackId || "").trim();
+        const match = raw.match(/([TNS]?\d+)/i);
+        if (!match) return raw;
+        const token = match[1].toUpperCase();
+        return /^\d+$/.test(token) ? `T${token.padStart(2, "0")}` : token;
+      }
+
+      function getSyncedQrUrl(table) {
+        const code = normalizeTableShortCode(
+          table.table_number || table.table_name,
+          table.id,
+        );
+        const shortToken = table.qr_token
+          ? String(table.qr_token).trim().slice(-8)
+          : "";
+        const query = shortToken ? `?t=${encodeURIComponent(shortToken)}` : "";
+        return `${QR_BASE_ORIGIN}/diner.html/b/${encodeURIComponent(code)}/menu${query}`;
+      }
+
       async function loadTables() {
         try {
           const res = await apiFetch("/api/table");
@@ -3567,7 +3899,6 @@
         }
       }
 
-      // Cùng quy tắc với POS: có hd đã gọi tính tiền và xong hết món -> BILLING
       function getTableDisplayStatus(t) {
         if (!t || t.status === "EMPTY") return "EMPTY";
         const waiting = (t.bills || []).some(
@@ -3790,6 +4121,18 @@
           return;
         try {
           await apiFetch(`/api/table/${id}/regenerate-qr`, { method: "POST" });
+          try {
+            localStorage.setItem("vres_qr_updated_at", String(Date.now()));
+            if (typeof BroadcastChannel !== "undefined") {
+              const ch = new BroadcastChannel("vres_qr_sync");
+              ch.postMessage({
+                type: "qr_updated",
+                tableId: id,
+                at: Date.now(),
+              });
+              ch.close();
+            }
+          } catch (e) {}
           loadTables();
           showAdminNotify("Đã tạo mã QR mới cho bàn!", "success");
         } catch (err) {
@@ -3820,19 +4163,41 @@
         }
       }
 
+      function getQrServerUrl(targetUrl) {
+        return `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=${encodeURIComponent(targetUrl)}`;
+      }
+
+      // Vẽ QR ngay trên trình duyệt (qrcodejs); nếu thư viện không tải được thì dùng ảnh từ qrserver
+      function renderQrInto(el, text, size) {
+        if (!el) return;
+        el.innerHTML = "";
+        if (typeof QRCode !== "undefined") {
+          try {
+            new QRCode(el, {
+              text: text,
+              width: size,
+              height: size,
+              correctLevel: QRCode.CorrectLevel.M,
+            });
+            return;
+          } catch (e) {
+            el.innerHTML = "";
+          }
+        }
+        el.innerHTML = `<img src="${getQrServerUrl(text)}" alt="QR" style="width:100%; height:100%; object-fit:contain; display:block;" />`;
+      }
+
       function showQrModal(table) {
         const displayName = table.table_number || table.table_name;
-        const orderUrl = `${window.location.origin}/diner.html?table_id=${table.id}&token=${table.qr_token}`;
-        document.getElementById("qrTableTitle").textContent =
-          displayName.toUpperCase();
-        document.getElementById("qrTableZone").textContent =
-          `Khu vực: ${table.zone || "Tầng trệt"}`;
+        const zoneName = table.zone || "Tầng trệt";
+        const orderUrl = getSyncedQrUrl(table);
+        document.getElementById("qrTableTitle").textContent = displayName;
+        document.getElementById("qrTableZone").textContent = `📍 ${zoneName}`;
         document.getElementById("qrUrlText").textContent = orderUrl;
         document.getElementById("qrTestLink").href = orderUrl;
 
         const qrContainer = document.getElementById("qrcode");
-        qrContainer.innerHTML = "";
-        new QRCode(qrContainer, { text: orderUrl, width: 180, height: 180 });
+        renderQrInto(qrContainer, orderUrl, 220);
 
         document.getElementById("qrModal").style.display = "flex";
       }
@@ -3856,15 +4221,18 @@
         area.innerHTML = targetTables
           .map((t) => {
             const displayName = t.table_number || t.table_name;
+            const zoneName = t.zone || "Tầng trệt";
+            const qrUrl = getSyncedQrUrl(t);
             return `
               <div class="batch-qr-item">
-                <div style="font-weight: 800; font-size: 15px; color: #184c78">${displayName.toUpperCase()}</div>
-                <div style="font-size: 11px; color: #7f8c8d">${t.zone || "Tầng trệt"}</div>
+                <div style="font-weight: 800; font-size: 16px; color: #0f172a">${escapeHtml(displayName)}</div>
+                <div style="font-size: 12px; color: #64748b; font-weight: 600">📍 ${escapeHtml(zoneName)}</div>
                 <div class="qr-canvas-wrap" id="batch-qr-${t.id}"></div>
+                <div style="font-size: 10.5px; color: #475569; word-break: break-all; background: #f8fafc; padding: 5px 6px; border-radius: 6px; border: 1px solid #e2e8f0; margin-bottom: 6px;">${escapeHtml(qrUrl)}</div>
                 <a
-                  href="${window.location.origin}/diner.html?table_id=${t.id}&token=${t.qr_token}"
+                  href="${qrUrl}"
                   target="_blank"
-                  style="font-size: 11px; color: #e67e22; text-decoration: none; font-weight: 700"
+                  style="font-size: 11px; color: #ea580c; text-decoration: none; font-weight: 700"
                 >
                   Mở trang gọi món bàn này
                 </a>
@@ -3873,13 +4241,22 @@
           })
           .join("");
 
-        document.getElementById("batchQrModal").style.display = "flex";
-
         targetTables.forEach((t) => {
-          const url = `${window.location.origin}/diner.html?table_id=${t.id}&token=${t.qr_token}`;
-          const el = document.getElementById(`batch-qr-${t.id}`);
-          if (el) new QRCode(el, { text: url, width: 120, height: 120 });
+          const box = document.getElementById(`batch-qr-${t.id}`);
+          if (!box) return;
+          renderQrInto(box, getSyncedQrUrl(t), 140);
+          box.querySelectorAll("img, canvas").forEach((node) => {
+            node.style.width = "140px";
+            node.style.height = "140px";
+            node.style.padding = "4px";
+            node.style.border = "1px solid #e2e8f0";
+            node.style.borderRadius = "8px";
+            node.style.background = "#fff";
+            node.style.boxSizing = "content-box";
+          });
         });
+
+        document.getElementById("batchQrModal").style.display = "flex";
       }
 
       function closeBatchQrModal() {
@@ -3900,7 +4277,6 @@
         }
       }
 
-      // ----- Ngày hiệu lực voucher: dd/mm/yyyy -----
       function parseVoucherDateTime(raw) {
         if (!raw) return null;
         if (raw instanceof Date) return isNaN(raw.getTime()) ? null : raw;
@@ -3918,7 +4294,7 @@
             Number(m[6] || 0),
           );
         }
-        const d = new Date(str); // dạng ISO có múi giờ (Z) do MySQL trả về
+        const d = new Date(str);
         return isNaN(d.getTime()) ? null : d;
       }
 
@@ -3930,7 +4306,6 @@
         return `${dd}/${mm}/${d.getFullYear()}`;
       }
 
-      // "Hiệu lực đến" chỉ có ngày -> coi như hết hiệu lực vào cuối ngày đó
       function isVoucherExpired(v) {
         const to = parseVoucherDateTime(v.valid_to);
         if (!to) return false;
@@ -3959,15 +4334,14 @@
           check.getMonth() !== mo - 1 ||
           check.getDate() !== d
         ) {
-          return null; // ngày không tồn tại (VD 31/02)
+          return null;
         }
         const pad = (n) => String(n).padStart(2, "0");
         return `${y}-${pad(mo)}-${pad(d)} ${endOfDay ? "23:59:59" : "00:00:00"}`;
       }
 
-      // Tự thêm dấu "/" khi gõ: 01012026 -> 01/01/2026
       function maskDateInput(el) {
-        const digits = el.value.replace(/\D/g, "").slice(0, 8);
+        const digits = el.value.replace(/\D/g, "").slice(-8);
         let out = digits;
         if (digits.length > 4) {
           out = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
@@ -3977,7 +4351,6 @@
         el.value = out;
       }
 
-      // Mở lịch chọn ngày (không giới hạn, chọn được cả ngày đã qua để test)
       function openDatePicker(pickerId, textId) {
         const picker = document.getElementById(pickerId);
         const textEl = document.getElementById(textId);
@@ -4602,7 +4975,6 @@
         const replyFilter =
           document.getElementById("filterReviewReply")?.value || "ALL";
 
-        // Đồng bộ đánh giá Không gian & Dịch vụ cho tất cả hóa đơn thuộc cùng 1 lượt khách/bàn
         const venueByTableSession = new Map();
         const sortedForVenueSync = [...allReviews].sort(
           (a, b) =>
@@ -4636,7 +5008,6 @@
           const candidates = venueByTableSession.get(tKey) || [];
           if (!candidates.length) return r;
           const rTime = new Date(r.created_at || 0).getTime();
-          // Tìm đánh giá không gian/dịch vụ cùng bàn trong cùng phiên (trong vòng 6 tiếng)
           const matchedVenue =
             candidates.find(
               (c) =>
@@ -4660,8 +5031,6 @@
             : 0;
 
           if (starFilter === "VENUE_ONLY") {
-            // Đánh giá món luôn đi kèm đánh giá Không gian & Dịch vụ, nên bộ lọc này
-            // chỉ giữ các lượt khách CHỈ đánh giá Không gian & Dịch vụ (không có món).
             const dishItems = Array.isArray(r.item_reviews)
               ? r.item_reviews
               : [];
@@ -4980,6 +5349,8 @@
 
       if (authToken) {
         showApp();
+      } else if (window.location.hash !== "#login") {
+        history.replaceState(null, "", "#login");
       }
 
       function toggleAdminPassword() {
