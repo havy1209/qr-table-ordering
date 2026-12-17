@@ -1218,6 +1218,138 @@
       #menuItemsBody img {
         flex-shrink: 0;
       }
+      /* Bảng xếp hạng */
+      .panel > #topTableWrap {
+        overflow: hidden;
+      }
+      #topTable {
+        table-layout: fixed;
+      }
+      #topTable th:nth-child(1) {
+        width: 72px;
+      }
+      #topTable th:nth-child(3) {
+        width: 22%;
+      }
+      #topTable th:nth-child(4) {
+        width: 26%;
+      }
+      #topTable th,
+      #topTable td {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        vertical-align: middle;
+      }
+      #topPager {
+        flex-shrink: 0;
+        justify-content: center;
+        align-items: center;
+        gap: 14px;
+        margin-top: 12px;
+      }
+      #topPager button {
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        border-radius: 50%;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--surface-elevated);
+        border: 1px solid var(--border);
+        color: var(--text-main);
+      }
+      #topPager button:hover:not(:disabled) {
+        background: var(--blue);
+        border-color: var(--blue);
+      }
+      #topPager button:disabled {
+        opacity: 0.3;
+        cursor: default;
+      }
+      #topPageInfo {
+        min-width: 90px;
+        text-align: center;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--text-muted);
+      }
+
+      /* Cột "Thao tác" nằm giữa */
+      th.col-actions,
+      td.col-actions {
+        text-align: center !important;
+      }
+      td.col-actions .btn {
+        margin: 0 3px;
+      }
+      .rev-actions-group {
+        justify-content: center;
+      }
+      /* Ô chọn ngày hiệu lực voucher (dd/mm/yyyy + lịch) */
+      .date-field {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .date-field input[type="text"] {
+        flex: 1;
+        min-width: 0;
+        width: auto;
+      }
+      .date-field .date-pick-btn {
+        flex-shrink: 0;
+        padding: 8px 10px;
+      }
+      .date-hidden-picker {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      /* ===== CĂN GIỮA CÁC CỘT & PHẦN TỬ CHO ĐỀU NHAU (ĐÁNH GIÁ, NHÂN SỰ, VOUCHER) ===== */
+      #tab-reviews table th,
+      #tab-reviews table td {
+        vertical-align: middle !important;
+        text-align: center;
+      }
+      #tab-reviews .rev-time-cell {
+        align-items: center;
+      }
+      #tab-reviews .rev-meta-badges {
+        justify-content: center;
+      }
+      #tab-reviews .rev-customer-wrap {
+        justify-content: center;
+      }
+      #tab-reviews .rev-venue-box {
+        text-align: left;
+      }
+      #tab-reviews .review-dish-pill {
+        text-align: left;
+      }
+      #tab-reviews .review-reply-box {
+        text-align: left;
+      }
+
+      #tab-staff table th,
+      #tab-staff table td {
+        text-align: center;
+        vertical-align: middle;
+      }
+
+      #tab-vouchers table th,
+      #tab-vouchers table td {
+        text-align: center;
+        vertical-align: middle;
+      }
     </style>
   </head>
   <body>
@@ -1364,9 +1496,9 @@
 
           <div class="module-links">
             <a
-              href="/pos.html"
-              target="_blank"
+              href="/pos.html?from=admin"
               class="btn btn-sm"
+              onclick="syncAdminSsoForModules()"
               style="
                 text-decoration: none;
                 background: #0e7490;
@@ -1384,9 +1516,9 @@
               >POS Phục Vụ</a
             >
             <a
-              href="/kds.html"
-              target="_blank"
+              href="/kds.html?from=admin"
               class="btn btn-sm"
+              onclick="syncAdminSsoForModules()"
               style="
                 text-decoration: none;
                 background: #b45309;
@@ -1404,16 +1536,16 @@
               >KDS Bếp</a
             >
             <a
-              href="/cashier.html"
-              target="_blank"
+              href="/cashier.html?from=admin"
               class="btn btn-secondary btn-sm"
+              onclick="syncAdminSsoForModules()"
               style="text-decoration: none"
               >POS Thu Ngân</a
             >
             <a
-              href="/report.html"
-              target="_blank"
+              href="/report.html?from=admin"
               class="btn btn-success btn-sm"
+              onclick="syncAdminSsoForModules()"
               style="text-decoration: none"
               >Báo cáo</a
             >
@@ -1445,16 +1577,34 @@
 
           <div class="panel">
             <div class="panel-header">
-              <div class="panel-title">Top món bán chạy</div>
+              <div class="panel-title">Xếp hạng món bán chạy</div>
+              <input
+                type="text"
+                id="topSearchInput"
+                placeholder="Tìm tên món hoặc số hạng (vd: #5)..."
+                oninput="
+                  topPage = 1;
+                  renderTopItems();
+                "
+                style="
+                  width: 100%;
+                  max-width: 320px;
+                  padding: 9px 12px;
+                  border-radius: 8px;
+                  border: 1px solid var(--border);
+                  background: var(--bg-body);
+                  color: var(--text-main);
+                "
+              />
             </div>
-            <div class="table-wrap">
-              <table>
+            <div class="table-wrap" id="topTableWrap">
+              <table id="topTable">
                 <thead>
                   <tr>
                     <th style="text-align: center; width: 64px">#</th>
-                    <th>Tên món</th>
+                    <th style="text-align: left">Tên món</th>
                     <th style="text-align: center">Số lượng</th>
-                    <th style="text-align: center">Doanh thu</th>
+                    <th style="text-align: center">Doanh thu (ước tính)</th>
                   </tr>
                 </thead>
                 <tbody id="topItemsBody">
@@ -1465,6 +1615,47 @@
                   </tr>
                 </tbody>
               </table>
+            </div>
+            <div id="topPager" style="display: none">
+              <button
+                type="button"
+                id="topPrevBtn"
+                aria-label="Trang trước"
+                onclick="changeTopPage(-1)"
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M15 18l-6-6 6-6" />
+                </svg>
+              </button>
+              <span id="topPageInfo"></span>
+              <button
+                type="button"
+                id="topNextBtn"
+                aria-label="Trang sau"
+                onclick="changeTopPage(1)"
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M9 18l6-6-6-6" />
+                </svg>
+              </button>
             </div>
           </div>
         </section>
@@ -1537,7 +1728,9 @@
                       <th>Danh mục</th>
                       <th>Giá gốc</th>
                       <th>Trạng thái</th>
-                      <th style="text-align: right">Thao tác</th>
+                      <th class="col-actions" style="text-align: center">
+                        Thao tác
+                      </th>
                     </tr>
                   </thead>
                   <tbody id="menuItemsBody"></tbody>
@@ -1654,7 +1847,9 @@
                     <th>Đơn tối thiểu</th>
                     <th>Hiệu lực</th>
                     <th>Trạng thái</th>
-                    <th style="text-align: right">Thao tác</th>
+                    <th class="col-actions" style="text-align: center">
+                      Thao tác
+                    </th>
                   </tr>
                 </thead>
                 <tbody id="vouchersBody">
@@ -1697,7 +1892,9 @@
                     <th>Email</th>
                     <th>Vai trò</th>
                     <th>Trạng thái</th>
-                    <th style="text-align: right">Thao tác</th>
+                    <th class="col-actions" style="text-align: center">
+                      Thao tác
+                    </th>
                   </tr>
                 </thead>
                 <tbody id="staffBody">
@@ -1752,7 +1949,7 @@
                 />
                 <select
                   id="filterReviewStar"
-                  style="width: 155px"
+                  style="width: 270px"
                   onchange="renderReviewsTable()"
                 >
                   <option value="ALL">Tất cả số sao</option>
@@ -1761,7 +1958,9 @@
                   <option value="3">3 Sao ★★★</option>
                   <option value="2">2 Sao ★★</option>
                   <option value="1">1 Sao ★</option>
-                  <option value="DISH_ONLY">Chỉ đánh giá món</option>
+                  <option value="VENUE_ONLY">
+                    Chỉ đánh giá không gian và dịch vụ
+                  </option>
                 </select>
                 <select
                   id="filterReviewReply"
@@ -1792,7 +1991,12 @@
                     <th style="width: 245px">Không gian & Dịch vụ</th>
                     <th style="min-width: 260px">Đánh giá Món ăn</th>
                     <th style="width: 225px">Phản hồi từ quán</th>
-                    <th style="text-align: right; width: 175px">Thao tác</th>
+                    <th
+                      class="col-actions"
+                      style="text-align: center; width: 175px"
+                    >
+                      Thao tác
+                    </th>
                   </tr>
                 </thead>
                 <tbody id="reviewsBody">
@@ -1908,13 +2112,23 @@
         </div>
         <div class="form-group">
           <label>Hình ảnh món ăn (Tải ảnh từ máy)</label>
-          <input
-            type="file"
-            id="itemImageFile"
-            accept="image/*"
-            onchange="handleImageFileSelect(event)"
-            style="padding: 6px; cursor: pointer"
-          />
+          <div style="display: flex; gap: 8px; align-items: center">
+            <input
+              type="file"
+              id="itemImageFile"
+              accept="image/*"
+              onchange="handleImageFileSelect(event)"
+              style="padding: 6px; cursor: pointer; flex: 1"
+            />
+            <button
+              type="button"
+              id="uploadImageBtn"
+              class="btn btn-secondary btn-sm"
+              onclick="uploadSelectedMenuImage()"
+            >
+              Tải lên
+            </button>
+          </div>
           <input type="hidden" id="itemImage" />
           <div
             id="imagePreviewWrap"
@@ -2016,20 +2230,66 @@
         </div>
         <div class="grid-2">
           <div class="form-group">
-            <label>Hiệu lực từ</label>
-            <input
-              type="text"
-              id="voucherValidFrom"
-              placeholder="2026-01-01 00:00:00"
-            />
+            <label>Hiệu lực từ (dd/mm/yyyy)</label>
+            <div class="date-field">
+              <input
+                type="text"
+                id="voucherValidFrom"
+                placeholder="dd/mm/yyyy"
+                maxlength="10"
+                inputmode="numeric"
+                autocomplete="off"
+                oninput="maskDateInput(this)"
+              />
+              <button
+                type="button"
+                class="btn btn-neutral date-pick-btn"
+                title="Chọn ngày từ lịch"
+                onclick="
+                  openDatePicker('voucherValidFromPicker', 'voucherValidFrom')
+                "
+              >
+                📅
+              </button>
+              <input
+                type="date"
+                id="voucherValidFromPicker"
+                class="date-hidden-picker"
+                tabindex="-1"
+                onchange="applyPickedDate('voucherValidFrom', this.value)"
+              />
+            </div>
           </div>
           <div class="form-group">
-            <label>Hiệu lực đến</label>
-            <input
-              type="text"
-              id="voucherValidTo"
-              placeholder="2026-12-31 23:59:59"
-            />
+            <label>Hiệu lực đến (dd/mm/yyyy)</label>
+            <div class="date-field">
+              <input
+                type="text"
+                id="voucherValidTo"
+                placeholder="dd/mm/yyyy"
+                maxlength="10"
+                inputmode="numeric"
+                autocomplete="off"
+                oninput="maskDateInput(this)"
+              />
+              <button
+                type="button"
+                class="btn btn-neutral date-pick-btn"
+                title="Chọn ngày từ lịch"
+                onclick="
+                  openDatePicker('voucherValidToPicker', 'voucherValidTo')
+                "
+              >
+                📅
+              </button>
+              <input
+                type="date"
+                id="voucherValidToPicker"
+                class="date-hidden-picker"
+                tabindex="-1"
+                onchange="applyPickedDate('voucherValidTo', this.value)"
+              />
+            </div>
           </div>
         </div>
         <div class="form-group">
@@ -2279,6 +2539,20 @@
       let selectedZoneFilter = "ALL";
       let adminSocket = null;
       let autoSyncTimer = null;
+
+      // Trạng thái "Hết hiệu lực" của voucher cập nhật theo thời gian thực (không cần F5)
+      setInterval(() => {
+        const tab = document.getElementById("tab-vouchers");
+        if (
+          tab &&
+          !tab.classList.contains("hidden") &&
+          !document.hidden &&
+          typeof allVouchers !== "undefined" &&
+          allVouchers.length
+        ) {
+          renderVouchersTable();
+        }
+      }, 5000);
       const VALID_TABS = [
         "dashboard",
         "menu",
@@ -2661,6 +2935,22 @@
         }
       }
 
+      function syncAdminSsoForModules() {
+        try {
+          const user = JSON.parse(localStorage.getItem("admin_user") || "{}");
+          if (user && user.username) {
+            localStorage.setItem(
+              "vres_admin_sso_v1",
+              JSON.stringify({
+                username: user.username,
+                role: String(user.role || "ADMIN").toUpperCase(),
+                token: authToken || localStorage.getItem("admin_token") || "",
+              }),
+            );
+          }
+        } catch (e) {}
+      }
+
       function showApp() {
         const savedUser = JSON.parse(
           localStorage.getItem("admin_user") || "{}",
@@ -2675,6 +2965,7 @@
           }
           return;
         }
+        syncAdminSsoForModules();
         document.getElementById("loginScreen").style.display = "none";
         document.getElementById("appShell").style.display = "flex";
         renderAdminUserLabel();
@@ -2708,6 +2999,82 @@
       });
 
       // ===== 2. DASHBOARD =====
+      // Số dòng mỗi trang = vừa đúng chiều cao khung, không cần thanh kéo
+      function getTopPageSize() {
+        const wrap = document.getElementById("topTableWrap");
+        const main = document.querySelector(".main-content");
+        if (!wrap.clientHeight || getComputedStyle(main).overflowY !== "hidden")
+          return 10;
+        const head = wrap.querySelector("thead").offsetHeight;
+        const row = wrap.querySelector("tbody tr")?.offsetHeight || 45;
+        return Math.max(1, Math.floor((wrap.clientHeight - head) / row));
+      }
+
+      window.addEventListener("resize", () => {
+        if (topDishes.length) renderTopItems();
+      });
+      let topDishes = [];
+      let topPage = 1;
+
+      function changeTopPage(step) {
+        topPage += step;
+        renderTopItems();
+      }
+
+      function renderTopItems() {
+        const tbody = document.getElementById("topItemsBody");
+        const keyword = removeVietnameseDiacritics(
+          document.getElementById("topSearchInput").value,
+        );
+        const rankQuery = String(keyword)
+          .trim()
+          .match(/^(#?)(\d+)$/);
+        const list = topDishes.filter((item) => {
+          if (rankQuery && item.rank === Number(rankQuery[2])) return true;
+          if (rankQuery && rankQuery[1]) return false;
+          return removeVietnameseDiacritics(item.name).includes(keyword);
+        });
+        let pageSize = getTopPageSize();
+        // Thanh chuyển trang chiếm chỗ -> hiện trước rồi đo lại
+        if (list.length > pageSize) {
+          document.getElementById("topPager").style.display = "flex";
+          pageSize = getTopPageSize();
+        }
+        const pages = Math.max(1, Math.ceil(list.length / pageSize));
+        topPage = Math.min(Math.max(1, topPage), pages);
+
+        document.getElementById("topPager").style.display =
+          pages > 1 ? "flex" : "none";
+        document.getElementById("topPageInfo").textContent =
+          `Trang ${topPage} / ${pages}`;
+        document.getElementById("topPrevBtn").disabled = topPage === 1;
+        document.getElementById("topNextBtn").disabled = topPage === pages;
+
+        const rows = list
+          .slice((topPage - 1) * pageSize, topPage * pageSize)
+          .map((item) => {
+            const qty = Math.round(
+              Number(item.total_sold ?? item.total_qty ?? 0),
+            );
+            return `
+          <tr>
+            <td style="text-align:center;"><strong>#${item.rank}</strong></td>
+            <td>${item.name}</td>
+            <td style="text-align:center;"><span class="badge badge-blue">${qty} phần</span></td>
+            <td style="text-align:center; color:#2ecc71; font-weight:700;">${formatMoney(item.total_revenue ?? 0)}</td>
+          </tr>`;
+          })
+          .join("");
+        const emptyText = topDishes.length
+          ? "Không tìm thấy món phù hợp"
+          : "Chưa có món nào trong thực đơn";
+        patchRows(
+          tbody,
+          rows ||
+            `<tr><td colspan="4" style="color:#bdc3c7; text-align:center;">${emptyText}</td></tr>`,
+        );
+      }
+
       async function loadDashboard() {
         try {
           const res = await apiFetch("/api/admin/dashboard");
@@ -2719,7 +3086,6 @@
           const occupied = sum.occupied_tables ?? data.occupiedTables ?? 0;
           const totalTables = sum.total_tables ?? data.totalTables ?? 0;
           const cooking = sum.active_dishes ?? data.cookingItemsCount ?? 0;
-          const topList = data.top_dishes || data.topItems || [];
 
           document.getElementById("statRevenue").textContent =
             formatMoney(revenue);
@@ -2728,29 +3094,22 @@
             `${occupied} / ${totalTables}`;
           document.getElementById("statCookingItems").textContent = cooking;
 
-          const tbody = document.getElementById("topItemsBody");
-          if (!topList.length) {
-            tbody.innerHTML =
-              '<tr><td colspan="4" style="color:#bdc3c7; text-align:center;">Chưa có dữ liệu đơn hàng hôm nay</td></tr>';
-            return;
-          }
-
-          tbody.innerHTML = topList
-            .map((item, idx) => {
-              const qty = Math.round(
-                Number(item.total_sold ?? item.total_qty ?? 0),
-              );
-              const rev = item.total_revenue ?? 0;
-              return `
-          <tr>
-            <td style="text-align:center;"><strong>#${idx + 1}</strong></td>
-            <td>${item.name}</td>
-            <td style="text-align:center;"><span class="badge badge-blue">${qty} phần</span></td>
-            <td style="text-align:center; color:#2ecc71; font-weight:700;">${formatMoney(rev)}</td>
-          </tr>
-        `;
-            })
-            .join("");
+          // Xếp hạng toàn bộ thực đơn theo số đã bán (cùng nguồn /api/menu với diner)
+          const menuData = await apiFetch("/api/menu");
+          topDishes = (menuData.menu || [])
+            .map((item) => ({
+              name: item.name,
+              total_sold: Number(item.sold_count || 0),
+              total_revenue:
+                Number(item.sold_count || 0) * Number(item.price || 0),
+            }))
+            .sort(
+              (a, b) =>
+                b.total_sold - a.total_sold ||
+                a.name.localeCompare(b.name, "vi"),
+            )
+            .map((item, idx) => ({ ...item, rank: idx + 1 }));
+          renderTopItems();
         } catch (err) {
           console.error(err);
         }
@@ -2953,7 +3312,7 @@
                   : '<span class="badge badge-red">Hết hàng</span>'
               }
             </td>
-            <td style="text-align:right; white-space:nowrap;">
+            <td class="col-actions" style="text-align:center; white-space:nowrap;">
               <button class="btn btn-secondary btn-sm" onclick="openMenuModal(${item.id})">Sửa</button>
               <button class="btn btn-danger btn-sm" onclick="deleteMenuItem(${item.id})">Xóa</button>
             </td>
@@ -2990,22 +3349,62 @@
         updateImagePreview("");
       }
 
+      let pendingImageFile = null;
+
       function handleImageFileSelect(event) {
         const file = event.target.files[0];
-        if (!file) return;
-        if (file.size > 5 * 1024 * 1024) {
+        pendingImageFile = file || null;
+      }
+
+      function uploadSelectedMenuImage() {
+        const fileInput = document.getElementById("itemImageFile");
+        const file =
+          pendingImageFile ||
+          (fileInput && fileInput.files ? fileInput.files[0] : null);
+
+        if (!file) {
           showAdminNotify(
-            "Vui lòng chọn ảnh có dung lượng nhỏ hơn 5MB!",
+            "Vui lòng chọn một file ảnh trước khi bấm Tải lên!",
             "warning",
           );
-          event.target.value = "";
           return;
+        }
+
+        // 1. Chặn file sai định dạng ngay từ Frontend (VD: .exe, .txt, .pdf...)
+        const allowedExtensions = /\.(jpg|jpeg|png|gif|webp|bmp|svg)$/i;
+        const isImageMime = file.type && file.type.startsWith("image/");
+        const isImageExt = allowedExtensions.test(file.name || "");
+        if (!isImageMime || !isImageExt) {
+          showAdminNotify(
+            "Định dạng file không hợp lệ! Vui lòng chỉ chọn file ảnh (JPG, JPEG, PNG, GIF, WEBP, BMP, SVG).",
+            "error",
+          );
+          if (fileInput) fileInput.value = "";
+          pendingImageFile = null;
+          return;
+        }
+
+        // 2. Chặn file quá dung lượng (giới hạn tối đa 5MB, chặn mọi file >5MB / >10MB)
+        if (file.size > 5 * 1024 * 1024) {
+          showAdminNotify(
+            "Dung lượng ảnh vượt quá giới hạn! Vui lòng chọn ảnh nhỏ hơn 5MB.",
+            "error",
+          );
+          if (fileInput) fileInput.value = "";
+          pendingImageFile = null;
+          return;
+        }
+
+        const btn = document.getElementById("uploadImageBtn");
+        const prevText = btn ? btn.textContent : "Tải lên";
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Đang tải...";
         }
 
         const reader = new FileReader();
         reader.onload = async function (e) {
           const base64 = e.target.result;
-          updateImagePreview(base64);
           try {
             const res = await apiFetch("/api/menu/upload-image", {
               method: "POST",
@@ -3015,8 +3414,22 @@
               }),
             });
             document.getElementById("itemImage").value = res.image_url;
+            updateImagePreview(res.image_url || base64);
+            showAdminNotify("Tải ảnh lên thành công!", "success");
           } catch (err) {
             showAdminNotify("Tải ảnh lên thất bại: " + err.message, "error");
+          } finally {
+            if (btn) {
+              btn.disabled = false;
+              btn.textContent = prevText;
+            }
+          }
+        };
+        reader.onerror = function () {
+          showAdminNotify("Không thể đọc file đã chọn!", "error");
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = prevText;
           }
         };
         reader.readAsDataURL(file);
@@ -3487,6 +3900,107 @@
         }
       }
 
+      // ----- Ngày hiệu lực voucher: dd/mm/yyyy -----
+      function parseVoucherDateTime(raw) {
+        if (!raw) return null;
+        if (raw instanceof Date) return isNaN(raw.getTime()) ? null : raw;
+        const str = String(raw).trim();
+        const m = str.match(
+          /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/,
+        );
+        if (m) {
+          return new Date(
+            Number(m[1]),
+            Number(m[2]) - 1,
+            Number(m[3]),
+            Number(m[4] || 0),
+            Number(m[5] || 0),
+            Number(m[6] || 0),
+          );
+        }
+        const d = new Date(str); // dạng ISO có múi giờ (Z) do MySQL trả về
+        return isNaN(d.getTime()) ? null : d;
+      }
+
+      function formatVoucherDate(raw) {
+        const d = parseVoucherDateTime(raw);
+        if (!d) return "";
+        const dd = String(d.getDate()).padStart(2, "0");
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        return `${dd}/${mm}/${d.getFullYear()}`;
+      }
+
+      // "Hiệu lực đến" chỉ có ngày -> coi như hết hiệu lực vào cuối ngày đó
+      function isVoucherExpired(v) {
+        const to = parseVoucherDateTime(v.valid_to);
+        if (!to) return false;
+        const end = new Date(to.getTime());
+        if (
+          end.getHours() === 0 &&
+          end.getMinutes() === 0 &&
+          end.getSeconds() === 0
+        ) {
+          end.setHours(23, 59, 59, 999);
+        }
+        return Date.now() > end.getTime();
+      }
+
+      function dmyToSqlDateTime(text, endOfDay) {
+        const m = String(text || "")
+          .trim()
+          .match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (!m) return null;
+        const d = Number(m[1]);
+        const mo = Number(m[2]);
+        const y = Number(m[3]);
+        const check = new Date(y, mo - 1, d);
+        if (
+          check.getFullYear() !== y ||
+          check.getMonth() !== mo - 1 ||
+          check.getDate() !== d
+        ) {
+          return null; // ngày không tồn tại (VD 31/02)
+        }
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${y}-${pad(mo)}-${pad(d)} ${endOfDay ? "23:59:59" : "00:00:00"}`;
+      }
+
+      // Tự thêm dấu "/" khi gõ: 01012026 -> 01/01/2026
+      function maskDateInput(el) {
+        const digits = el.value.replace(/\D/g, "").slice(0, 8);
+        let out = digits;
+        if (digits.length > 4) {
+          out = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+        } else if (digits.length > 2) {
+          out = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+        }
+        el.value = out;
+      }
+
+      // Mở lịch chọn ngày (không giới hạn, chọn được cả ngày đã qua để test)
+      function openDatePicker(pickerId, textId) {
+        const picker = document.getElementById(pickerId);
+        const textEl = document.getElementById(textId);
+        if (!picker) return;
+        const sql = dmyToSqlDateTime(textEl ? textEl.value : "", false);
+        picker.value = sql ? sql.slice(0, 10) : "";
+        if (typeof picker.showPicker === "function") {
+          try {
+            picker.showPicker();
+            return;
+          } catch (e) {}
+        }
+        picker.focus();
+        picker.click();
+      }
+
+      function applyPickedDate(textId, isoDate) {
+        if (!isoDate) return;
+        const [y, m, d] = isoDate.split("-");
+        const el = document.getElementById(textId);
+        if (el) el.value = `${d}/${m}/${y}`;
+      }
+
       function renderVouchersTable() {
         const tbody = document.getElementById("vouchersBody");
         if (!allVouchers.length) {
@@ -3498,8 +4012,9 @@
           .map((v) => {
             const active =
               v.is_active === undefined ? true : Boolean(v.is_active);
-            const fromTxt = (v.valid_from || "").slice(0, 10) || "-";
-            const toTxt = (v.valid_to || "").slice(0, 10) || "-";
+            const fromTxt = formatVoucherDate(v.valid_from) || "-";
+            const toTxt = formatVoucherDate(v.valid_to) || "-";
+            const expired = isVoucherExpired(v);
             const pct = Math.round(Number(v.discount_percent ?? 0));
             return `
           <tr>
@@ -3510,12 +4025,14 @@
             <td style="font-size:12px;">${fromTxt} → ${toTxt}</td>
             <td>
               ${
-                active
-                  ? '<span class="badge badge-green">Hoạt động</span>'
-                  : '<span class="badge badge-red">Tạm khóa</span>'
+                expired
+                  ? '<span class="badge badge-gray">Hết hiệu lực</span>'
+                  : active
+                    ? '<span class="badge badge-green">Hoạt động</span>'
+                    : '<span class="badge badge-red">Tạm khóa</span>'
               }
             </td>
-            <td style="text-align:right; white-space:nowrap;">
+            <td class="col-actions" style="text-align:center; white-space:nowrap;">
               <button class="btn btn-secondary btn-sm" onclick="openVoucherModal('${v.id}')">Sửa</button>
               <button class="btn btn-danger btn-sm" onclick="deleteVoucher('${v.id}')">Xóa</button>
             </td>
@@ -3542,10 +4059,12 @@
           document.getElementById("voucherMinBill").value = Math.round(
             Number(v.min_bill_amount ?? 0),
           );
-          document.getElementById("voucherValidFrom").value =
-            v.valid_from || "2026-01-01 00:00:00";
-          document.getElementById("voucherValidTo").value =
-            v.valid_to || "2026-12-31 23:59:59";
+          document.getElementById("voucherValidFrom").value = formatVoucherDate(
+            v.valid_from,
+          );
+          document.getElementById("voucherValidTo").value = formatVoucherDate(
+            v.valid_to,
+          );
           document.getElementById("voucherActive").value =
             v.is_active === false || v.is_active === 0 ? "0" : "1";
         } else {
@@ -3556,10 +4075,8 @@
           document.getElementById("voucherPercent").value = "10";
           document.getElementById("voucherMaxDiscount").value = "30000";
           document.getElementById("voucherMinBill").value = "50000";
-          document.getElementById("voucherValidFrom").value =
-            "2026-01-01 00:00:00";
-          document.getElementById("voucherValidTo").value =
-            "2026-12-31 23:59:59";
+          document.getElementById("voucherValidFrom").value = "01/01/2026";
+          document.getElementById("voucherValidTo").value = "31/12/2026";
           document.getElementById("voucherActive").value = "1";
         }
         document.getElementById("voucherModal").style.display = "flex";
@@ -3585,10 +4102,38 @@
           min_bill_amount: Math.round(
             Number(document.getElementById("voucherMinBill").value || 0),
           ),
-          valid_from: document.getElementById("voucherValidFrom").value.trim(),
-          valid_to: document.getElementById("voucherValidTo").value.trim(),
+          valid_from: dmyToSqlDateTime(
+            document.getElementById("voucherValidFrom").value,
+            false,
+          ),
+          valid_to: dmyToSqlDateTime(
+            document.getElementById("voucherValidTo").value,
+            true,
+          ),
           is_active: document.getElementById("voucherActive").value === "1",
         };
+        const rawFrom = document
+          .getElementById("voucherValidFrom")
+          .value.trim();
+        const rawTo = document.getElementById("voucherValidTo").value.trim();
+        if ((rawFrom && !payload.valid_from) || (rawTo && !payload.valid_to)) {
+          return showAdminNotify(
+            "Ngày hiệu lực phải đúng định dạng dd/mm/yyyy (VD: 31/12/2026)",
+            "warning",
+          );
+        }
+        if (
+          payload.valid_from &&
+          payload.valid_to &&
+          payload.valid_from > payload.valid_to
+        ) {
+          return showAdminNotify(
+            "Ngày bắt đầu không được sau ngày kết thúc",
+            "warning",
+          );
+        }
+        payload.valid_from = payload.valid_from || "";
+        payload.valid_to = payload.valid_to || "";
         if (!payload.code || payload.discount_percent <= 0) {
           return showAdminNotify(
             "Vui lòng nhập Mã Voucher và % giảm hợp lệ",
@@ -3716,7 +4261,7 @@
                   : '<span class="badge badge-red">Tạm khóa</span>'
               }
             </td>
-            <td style="text-align:right; white-space:nowrap;">
+            <td class="col-actions" style="text-align:center; white-space:nowrap;">
               <button class="btn btn-secondary btn-sm" onclick="openStaffModal('${u.id}')">Sửa / Đổi MK</button>
               <button
                 class="btn btn-danger btn-sm"
@@ -4114,8 +4659,13 @@
             ? Math.max(1, Math.min(5, Math.round(Number(r.order_rating || 5))))
             : 0;
 
-          if (starFilter === "DISH_ONLY") {
-            if (hasVenueRating) return false;
+          if (starFilter === "VENUE_ONLY") {
+            // Đánh giá món luôn đi kèm đánh giá Không gian & Dịch vụ, nên bộ lọc này
+            // chỉ giữ các lượt khách CHỈ đánh giá Không gian & Dịch vụ (không có món).
+            const dishItems = Array.isArray(r.item_reviews)
+              ? r.item_reviews
+              : [];
+            if (!hasVenueRating || dishItems.length > 0) return false;
           } else if (["5", "4", "3", "2", "1"].includes(starFilter)) {
             if (!hasVenueRating || roundedStar !== Number(starFilter))
               return false;
@@ -4228,7 +4778,7 @@
                 <td>${venueHtml}</td>
                 <td>${dishesHtml}</td>
                 <td>${replyHtml}</td>
-                <td style="text-align:right; white-space:nowrap;">
+                <td class="col-actions" style="text-align:center; white-space:nowrap;">
                   <div class="rev-actions-group">
                     <button class="btn btn-success btn-sm" onclick="quickAutoReplyReview('${r.id}')" title="Tự động phản hồi theo số sao">
                       Tự động PH

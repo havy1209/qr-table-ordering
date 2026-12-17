@@ -8701,39 +8701,10 @@
 
       function getFoodVisuals(item) {
         const rawImg = String(item?.image_url || "").trim();
-        const lower = (item?.name || "").toLowerCase();
-        let defaultDesc =
-          "Món ngon chế biến tươi mới, đậm đà hương vị đặc trưng của quán";
-        if (lower.includes("muối")) {
-          defaultDesc =
-            "Cà phê phin đậm đà hòa quyện lớp kem muối béo mặn thơm ngậy";
-        } else if (
-          lower.includes("bạc xỉu") ||
-          lower.includes("cà phê") ||
-          lower.includes("cafe")
-        ) {
-          defaultDesc =
-            "Cà phê phin truyền thống kết hợp sữa tươi thanh béo, thơm ngon";
-        } else if (lower.includes("trà sữa")) {
-          defaultDesc =
-            "Trà sữa thơm béo đậm vị trà cùng trân châu dai giòn sần sật";
-        } else if (lower.includes("trà đào") || lower.includes("trà")) {
-          defaultDesc =
-            "Trà thanh mát kết hợp đào miếng giòn ngọt và hương sả dịu nhẹ";
-        } else if (lower.includes("bánh mì")) {
-          defaultDesc =
-            "Bánh mì giòn rụm ăn kèm pate béo ngậy, trứng ốp la và xúc xích";
-        } else if (lower.includes("bún") || lower.includes("phở")) {
-          defaultDesc =
-            "Nước dùng ninh xương đậm đà, thịt mềm thơm chuẩn vị truyền thống";
-        } else if (lower.includes("cơm")) {
-          defaultDesc =
-            "Cơm dẻo thơm ăn kèm sườn nướng mật ong, bì, chả trứng hấp dẫn";
-        }
         return {
           img: rawImg,
           hasImg: Boolean(rawImg),
-          desc: String(item?.description || "").trim() || defaultDesc,
+          desc: String(item?.description || "").trim(),
         };
       }
 
@@ -8866,6 +8837,13 @@
       }
 
       function selectLeftNav(key) {
+        // Đổi mục thì danh sách món quay về đầu
+        if (key !== selectedLeftKey) {
+          const box = document.querySelector(
+            "#dinerOrderScreen .dishes-content-box",
+          );
+          if (box) box.scrollTop = 0;
+        }
         selectedLeftKey = key;
         if (
           key !== "menu_all" &&

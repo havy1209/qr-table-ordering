@@ -1295,13 +1295,23 @@
           <span id="cashierStaffInfo" class="staff-badge">Thu ngân</span>
           <button
             type="button"
+            id="btnCashierLogout"
             class="btn btn-danger btn-sm"
             onclick="logoutCashier()"
           >
             Đăng xuất
           </button>
+          <a
+            href="/admin.html"
+            id="btnCashierBackAdmin"
+            class="btn btn-neutral btn-sm"
+            style="display: none"
+          >
+            Quay lại Admin
+          </a>
           <button
             type="button"
+            id="btnCashierReport"
             class="btn btn-success btn-sm"
             onclick="openCashierReport()"
           >
@@ -1976,11 +1986,31 @@
       }
 
       function isWaitingForBilling(table, bill) {
-        // Server là nguồn chính: /request-cash ghi payment_method = CASH vào bill
-        return (
-          !bill?.is_paid &&
-          String(bill?.payment_method || "").toUpperCase() === "CASH"
-        );
+        const billStatus = String(bill?.status || "").toUpperCase();
+        const explicitBillFlag =
+          billStatus === "BILLING" ||
+          Boolean(bill?.is_billing) ||
+          Boolean(bill?.request_payment) ||
+          Boolean(bill?.payment_requested);
+        if (explicitBillFlag) return true;
+
+        const billIdNum = Number(bill?.id || 0);
+        if (!billIdNum) return false;
+
+        if (cashRequestedBillIds.has(billIdNum)) {
+          return true;
+        }
+
+        const parentId = Number(splitChildToParentMap[String(billIdNum)] || 0);
+        if (
+          parentId &&
+          cashRequestedBillIds.has(parentId) &&
+          parentId !== billIdNum
+        ) {
+          return false;
+        }
+
+        return false;
       }
 
       function fmtMoney(v) {
@@ -2373,7 +2403,25 @@
       function getSavedSession() {
         try {
           const raw = sessionStorage.getItem(CASHIER_SESSION_KEY);
-          return raw ? JSON.parse(raw) : null;
+          if (raw) return JSON.parse(raw);
+
+          // Tự động nhận phiên đăng nhập từ trang Admin (nếu đang mở từ Admin)
+          const adminToken = localStorage.getItem("admin_token");
+          const adminUserRaw = localStorage.getItem("admin_user");
+          if (adminToken && adminUserRaw) {
+            const adminUser = JSON.parse(adminUserRaw);
+            const role = String(adminUser?.role || "").toUpperCase();
+            if (role === "ADMIN" && adminUser?.username) {
+              const sess = {
+                username: adminUser.username,
+                role,
+                token: adminToken,
+              };
+              sessionStorage.setItem(CASHIER_SESSION_KEY, JSON.stringify(sess));
+              return sess;
+            }
+          }
+          return null;
         } catch (e) {
           return null;
         }
@@ -2386,6 +2434,16 @@
           loadTables();
           loadPaidHistory();
         }, 4000);
+      }
+
+      function isFromAdminSession(session) {
+        const params = new URLSearchParams(window.location.search);
+        const fromParam = (params.get("from") || "").toLowerCase();
+        const ref = String(document.referrer || "").toLowerCase();
+        const role = String(session?.role || "").toUpperCase();
+        return (
+          role === "ADMIN" || fromParam === "admin" || ref.includes("/admin")
+        );
       }
 
       function applyCashierAuth(session) {
@@ -2403,6 +2461,16 @@
           shellEl.style.display = "flex";
           document.getElementById("cashierStaffInfo").innerText =
             `Tài khoản: ${session.username} (${session.role || "CASHIER"})`;
+          const fromAdmin = isFromAdminSession(session);
+          const logoutBtn = document.getElementById("btnCashierLogout");
+          const backAdminBtn = document.getElementById("btnCashierBackAdmin");
+          const reportBtn = document.getElementById("btnCashierReport");
+          if (logoutBtn)
+            logoutBtn.style.display = fromAdmin ? "none" : "inline-flex";
+          if (backAdminBtn)
+            backAdminBtn.style.display = fromAdmin ? "inline-flex" : "none";
+          if (reportBtn)
+            reportBtn.style.display = fromAdmin ? "none" : "inline-flex";
           socket.emit("join:room", "pos_cashier");
           socket.emit("join:room", "kitchen");
           socket.emit("join:room", "pos");
@@ -2635,9 +2703,8 @@
         listEl.innerHTML = filtered
           .map((t) => {
             const unpaidBills = (t.bills || []).filter((b) => !b.is_paid);
-            const hasActiveCashReq = unpaidBills.some(
-              (b) =>
-                isWaitingForBilling(t, b) && countUnreadyItems(b.items) === 0,
+            const hasActiveCashReq = unpaidBills.some((b) =>
+              isWaitingForBilling(t, b),
             );
             let st = t.status || "EMPTY";
             if (st === "BILLING" && !hasActiveCashReq) {

@@ -57,7 +57,7 @@
         gap: 14px;
         position: sticky;
         top: 0;
-        z-index: 30;
+        z-index: 20;
       }
       .topbar-left {
         display: flex;
@@ -136,7 +136,7 @@
         max-width: 1400px;
         width: 100%;
         margin: 0 auto;
-        padding: 20px 24px 28px;
+        padding: 22px 24px;
       }
 
       .error-banner {
@@ -158,40 +158,17 @@
         background: var(--surface);
         border: 1px solid var(--border);
         border-radius: 14px;
-        padding: 16px 20px;
+        padding: 18px 20px;
         display: grid;
-        grid-template-columns: repeat(4, minmax(185px, 1fr)) auto;
+        grid-template-columns: repeat(4, minmax(185px, 1fr));
         gap: 14px;
         align-items: end;
-        margin-bottom: 18px;
+        margin-bottom: 20px;
       }
       @media (max-width: 900px) {
         .filter-card {
           grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
         }
-      }
-
-      .btn-clear-filter {
-        height: 36.5px;
-        padding: 0 12px;
-        border-radius: 10px;
-        border: 1px solid #475569;
-        background: #17212b;
-        color: var(--text-muted);
-        font-size: 12.5px;
-        font-weight: 700;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 5px;
-        white-space: nowrap;
-        transition: all 0.15s;
-      }
-      .btn-clear-filter:hover {
-        border-color: var(--red);
-        color: #ff9f95;
-        background: rgba(231, 76, 60, 0.12);
       }
 
       .form-group label {
@@ -262,13 +239,13 @@
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
         gap: 16px;
-        margin-bottom: 18px;
+        margin-bottom: 20px;
       }
       .stat-card {
         background: var(--surface);
         border: 1px solid var(--border);
         border-radius: 12px;
-        padding: 16px 18px;
+        padding: 18px;
       }
       .stat-title {
         font-size: 12px;
@@ -297,7 +274,7 @@
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
         gap: 16px;
-        margin-bottom: 18px;
+        margin-bottom: 20px;
       }
       @media (max-width: 520px) {
         .tables-two-col {
@@ -309,11 +286,8 @@
         background: var(--surface);
         border: 1px solid var(--border);
         border-radius: 14px;
-        padding: 18px 20px;
-        margin-bottom: 18px;
-      }
-      .tables-two-col .panel {
-        margin-bottom: 0;
+        padding: 20px;
+        margin-bottom: 20px;
       }
       .panel-header {
         display: flex;
@@ -345,40 +319,13 @@
 
       .table-wrap {
         overflow-x: auto;
-        overflow-y: auto;
-        border-radius: 8px;
       }
-      .panel-subtable .table-wrap {
-        max-height: 220px;
-      }
-      .panel-bills .table-wrap {
-        max-height: 440px;
-      }
-      .table-wrap::-webkit-scrollbar {
-        width: 6px;
-        height: 6px;
-      }
-      .table-wrap::-webkit-scrollbar-track {
-        background: rgba(23, 33, 43, 0.6);
-        border-radius: 4px;
-      }
-      .table-wrap::-webkit-scrollbar-thumb {
-        background: #475569;
-        border-radius: 4px;
-      }
-      .table-wrap::-webkit-scrollbar-thumb:hover {
-        background: #64748b;
-      }
-
       table {
         width: 100%;
         border-collapse: collapse;
         font-size: 13px;
       }
-      thead th {
-        position: sticky;
-        top: 0;
-        z-index: 2;
+      th {
         text-align: left;
         padding: 11px 12px;
         background: #17212b;
@@ -545,15 +492,6 @@
             <option value="BANK_TRANSFER">Chuyển khoản</option>
           </select>
         </div>
-
-        <button
-          type="button"
-          class="btn-clear-filter"
-          title="Xóa tất cả điều kiện lọc"
-          onclick="clearAllFilters()"
-        >
-          ✕ Xóa lọc
-        </button>
       </div>
 
       <!-- Thẻ tổng hợp -->
@@ -574,7 +512,7 @@
 
       <!-- Bảng nhóm theo Ngày/Ca và Phương thức -->
       <div class="tables-two-col">
-        <div class="panel panel-subtable">
+        <div class="panel">
           <div class="panel-header">
             <h2>Doanh thu theo Ngày & Ca làm việc</h2>
           </div>
@@ -597,7 +535,7 @@
           </div>
         </div>
 
-        <div class="panel panel-subtable">
+        <div class="panel">
           <div class="panel-header">
             <h2>Doanh thu theo Phương thức thanh toán</h2>
           </div>
@@ -621,7 +559,7 @@
       </div>
 
       <!-- Danh sách hóa đơn chi tiết -->
-      <div class="panel panel-bills">
+      <div class="panel">
         <div class="panel-header">
           <h2>Danh sách hóa đơn đã thanh toán</h2>
         </div>
@@ -724,6 +662,7 @@
           ctx = {
             account: rawAccount || "admin",
             role: "ADMIN",
+            from: "admin",
             backUrl: "/admin.html",
             backLabel: "Quay lại Admin",
           };
@@ -735,8 +674,9 @@
           rawAccount.toLowerCase().startsWith("thungan")
         ) {
           ctx = {
-            account: rawAccount || "thungan01",
+            account: rawAccount || "cashier01",
             role: "CASHIER",
+            from: "cashier",
             backUrl: "/cashier.html",
             backLabel: "Quay lại Thu ngân",
           };
@@ -747,6 +687,7 @@
           ctx = {
             account: saved.account,
             role: isSavedAdmin ? "ADMIN" : "CASHIER",
+            from: isSavedAdmin ? "admin" : "cashier",
             backUrl: isSavedAdmin ? "/admin.html" : "/cashier.html",
             backLabel: isSavedAdmin ? "Quay lại Admin" : "Quay lại Thu ngân",
           };
@@ -756,13 +697,15 @@
             ctx = {
               account: "admin",
               role: "ADMIN",
+              from: "admin",
               backUrl: "/admin.html",
               backLabel: "Quay lại Admin",
             };
           } else {
             ctx = {
-              account: "thungan01",
+              account: "cashier01",
               role: "CASHIER",
+              from: "cashier",
               backUrl: "/cashier.html",
               backLabel: "Quay lại Thu ngân",
             };
@@ -771,11 +714,12 @@
 
         sessionStorage.setItem(SESSION_CTX_KEY, JSON.stringify(ctx));
 
-        if (
-          window.location.pathname !== "/report.html" ||
-          window.location.search
-        ) {
-          history.replaceState(null, "", "/report.html");
+        const cleanParams = new URLSearchParams({
+          from: ctx.from,
+        });
+        const targetUrl = `/report.html?${cleanParams.toString()}`;
+        if (window.location.pathname + window.location.search !== targetUrl) {
+          history.replaceState(null, "", targetUrl);
         }
 
         return ctx;
@@ -838,42 +782,12 @@
         return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
       }
 
-      function syncDateRangeBounds() {
-        const fromTextEl = document.getElementById("filterFromText");
-        const fromPickerEl = document.getElementById("filterFromPicker");
-        const toTextEl = document.getElementById("filterToText");
-        const toPickerEl = document.getElementById("filterToPicker");
-
-        const fromIso =
-          dmyToIso(fromTextEl?.value || "") || fromPickerEl?.value || "";
-        const toIso =
-          dmyToIso(toTextEl?.value || "") || toPickerEl?.value || "";
-
-        if (toPickerEl) {
-          toPickerEl.min = fromIso || "";
-        }
-        if (fromPickerEl) {
-          fromPickerEl.max = toIso || "";
-        }
-
-        if (fromIso && toIso && toIso < fromIso) {
-          if (toPickerEl) toPickerEl.value = fromIso;
-          if (toTextEl) toTextEl.value = isoToDmy(fromIso);
-          if (fromPickerEl) fromPickerEl.max = fromIso;
-        }
-      }
-
       function openNativeDatePicker(pickerId, textId) {
         const picker = document.getElementById(pickerId);
         const textEl = document.getElementById(textId);
         if (!picker) return;
-        syncDateRangeBounds();
         const iso = dmyToIso(textEl?.value || "");
-        if (iso) {
-          picker.value = iso;
-        } else if (pickerId === "filterToPicker" && picker.min) {
-          picker.value = "";
-        }
+        if (iso) picker.value = iso;
         if (typeof picker.showPicker === "function") {
           picker.showPicker();
         } else {
@@ -891,20 +805,6 @@
           from: dmyToIso(fromText) || (!fromText.trim() ? fromPicker : ""),
           to: dmyToIso(toText) || (!toText.trim() ? toPicker : ""),
         };
-      }
-
-      function clearAllFilters() {
-        document.getElementById("filterFromText").value = "";
-        document.getElementById("filterFromPicker").value = "";
-        document.getElementById("filterToText").value = "";
-        document.getElementById("filterToPicker").value = "";
-        syncDateRangeBounds();
-        document.getElementById("filterShift").value = "ALL";
-        document.getElementById("filterMethod").value = "ALL";
-        document.getElementById("searchBillCode").value = "";
-        document.getElementById("searchTableNumber").value = "";
-        document.getElementById("searchVoucherCode").value = "";
-        loadRevenueReport();
       }
 
       let allBillsCache = [];
@@ -1224,11 +1124,9 @@
           const iso = dmyToIso(formatted);
           if (iso) {
             pickerEl.value = iso;
-            syncDateRangeBounds();
             loadRevenueReport();
           } else if (!formatted) {
             pickerEl.value = "";
-            syncDateRangeBounds();
             loadRevenueReport();
           }
         });
@@ -1240,13 +1138,11 @@
           } else if (!textEl.value.trim()) {
             pickerEl.value = "";
           }
-          syncDateRangeBounds();
           loadRevenueReport();
         });
 
         pickerEl.addEventListener("change", () => {
           textEl.value = isoToDmy(pickerEl.value);
-          syncDateRangeBounds();
           loadRevenueReport();
         });
       }

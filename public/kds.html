@@ -137,6 +137,21 @@
       .btn-logout:hover {
         background: #c0392b;
       }
+      .btn-back-admin {
+        background: #334155;
+        color: #f8fafc;
+        border: 1px solid #475569;
+        padding: 7px 12px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+      }
+      .btn-back-admin:hover {
+        background: #475569;
+      }
       .stock-box {
         background: #243342;
         border: 1px solid #3b4f63;
@@ -501,9 +516,22 @@
           </div>
           <div class="header-right">
             <span id="kdsStaffInfo" class="staff-badge">Bếp</span>
-            <button type="button" class="btn-logout" onclick="logoutKds()">
+            <button
+              type="button"
+              id="btnKdsLogout"
+              class="btn-logout"
+              onclick="logoutKds()"
+            >
               Đăng xuất
             </button>
+            <a
+              href="/admin.html"
+              id="btnKdsBackAdmin"
+              class="btn-back-admin"
+              style="display: none"
+            >
+              Quay lại Admin
+            </a>
           </div>
         </div>
 
@@ -595,6 +623,8 @@
 
     <script>
       const KDS_SESSION_KEY = "vres_kds_session_v1";
+      const ADMIN_SSO_KEY = "vres_admin_sso_v1";
+      const KDS_LOGGED_OUT_KEY = "vres_kds_manual_logout_v1";
       let kdsSession = null;
       let kdsStarted = false;
 
@@ -641,10 +671,76 @@
       function getSavedKdsSession() {
         try {
           const raw = sessionStorage.getItem(KDS_SESSION_KEY);
-          return raw ? JSON.parse(raw) : null;
+          if (raw) {
+            return JSON.parse(raw);
+          }
+          // Tự động nhận phiên Admin (SSO) nếu chưa chủ động đăng xuất riêng trang KDS
+          if (sessionStorage.getItem(KDS_LOGGED_OUT_KEY) === "1") {
+            return null;
+          }
+          const adminUserRaw = localStorage.getItem("admin_user");
+          const adminToken = localStorage.getItem("admin_token") || "";
+          if (adminUserRaw) {
+            const adminUser = JSON.parse(adminUserRaw);
+            const role = String(adminUser?.role || "")
+              .trim()
+              .toUpperCase();
+            if (
+              adminUser &&
+              adminUser.username &&
+              ["ADMIN", "STAFF", "KITCHEN", "BEP", "CHEF"].includes(role)
+            ) {
+              const sessionData = {
+                username: adminUser.username,
+                role: role,
+                token: adminToken,
+                fromAdminSso: true,
+              };
+              sessionStorage.setItem(
+                KDS_SESSION_KEY,
+                JSON.stringify(sessionData),
+              );
+              return sessionData;
+            }
+          }
+          const ssoRaw = localStorage.getItem(ADMIN_SSO_KEY);
+          if (ssoRaw) {
+            const sso = JSON.parse(ssoRaw);
+            const role = String(sso?.role || "")
+              .trim()
+              .toUpperCase();
+            if (
+              sso &&
+              sso.username &&
+              ["ADMIN", "STAFF", "KITCHEN", "BEP", "CHEF"].includes(role)
+            ) {
+              const sessionData = {
+                username: sso.username,
+                role: role,
+                token: sso.token || "",
+                fromAdminSso: true,
+              };
+              sessionStorage.setItem(
+                KDS_SESSION_KEY,
+                JSON.stringify(sessionData),
+              );
+              return sessionData;
+            }
+          }
+          return null;
         } catch (e) {
           return null;
         }
+      }
+
+      function isFromAdminSession(session) {
+        const params = new URLSearchParams(window.location.search);
+        const fromParam = (params.get("from") || "").toLowerCase();
+        const ref = String(document.referrer || "").toLowerCase();
+        const role = String(session?.role || "").toUpperCase();
+        return (
+          role === "ADMIN" || fromParam === "admin" || ref.includes("/admin")
+        );
       }
 
       function applyKdsAuthView(session) {
@@ -656,6 +752,13 @@
           appEl.style.display = "block";
           document.getElementById("kdsStaffInfo").innerText =
             `Tài khoản: ${session.username} (${session.role || "KITCHEN"})`;
+          const fromAdmin = isFromAdminSession(session);
+          const logoutBtn = document.getElementById("btnKdsLogout");
+          const backAdminBtn = document.getElementById("btnKdsBackAdmin");
+          if (logoutBtn)
+            logoutBtn.style.display = fromAdmin ? "none" : "inline-flex";
+          if (backAdminBtn)
+            backAdminBtn.style.display = fromAdmin ? "inline-flex" : "none";
           socket.emit("join:room", "kitchen_room");
           if (!kdsStarted) {
             kdsStarted = true;
@@ -732,6 +835,7 @@
             role: role || "KITCHEN",
             token: data.token || "",
           };
+          sessionStorage.removeItem(KDS_LOGGED_OUT_KEY);
           sessionStorage.setItem(KDS_SESSION_KEY, JSON.stringify(sessionData));
           applyKdsAuthView(sessionData);
         } catch (err) {
@@ -742,6 +846,7 @@
 
       function logoutKds() {
         sessionStorage.removeItem(KDS_SESSION_KEY);
+        sessionStorage.setItem(KDS_LOGGED_OUT_KEY, "1");
         applyKdsAuthView(null);
       }
 
