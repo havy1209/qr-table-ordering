@@ -2,6 +2,7 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Bếp & Bar — Điều Phối Chế Biến</title>
     <script src="/socket.io/socket.io.js"></script>
     <link
@@ -74,6 +75,31 @@
       }
       .login-field input:focus {
         border-color: #f39c12;
+      }
+      .password-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+      .password-wrap input {
+        padding-right: 42px;
+      }
+      .toggle-pw-btn {
+        position: absolute;
+        right: 8px;
+        background: transparent;
+        border: none;
+        color: #94a3b8;
+        cursor: pointer;
+        font-size: 16px;
+        padding: 4px 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+      }
+      .toggle-pw-btn:hover {
+        color: #f8fafc;
       }
       .login-error {
         color: #e74c3c;
@@ -304,8 +330,8 @@
         background: #334155;
       }
       .filter-btn.active {
-        background: #3498db;
-        border-color: #3498db;
+        background: #27ae60;
+        border-color: #27ae60;
         color: white;
       }
       .filter-btn.active[data-filter="PENDING"] {
@@ -353,7 +379,7 @@
         border-radius: 10px;
         padding: 10px 11px;
         box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
-        border-top: 4px solid #3498db;
+        border-top: 7px solid #3498db;
         transition: all 0.2s ease;
         display: flex;
         flex-direction: column;
@@ -432,7 +458,7 @@
         flex: 1;
         min-width: 0;
         font-weight: 800;
-        color: #0f172a;
+        color: #184c78;
         line-height: 1.3;
         word-break: break-word;
       }
@@ -483,6 +509,146 @@
       .btn-ready {
         background: #27ae60;
       }
+
+      @media (max-width: 767px) {
+        body {
+          padding: 0 10px 16px;
+        }
+        .login-card {
+          padding: 20px 16px;
+        }
+        .kds-sticky-top {
+          padding-top: 10px;
+          padding-bottom: 10px;
+          margin-bottom: 12px;
+        }
+        .kds-sticky-top .header {
+          margin-bottom: 8px;
+          padding-bottom: 8px;
+          gap: 8px;
+        }
+        .header h2 {
+          font-size: 16px;
+          line-height: 1.25;
+        }
+        .header-right {
+          width: 100%;
+          margin-left: 0;
+          justify-content: space-between;
+          gap: 8px;
+        }
+        .staff-badge {
+          font-size: 12px;
+          padding: 6px 10px;
+          max-width: 68%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .btn-logout,
+        .btn-back-admin {
+          padding: 7px 11px;
+          font-size: 12px;
+          white-space: nowrap;
+        }
+        .kds-sticky-top .stock-box {
+          padding: 10px;
+          margin-bottom: 8px;
+        }
+        .stock-header {
+          gap: 6px;
+          margin-bottom: 8px;
+        }
+        .stock-title {
+          font-size: 12.5px;
+        }
+        .stock-actions {
+          width: 100%;
+          gap: 6px;
+        }
+        .btn-restock-all {
+          width: 100%;
+          padding: 7px 10px;
+          font-size: 12px;
+        }
+        .search-input {
+          min-width: 0;
+          width: 100%;
+          font-size: 13.5px;
+          padding: 8px 10px;
+        }
+        .stock-list {
+          max-height: 76px;
+          gap: 6px;
+          flex-wrap: nowrap;
+          overflow-x: auto;
+          overflow-y: hidden;
+          padding-bottom: 4px;
+        }
+        .stock-list button {
+          white-space: nowrap;
+          flex-shrink: 0;
+        }
+        .toolbar {
+          gap: 8px;
+        }
+        .filter-bar {
+          width: 100%;
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 6px;
+        }
+        .filter-btn {
+          padding: 8px 4px;
+          font-size: 12px;
+          text-align: center;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .search-bar {
+          width: 100%;
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+          gap: 6px;
+        }
+        .toolbar .search-input {
+          padding: 8px 9px;
+          font-size: 13px;
+        }
+        .btn-clear-filter {
+          padding: 8px 11px;
+          font-size: 12.5px;
+          white-space: nowrap;
+        }
+        .grid {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 10px;
+        }
+        .ticket {
+          padding: 12px;
+          min-height: auto;
+          border-top-width: 8px;
+        }
+        .ticket-table {
+          font-size: 16px;
+        }
+        .item-row {
+          font-size: 15px;
+        }
+        .btn-act {
+          padding: 10px 10px;
+          font-size: 13.5px;
+        }
+      }
+      @media (max-width: 480px) {
+        .search-bar {
+          grid-template-columns: minmax(0, 1fr) auto;
+        }
+        #searchDishInput {
+          grid-column: 1 / -1;
+        }
+      }
     </style>
   </head>
   <body>
@@ -495,11 +661,55 @@
         </div>
         <div class="login-field">
           <label>Mật khẩu</label>
-          <input
-            id="kdsPassword"
-            type="password"
-            placeholder="Nhập mật khẩu..."
-          />
+          <div class="password-wrap">
+            <input
+              id="kdsPassword"
+              type="password"
+              placeholder="Nhập mật khẩu..."
+            />
+            <button
+              type="button"
+              id="btnToggleKdsPw"
+              class="toggle-pw-btn"
+              onclick="toggleKdsPassword()"
+              title="Hiện mật khẩu"
+              aria-label="Hiện/Ẩn mật khẩu"
+            >
+              <svg
+                id="kdsPwIconEye"
+                xmlns="http://www.w3.org/2000/svg"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg
+                id="kdsPwIconEyeOff"
+                xmlns="http://www.w3.org/2000/svg"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                style="display: none"
+              >
+                <path
+                  d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"
+                ></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+              </svg>
+            </button>
+          </div>
         </div>
         <div id="kdsLoginError" class="login-error"></div>
         <button type="button" class="login-btn" onclick="loginKds()">
@@ -625,8 +835,103 @@
       const KDS_SESSION_KEY = "vres_kds_session_v1";
       const ADMIN_SSO_KEY = "vres_admin_sso_v1";
       const KDS_LOGGED_OUT_KEY = "vres_kds_manual_logout_v1";
+      const KDS_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
       let kdsSession = null;
       let kdsStarted = false;
+
+      function toggleKdsPassword() {
+        const input = document.getElementById("kdsPassword");
+        const btn = document.getElementById("btnToggleKdsPw");
+        const eyeIcon = document.getElementById("kdsPwIconEye");
+        const eyeOffIcon = document.getElementById("kdsPwIconEyeOff");
+        if (!input || !btn) return;
+        const isHidden = input.type === "password";
+        input.type = isHidden ? "text" : "password";
+        if (eyeIcon) eyeIcon.style.display = isHidden ? "none" : "block";
+        if (eyeOffIcon) eyeOffIcon.style.display = isHidden ? "block" : "none";
+        btn.title = isHidden ? "Ẩn mật khẩu" : "Hiện mật khẩu";
+      }
+
+      function isJwtExpired(token) {
+        try {
+          if (!token || typeof token !== "string") return false;
+          const parts = token.split(".");
+          if (parts.length !== 3) return false;
+          const payload = JSON.parse(
+            atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")),
+          );
+          if (payload && typeof payload.exp === "number") {
+            return Date.now() >= payload.exp * 1000;
+          }
+          return false;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function handleKdsSessionExpired(
+        message = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
+      ) {
+        sessionStorage.removeItem(KDS_SESSION_KEY);
+        sessionStorage.setItem(KDS_LOGGED_OUT_KEY, "1");
+        applyKdsAuthView(null);
+        const errEl = document.getElementById("kdsLoginError");
+        if (errEl) {
+          errEl.innerText = message;
+          errEl.style.display = "block";
+        }
+      }
+
+      function ensureKdsSessionValid() {
+        if (!kdsSession) {
+          handleKdsSessionExpired();
+          return false;
+        }
+        try {
+          const raw = sessionStorage.getItem(KDS_SESSION_KEY);
+          if (!raw) {
+            handleKdsSessionExpired();
+            return false;
+          }
+          const parsed = JSON.parse(raw);
+          if (!parsed || !parsed.username) {
+            handleKdsSessionExpired();
+            return false;
+          }
+          if (
+            typeof parsed.expiresAt === "number" &&
+            Date.now() > parsed.expiresAt
+          ) {
+            handleKdsSessionExpired();
+            return false;
+          }
+          if (parsed.token && isJwtExpired(parsed.token)) {
+            handleKdsSessionExpired();
+            return false;
+          }
+          if (parsed.fromAdminSso) {
+            const hasAdminUser = Boolean(localStorage.getItem("admin_user"));
+            const hasAdminToken = Boolean(localStorage.getItem("admin_token"));
+            const hasVresAdminToken = Boolean(
+              localStorage.getItem("vres_admin_token"),
+            );
+            const hasSso = Boolean(localStorage.getItem(ADMIN_SSO_KEY));
+            if (
+              !hasAdminUser &&
+              !hasAdminToken &&
+              !hasVresAdminToken &&
+              !hasSso
+            ) {
+              handleKdsSessionExpired();
+              return false;
+            }
+          }
+          return true;
+        } catch (e) {
+          handleKdsSessionExpired();
+          return false;
+        }
+      }
 
       const socket = io({
         transports: ["polling", "websocket"],
@@ -672,7 +977,16 @@
         try {
           const raw = sessionStorage.getItem(KDS_SESSION_KEY);
           if (raw) {
-            return JSON.parse(raw);
+            const parsed = JSON.parse(raw);
+            if (
+              (typeof parsed?.expiresAt === "number" &&
+                Date.now() > parsed.expiresAt) ||
+              (parsed?.token && isJwtExpired(parsed.token))
+            ) {
+              sessionStorage.removeItem(KDS_SESSION_KEY);
+              return null;
+            }
+            return parsed;
           }
           // Tự động nhận phiên Admin (SSO) nếu chưa chủ động đăng xuất riêng trang KDS
           if (sessionStorage.getItem(KDS_LOGGED_OUT_KEY) === "1") {
@@ -688,13 +1002,15 @@
             if (
               adminUser &&
               adminUser.username &&
-              ["ADMIN", "STAFF", "KITCHEN", "BEP", "CHEF"].includes(role)
+              ["ADMIN", "STAFF", "KITCHEN", "BEP", "CHEF"].includes(role) &&
+              !isJwtExpired(adminToken)
             ) {
               const sessionData = {
                 username: adminUser.username,
                 role: role,
                 token: adminToken,
                 fromAdminSso: true,
+                expiresAt: Date.now() + KDS_SESSION_TTL_MS,
               };
               sessionStorage.setItem(
                 KDS_SESSION_KEY,
@@ -712,13 +1028,15 @@
             if (
               sso &&
               sso.username &&
-              ["ADMIN", "STAFF", "KITCHEN", "BEP", "CHEF"].includes(role)
+              ["ADMIN", "STAFF", "KITCHEN", "BEP", "CHEF"].includes(role) &&
+              !isJwtExpired(sso.token || "")
             ) {
               const sessionData = {
                 username: sso.username,
                 role: role,
                 token: sso.token || "",
                 fromAdminSso: true,
+                expiresAt: Date.now() + KDS_SESSION_TTL_MS,
               };
               sessionStorage.setItem(
                 KDS_SESSION_KEY,
@@ -736,11 +1054,7 @@
       function isFromAdminSession(session) {
         const params = new URLSearchParams(window.location.search);
         const fromParam = (params.get("from") || "").toLowerCase();
-        const ref = String(document.referrer || "").toLowerCase();
-        const role = String(session?.role || "").toUpperCase();
-        return (
-          role === "ADMIN" || fromParam === "admin" || ref.includes("/admin")
-        );
+        return fromParam === "admin";
       }
 
       function applyKdsAuthView(session) {
@@ -793,7 +1107,9 @@
         }
       }
 
+      let isLoggingInKds = false;
       async function loginKds() {
+        if (isLoggingInKds) return;
         const username = (
           document.getElementById("kdsUsername").value || ""
         ).trim();
@@ -801,12 +1117,20 @@
           document.getElementById("kdsPassword").value || ""
         ).trim();
         const errEl = document.getElementById("kdsLoginError");
+        const loginBtn = document.querySelector("#kdsLoginScreen .login-btn");
         errEl.style.display = "none";
 
         if (!username || !password) {
           errEl.innerText = "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.";
           errEl.style.display = "block";
           return;
+        }
+
+        isLoggingInKds = true;
+        const originalBtnText = loginBtn ? loginBtn.innerText : "";
+        if (loginBtn) {
+          loginBtn.disabled = true;
+          loginBtn.innerText = "Đang đăng nhập...";
         }
 
         try {
@@ -834,6 +1158,7 @@
             username: data.user?.username || username,
             role: role || "KITCHEN",
             token: data.token || "",
+            expiresAt: Date.now() + KDS_SESSION_TTL_MS,
           };
           sessionStorage.removeItem(KDS_LOGGED_OUT_KEY);
           sessionStorage.setItem(KDS_SESSION_KEY, JSON.stringify(sessionData));
@@ -841,6 +1166,12 @@
         } catch (err) {
           errEl.innerText = err.message;
           errEl.style.display = "block";
+        } finally {
+          isLoggingInKds = false;
+          if (loginBtn) {
+            loginBtn.disabled = false;
+            loginBtn.innerText = originalBtnText || "Đăng nhập màn hình bếp";
+          }
         }
       }
 
@@ -974,6 +1305,7 @@
       }
 
       function setStatusFilter(filter) {
+        if (!ensureKdsSessionValid()) return;
         currentStatusFilter = filter;
         document.querySelectorAll(".filter-btn").forEach((btn) => {
           btn.classList.toggle("active", btn.dataset.filter === filter);
@@ -992,6 +1324,7 @@
       }
 
       function handleSearchChange() {
+        if (!ensureKdsSessionValid()) return;
         dishQuery = (document.getElementById("searchDishInput").value || "")
           .trim()
           .toLowerCase();
@@ -1004,6 +1337,7 @@
       }
 
       function resetFilters() {
+        if (!ensureKdsSessionValid()) return;
         currentStatusFilter = "ALL";
         dishQuery = "";
         orderQuery = "";
@@ -1241,6 +1575,7 @@
       });
 
       function changeStatus(orderIds, tableId, status, btnEl) {
+        if (!ensureKdsSessionValid()) return;
         if (status === "READY") {
           const allCooking = orderIds.every((id) => {
             const item = activeItemsMap.get(id);
@@ -1313,10 +1648,15 @@
       }
 
       async function loadActiveTickets() {
+        if (!ensureKdsSessionValid()) return;
         try {
           const res = await fetch("/api/orders/active", {
             headers: { "ngrok-skip-browser-warning": "true" },
           });
+          if (res.status === 401) {
+            handleKdsSessionExpired();
+            return;
+          }
           const data = await res.json();
           activeItemsMap.clear();
           (data.items || []).forEach((item) => {
@@ -1344,23 +1684,39 @@
         } catch (e) {}
       }
 
+      let isRestockingAll = false;
       async function restockAllOutItems() {
+        if (isRestockingAll) return;
+        if (!ensureKdsSessionValid()) return;
         const outItems = menuItemsCache.filter((m) => !m.is_available);
         if (outItems.length === 0) return;
 
-        await Promise.all(
-          outItems.map((item) =>
-            fetch(`/api/menu/${item.id}/availability`, {
-              method: "PATCH",
-              headers: {
-                "Content-Type": "application/json",
-                "ngrok-skip-browser-warning": "true",
-              },
-              body: JSON.stringify({ is_available: true }),
-            }),
-          ),
-        );
-        loadKitchenMenuStock();
+        const btnRestockAll = document.getElementById("btnRestockAll");
+        isRestockingAll = true;
+        if (btnRestockAll) btnRestockAll.disabled = true;
+
+        try {
+          const responses = await Promise.all(
+            outItems.map((item) =>
+              fetch(`/api/menu/${item.id}/availability`, {
+                method: "PATCH",
+                headers: {
+                  "Content-Type": "application/json",
+                  "ngrok-skip-browser-warning": "true",
+                },
+                body: JSON.stringify({ is_available: true }),
+              }),
+            ),
+          );
+          if (responses.some((r) => r.status === 401)) {
+            handleKdsSessionExpired();
+            return;
+          }
+          await loadKitchenMenuStock();
+        } finally {
+          isRestockingAll = false;
+          if (btnRestockAll) btnRestockAll.disabled = false;
+        }
       }
 
       function renderStockButtons() {
@@ -1411,25 +1767,43 @@
             ? `✅ ${item.name}`
             : `🚫 Hết: ${item.name}`;
           btn.onclick = async () => {
-            await fetch(`/api/menu/${item.id}/availability`, {
-              method: "PATCH",
-              headers: {
-                "Content-Type": "application/json",
-                "ngrok-skip-browser-warning": "true",
-              },
-              body: JSON.stringify({ is_available: !item.is_available }),
-            });
-            loadKitchenMenuStock();
+            if (btn.disabled) return;
+            if (!ensureKdsSessionValid()) return;
+            btn.disabled = true;
+            btn.style.opacity = "0.6";
+            try {
+              const res = await fetch(`/api/menu/${item.id}/availability`, {
+                method: "PATCH",
+                headers: {
+                  "Content-Type": "application/json",
+                  "ngrok-skip-browser-warning": "true",
+                },
+                body: JSON.stringify({ is_available: !item.is_available }),
+              });
+              if (res.status === 401) {
+                handleKdsSessionExpired();
+                return;
+              }
+              await loadKitchenMenuStock();
+            } finally {
+              btn.disabled = false;
+              btn.style.opacity = "1";
+            }
           };
           wrap.appendChild(btn);
         });
       }
 
       async function loadKitchenMenuStock() {
+        if (!ensureKdsSessionValid()) return;
         try {
           const res = await fetch("/api/menu", {
             headers: { "ngrok-skip-browser-warning": "true" },
           });
+          if (res.status === 401) {
+            handleKdsSessionExpired();
+            return;
+          }
           const data = await res.json();
           menuItemsCache = data.menu || [];
           renderStockButtons();
@@ -1445,7 +1819,19 @@
         }
       });
 
-      applyKdsAuthView(getSavedKdsSession());
+      const initialKdsSession = getSavedKdsSession();
+      if (
+        initialKdsSession &&
+        initialKdsSession.fromAdminSso &&
+        !localStorage.getItem("admin_user") &&
+        !localStorage.getItem("admin_token") &&
+        !localStorage.getItem("vres_admin_token") &&
+        !localStorage.getItem(ADMIN_SSO_KEY)
+      ) {
+        handleKdsSessionExpired();
+      } else {
+        applyKdsAuthView(initialKdsSession);
+      }
     </script>
   </body>
 </html>

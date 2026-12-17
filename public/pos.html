@@ -11,6 +11,7 @@
     />
     <style>
       :root {
+        color-scheme: dark;
         --primary: #e67e22;
         --primary-dark: #d35400;
         --bg-body: #1c2833;
@@ -25,6 +26,39 @@
         box-sizing: border-box;
         margin: 0;
         padding: 0;
+        scrollbar-color: #475569 #17212b;
+        scrollbar-width: thin;
+      }
+      ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #17212b;
+        border-radius: 999px;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #475569;
+        border-radius: 999px;
+        border: 2px solid #17212b;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #64748b;
+      }
+      ::-webkit-scrollbar-button {
+        background: #17212b;
+        height: 12px;
+        width: 12px;
+      }
+      ::-webkit-scrollbar-button:single-button:vertical:decrement {
+        background: #17212b
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpolygon points='5,2 9,8 1,8' fill='%23cbd5e1'/%3E%3C/svg%3E")
+          center no-repeat;
+      }
+      ::-webkit-scrollbar-button:single-button:vertical:increment {
+        background: #17212b
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpolygon points='1,2 9,2 5,8' fill='%23cbd5e1'/%3E%3C/svg%3E")
+          center no-repeat;
       }
       body {
         font-family:
@@ -40,11 +74,11 @@
       }
 
       .login-overlay {
-        min-height: 100vh;
+        min-height: calc(100vh - 36px);
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 20px;
+        padding: 18px;
       }
       .login-card {
         width: 100%;
@@ -89,11 +123,55 @@
       .login-field input:focus {
         border-color: var(--primary);
       }
+      .password-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+      .password-wrap input {
+        padding-right: 42px;
+      }
+      .toggle-pw-btn {
+        position: absolute;
+        right: 8px;
+        background: transparent;
+        border: none;
+        color: #94a3b8;
+        cursor: pointer;
+        font-size: 16px;
+        padding: 4px 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+        transition: color 0.18s ease;
+      }
+      .toggle-pw-btn:hover {
+        color: #f39c12;
+      }
       .login-error {
         color: #e74c3c;
         font-size: 12px;
         margin-bottom: 12px;
         display: none;
+      }
+      .login-btn {
+        width: 100%;
+        padding: 10px;
+        border: none;
+        border-radius: 10px;
+        background: #f39c12;
+        color: #fff;
+        font-weight: 700;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      .login-btn:hover {
+        background: #d68910;
+      }
+      .login-btn:disabled {
+        opacity: 0.7;
+        cursor: not-allowed;
       }
       .pos-shell {
         display: none;
@@ -127,36 +205,51 @@
         border-bottom: 2px solid var(--surface-elevated);
         padding-bottom: 12px;
         margin-bottom: 18px;
-        gap: 14px;
-        flex-wrap: wrap;
+        gap: 12px;
+        flex-wrap: nowrap;
       }
       .header-left {
         display: flex;
         align-items: center;
-        gap: 14px;
-        flex-wrap: wrap;
+        gap: 12px;
+        flex-wrap: nowrap;
+        min-width: 0;
+        flex: 1;
       }
       .title-row {
         display: flex;
         align-items: center;
-        gap: 12px;
-        flex-wrap: wrap;
+        gap: 10px;
+        flex-wrap: nowrap;
+        min-width: 0;
+      }
+      .title-row h2 {
+        font-size: clamp(19px, 1.65vw, 24px);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .header-actions {
         display: flex;
         align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
+        gap: 8px;
+        flex-wrap: nowrap;
         margin-left: auto;
+        flex-shrink: 0;
+      }
+      .header-actions .staff-badge,
+      .header-actions button,
+      .header-actions a {
+        white-space: nowrap;
       }
       .staff-badge {
         font-size: 13px;
         color: #f8fafc;
-        background: var(--surface);
-        border: 1px solid var(--border);
-        padding: 6px 12px;
-        border-radius: 10px;
-        font-weight: 600;
+        background: #17212b;
+        border: 1px solid #334155;
+        padding: 7px 16px;
+        border-radius: 999px;
+        font-weight: 700;
       }
 
       .toolbar {
@@ -1011,6 +1104,200 @@
         background: #475569;
         color: #ffffff;
       }
+
+      /* Mobile-only layout refinements (does not affect laptop/desktop) */
+      @media (max-width: 767px) {
+        .login-overlay {
+          padding: 14px;
+        }
+        .login-card {
+          padding: 20px 16px;
+        }
+        .pos-shell.active {
+          flex-direction: column;
+        }
+        .main-area {
+          height: auto;
+          overflow-y: visible;
+          padding: 0 10px 14px 10px;
+        }
+        .sticky-top-group {
+          position: sticky;
+          top: 0;
+          padding-top: 10px;
+          padding-bottom: 6px;
+        }
+        .header {
+          padding-bottom: 8px;
+          margin-bottom: 10px;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+        .header h2 {
+          font-size: 16px;
+          line-height: 1.25;
+          white-space: normal;
+        }
+        .header-actions {
+          width: 100%;
+          margin-left: 0;
+          justify-content: space-between;
+          gap: 8px;
+        }
+        .staff-badge {
+          font-size: 12px;
+          padding: 6px 10px;
+          max-width: 68%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .btn-danger,
+        .btn-back-admin {
+          padding: 7px 11px;
+          font-size: 12px;
+          white-space: nowrap;
+        }
+        .toolbar {
+          flex-direction: column;
+          align-items: stretch;
+          padding: 12px;
+          gap: 10px;
+          border-radius: 12px;
+          margin-bottom: 10px;
+        }
+        .toolbar-selects {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+          gap: 6px;
+          align-items: center;
+        }
+        .toolbar-label {
+          grid-column: 1 / -1;
+          font-size: 13px;
+          margin-bottom: 2px;
+        }
+        .toolbar-selects select {
+          min-width: 0;
+          max-width: none;
+          width: 100%;
+          height: 38px;
+          padding: 0 8px;
+          font-size: 12.5px;
+          border-radius: 10px;
+        }
+        .toolbar-arrow {
+          font-size: 14px;
+          text-align: center;
+        }
+        .toolbar-actions-col {
+          flex-direction: row;
+          width: 100%;
+          gap: 8px;
+        }
+        .toolbar-actions-col button {
+          flex: 1;
+          height: 36px;
+          font-size: 12.5px;
+        }
+        .zone-tabs {
+          flex-wrap: nowrap;
+          overflow-x: auto;
+          padding-bottom: 4px;
+          gap: 6px;
+          margin-bottom: 6px;
+          -webkit-overflow-scrolling: touch;
+        }
+        .zone-tab {
+          white-space: nowrap;
+          flex-shrink: 0;
+          padding: 6px 12px;
+          font-size: 12px;
+        }
+        .zone-block {
+          padding: 12px;
+          margin-bottom: 14px;
+          border-radius: 12px;
+        }
+        .zone-header {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 6px;
+          padding-bottom: 8px;
+          margin-bottom: 10px;
+        }
+        .zone-title {
+          font-size: 13.5px;
+        }
+        .zone-stat {
+          font-size: 11.5px;
+          padding: 3px 10px;
+        }
+        .table-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 8px;
+        }
+        .table-card {
+          padding: 11px 10px;
+          border-top-width: 6px;
+        }
+        .card-top {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 4px;
+          padding-bottom: 6px;
+          margin-bottom: 6px;
+        }
+        .table-name {
+          font-size: 15px;
+        }
+        .badge {
+          font-size: 10px;
+          padding: 2px 7px;
+        }
+        .table-zone {
+          font-size: 11px;
+        }
+        .table-total {
+          margin-top: 6px;
+          font-size: 13px;
+        }
+        .sidebar {
+          width: 100%;
+          height: auto;
+          border-left: none;
+          border-top: 2px solid var(--surface-elevated);
+        }
+        .panel-box {
+          max-height: none;
+          padding: 12px;
+        }
+        .panel-bill-scroll {
+          max-height: 300px;
+        }
+        .panel-bill-sticky-header h3 {
+          font-size: 14.5px;
+        }
+        .chat-box {
+          padding: 12px;
+        }
+        .chat-messages {
+          min-height: 180px;
+          max-height: 240px;
+        }
+        .pos-modal-card {
+          padding: 16px;
+        }
+        .pos-modal-route {
+          padding: 10px;
+          gap: 6px;
+        }
+      }
+      @media (max-width: 480px) {
+        .table-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
     </style>
   </head>
   <body>
@@ -1103,19 +1390,58 @@
         </div>
         <div class="login-field">
           <label>Mật khẩu</label>
-          <input
-            id="posPassword"
-            type="password"
-            placeholder="Nhập mật khẩu..."
-          />
+          <div class="password-wrap">
+            <input
+              id="posPassword"
+              type="password"
+              placeholder="Nhập mật khẩu..."
+            />
+            <button
+              type="button"
+              id="btnTogglePosPw"
+              class="toggle-pw-btn"
+              onclick="togglePosPassword()"
+              title="Hiện mật khẩu"
+              aria-label="Hiện/Ẩn mật khẩu"
+            >
+              <svg
+                id="posPwIconEye"
+                xmlns="http://www.w3.org/2000/svg"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg
+                id="posPwIconEyeOff"
+                xmlns="http://www.w3.org/2000/svg"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                style="display: none"
+              >
+                <path
+                  d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"
+                ></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+              </svg>
+            </button>
+          </div>
         </div>
         <div id="posLoginError" class="login-error"></div>
-        <button
-          type="button"
-          class="btn-primary"
-          style="width: 100%"
-          onclick="loginPos()"
-        >
+        <button type="button" class="login-btn" onclick="loginPos()">
           Đăng nhập màn hình nhân viên
         </button>
       </div>
@@ -1271,7 +1597,98 @@
 
     <script>
       const POS_SESSION_KEY = "vres_pos_session_v1";
+      const POS_LOGGED_OUT_KEY = "vres_pos_manual_logout_v1";
+      const POS_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
       let posSession = null;
+
+      function togglePosPassword() {
+        const input = document.getElementById("posPassword");
+        const btn = document.getElementById("btnTogglePosPw");
+        const eyeIcon = document.getElementById("posPwIconEye");
+        const eyeOffIcon = document.getElementById("posPwIconEyeOff");
+        if (!input || !btn) return;
+        const isHidden = input.type === "password";
+        input.type = isHidden ? "text" : "password";
+        if (eyeIcon) eyeIcon.style.display = isHidden ? "none" : "block";
+        if (eyeOffIcon) eyeOffIcon.style.display = isHidden ? "block" : "none";
+        btn.title = isHidden ? "Ẩn mật khẩu" : "Hiện mật khẩu";
+      }
+
+      function isJwtExpired(token) {
+        try {
+          if (!token || typeof token !== "string") return false;
+          const parts = token.split(".");
+          if (parts.length !== 3) return false;
+          const payload = JSON.parse(
+            atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")),
+          );
+          if (payload && typeof payload.exp === "number") {
+            return Date.now() >= payload.exp * 1000;
+          }
+          return false;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function handlePosSessionExpired(
+        message = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
+      ) {
+        sessionStorage.removeItem(POS_SESSION_KEY);
+        sessionStorage.setItem(POS_LOGGED_OUT_KEY, "1");
+        selectedTableId = null;
+        applyPosAuthView(null);
+        const errEl = document.getElementById("posLoginError");
+        if (errEl) {
+          errEl.innerText = message;
+          errEl.style.display = "block";
+        }
+        if (typeof showPosToast === "function") {
+          showPosToast(message, "warning", 4500);
+        }
+      }
+
+      function ensurePosSessionValid() {
+        if (!posSession) {
+          handlePosSessionExpired();
+          return false;
+        }
+        try {
+          const raw = sessionStorage.getItem(POS_SESSION_KEY);
+          if (!raw) {
+            handlePosSessionExpired();
+            return false;
+          }
+          const parsed = JSON.parse(raw);
+          if (!parsed || !parsed.username) {
+            handlePosSessionExpired();
+            return false;
+          }
+          if (
+            typeof parsed.expiresAt === "number" &&
+            Date.now() > parsed.expiresAt
+          ) {
+            handlePosSessionExpired();
+            return false;
+          }
+          if (parsed.token && isJwtExpired(parsed.token)) {
+            handlePosSessionExpired();
+            return false;
+          }
+          if (parsed.fromAdminSso) {
+            const adminToken = localStorage.getItem("admin_token");
+            const adminUser = localStorage.getItem("admin_user");
+            if (!adminToken || !adminUser || isJwtExpired(adminToken)) {
+              handlePosSessionExpired();
+              return false;
+            }
+          }
+          return true;
+        } catch (e) {
+          handlePosSessionExpired();
+          return false;
+        }
+      }
 
       function showPosToast(message, type = "success", duration = 3500) {
         const container = document.getElementById("posToastContainer");
@@ -1518,7 +1935,22 @@
       function getSavedPosSession() {
         try {
           const raw = sessionStorage.getItem(POS_SESSION_KEY);
-          if (raw) return JSON.parse(raw);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (
+              (typeof parsed?.expiresAt === "number" &&
+                Date.now() > parsed.expiresAt) ||
+              (parsed?.token && isJwtExpired(parsed.token))
+            ) {
+              sessionStorage.removeItem(POS_SESSION_KEY);
+              return null;
+            }
+            return parsed;
+          }
+
+          if (sessionStorage.getItem(POS_LOGGED_OUT_KEY) === "1") {
+            return null;
+          }
 
           // Tự động nhận phiên đăng nhập từ trang Admin (nếu đang mở từ Admin)
           const adminToken = localStorage.getItem("admin_token");
@@ -1526,11 +1958,17 @@
           if (adminToken && adminUserRaw) {
             const adminUser = JSON.parse(adminUserRaw);
             const role = String(adminUser?.role || "").toUpperCase();
-            if (role === "ADMIN" && adminUser?.username) {
+            if (
+              role === "ADMIN" &&
+              adminUser?.username &&
+              !isJwtExpired(adminToken)
+            ) {
               const sessionData = {
                 username: adminUser.username,
                 role,
                 token: adminToken,
+                fromAdminSso: true,
+                expiresAt: Date.now() + POS_SESSION_TTL_MS,
               };
               sessionStorage.setItem(
                 POS_SESSION_KEY,
@@ -1548,11 +1986,7 @@
       function isFromAdminSession(session) {
         const params = new URLSearchParams(window.location.search);
         const fromParam = (params.get("from") || "").toLowerCase();
-        const ref = String(document.referrer || "").toLowerCase();
-        const role = String(session?.role || "").toUpperCase();
-        return (
-          role === "ADMIN" || fromParam === "admin" || ref.includes("/admin")
-        );
+        return fromParam === "admin";
       }
 
       function applyPosAuthView(session) {
@@ -1580,7 +2014,9 @@
         }
       }
 
+      let isLoggingInPos = false;
       async function loginPos() {
+        if (isLoggingInPos) return;
         const username = (
           document.getElementById("posUsername").value || ""
         ).trim();
@@ -1588,12 +2024,20 @@
           document.getElementById("posPassword").value || ""
         ).trim();
         const errEl = document.getElementById("posLoginError");
+        const loginBtn = document.querySelector("#posLoginScreen .login-btn");
         errEl.style.display = "none";
 
         if (!username || !password) {
           errEl.innerText = "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.";
           errEl.style.display = "block";
           return;
+        }
+
+        isLoggingInPos = true;
+        const originalBtnText = loginBtn ? loginBtn.innerText : "";
+        if (loginBtn) {
+          loginBtn.disabled = true;
+          loginBtn.innerText = "Đang đăng nhập...";
         }
 
         try {
@@ -1622,17 +2066,27 @@
             username: data.user?.username || username,
             role,
             token: data.token || "",
+            expiresAt: Date.now() + POS_SESSION_TTL_MS,
           };
+          sessionStorage.removeItem(POS_LOGGED_OUT_KEY);
           sessionStorage.setItem(POS_SESSION_KEY, JSON.stringify(sessionData));
           applyPosAuthView(sessionData);
         } catch (err) {
           errEl.innerText = err.message;
           errEl.style.display = "block";
+        } finally {
+          isLoggingInPos = false;
+          if (loginBtn) {
+            loginBtn.disabled = false;
+            loginBtn.innerText =
+              originalBtnText || "Đăng nhập màn hình nhân viên";
+          }
         }
       }
 
       function logoutPos() {
         sessionStorage.removeItem(POS_SESSION_KEY);
+        sessionStorage.setItem(POS_LOGGED_OUT_KEY, "1");
         applyPosAuthView(null);
       }
 
@@ -1852,17 +2306,23 @@
       }
 
       function setZoneFilter(zone) {
+        if (!ensurePosSessionValid()) return;
         activeZoneFilter = zone;
         renderZoneLayout();
       }
 
       async function loadTables() {
+        if (!ensurePosSessionValid()) return;
         const prevSrc = document.getElementById("srcTable").value;
         const prevTgt = document.getElementById("tgtTable").value;
 
         const res = await fetch("/api/table", {
           headers: { "ngrok-skip-browser-warning": "true" },
         });
+        if (res.status === 401) {
+          handlePosSessionExpired();
+          return;
+        }
         const data = await res.json();
         tablesData = Array.isArray(data) ? data : data.tables || [];
 
@@ -2160,6 +2620,7 @@
       }
 
       function selectTable(tableId) {
+        if (!ensurePosSessionValid()) return;
         selectedTableId = tableId;
         document.querySelectorAll(".table-card").forEach((c) => {
           c.classList.toggle("selected", c.dataset.tableId === String(tableId));
@@ -2323,6 +2784,7 @@
       }
 
       function mergeTables() {
+        if (!ensurePosSessionValid()) return;
         const pair = validateTablePair("gộp bàn");
         if (!pair) return;
 
@@ -2378,6 +2840,7 @@
       }
 
       function transferTable() {
+        if (!ensurePosSessionValid()) return;
         const pair = validateTablePair("chuyển bàn");
         if (!pair) return;
 
@@ -2429,6 +2892,7 @@
       }
 
       async function splitSelectedItems() {
+        if (!ensurePosSessionValid()) return;
         const checked = Array.from(
           document.querySelectorAll(".split-chk"),
         ).filter((c) => c.checked || c.indeterminate);
@@ -2612,6 +3076,7 @@
       }
 
       async function mergeSelectedBills() {
+        if (!ensurePosSessionValid()) return;
         if (!selectedTableId) return;
         const allBillCheckboxes = Array.from(
           document.querySelectorAll(".bill-merge-chk"),
@@ -2709,6 +3174,7 @@
       }
 
       function sendStaffChat() {
+        if (!ensurePosSessionValid()) return;
         const input = document.getElementById("chatInput");
         const msg = input.value.trim();
         if (!msg) return;
@@ -2728,7 +3194,40 @@
         input.value = "";
       }
 
-      applyPosAuthView(getSavedPosSession());
+      window.addEventListener("storage", (e) => {
+        if (!posSession) return;
+        if (
+          posSession.fromAdminSso &&
+          (e.key === "admin_token" || e.key === "admin_user")
+        ) {
+          ensurePosSessionValid();
+        }
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && posSession) {
+          ensurePosSessionValid();
+        }
+      });
+
+      setInterval(() => {
+        if (posSession) {
+          ensurePosSessionValid();
+        }
+      }, 1000);
+
+      const initialPosSession = getSavedPosSession();
+      if (
+        initialPosSession &&
+        initialPosSession.fromAdminSso &&
+        (!localStorage.getItem("admin_user") ||
+          !localStorage.getItem("admin_token") ||
+          isJwtExpired(localStorage.getItem("admin_token")))
+      ) {
+        handlePosSessionExpired();
+      } else {
+        applyPosAuthView(initialPosSession);
+      }
     </script>
   </body>
 </html>

@@ -603,16 +603,68 @@ router.post("/force-confirm", async (req, res) => {
 
 router.get("/ereceipt/history", async (req, res) => {
   try {
+    const requestedLimit = Number(req.query.limit);
+    const safeLimit =
+      Number.isFinite(requestedLimit) && requestedLimit > 0
+        ? Math.min(Math.floor(requestedLimit), 1000)
+        : 500;
     const [rows] = await pool.query(
       `SELECT b.*, t.table_number, v.code AS voucher_code
        FROM bills_payments b
        LEFT JOIN tables t ON b.table_id = t.id
        LEFT JOIN vouchers v ON b.voucher_id = v.id
        WHERE b.is_paid = TRUE
-       ORDER BY b.paid_at DESC, b.id DESC
-       LIMIT 50`,
+       ORDER BY COALESCE(b.paid_at, b.created_at) DESC, b.id DESC
+       LIMIT ?`,
+      [safeLimit],
     );
     res.json({ success: true, bills: rows });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.get("/ereceipt/:billId", async (req, res) => {
+  const rawId = String(req.params.billId || "").trim();
+  const billId = Number(rawId);
+  if (!rawId || !Number.isInteger(billId) || billId <= 0) {
+    return res.status(400).json({
+      success: false,
+      message: "Mã hóa đơn không hợp lệ!",
+    });
+  }
+
+  try {
+    const [bills] = await pool.query(
+      `SELECT b.*, t.table_number, v.code AS voucher_code
+       FROM bills_payments b
+       LEFT JOIN tables t ON b.table_id = t.id
+       LEFT JOIN vouchers v ON b.voucher_id = v.id
+       WHERE b.id = ?
+       LIMIT 1`,
+      [billId],
+    );
+    if (bills.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Không tìm thấy hóa đơn!",
+      });
+    }
+
+    const [items] = await pool.query(
+      `SELECT oi.id, oi.quantity, m.name, m.price
+       FROM orders_order_items oi
+       JOIN menu_items m ON oi.menu_item_id = m.id
+       WHERE oi.bill_id = ?
+       ORDER BY oi.id ASC`,
+      [billId],
+    );
+
+    res.json({
+      success: true,
+      bill: bills[0],
+      items,
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

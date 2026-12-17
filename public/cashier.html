@@ -61,11 +61,11 @@
       }
 
       .login-overlay {
-        min-height: 100vh;
+        min-height: calc(100vh - 36px);
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 20px;
+        padding: 18px;
       }
       .login-card {
         width: 100%;
@@ -132,7 +132,7 @@
         transition: 0.15s;
       }
       .toggle-pw-btn:hover {
-        color: #ffffff;
+        color: #f39c12;
       }
       .login-error {
         color: #e74c3c;
@@ -1036,10 +1036,11 @@
         }
       }
 
-      /* ===== Thanh kéo nhỏ màu xanh, có mũi tên ===== */
-      /* Muốn đổi màu: sửa màu ở đây và màu %235dade2 trong 2 mũi tên bên dưới */
+      /* ===== Thanh kéo màu xám xanh như ảnh, có mũi tên ===== */
       :root {
-        --scroll-color: #5dade2;
+        --scroll-color: #485868;
+        --scroll-color-hover: #5a6c7e;
+        --scroll-track: #202b36;
       }
       /* Danh sách bàn: đưa thanh kéo sang trái */
       #cashierTableList {
@@ -1059,7 +1060,7 @@
         #paidHistoryList,
         .bill-body
       )::-webkit-scrollbar {
-        width: 9px;
+        width: 10px;
       }
       :is(
         #cashierTableList,
@@ -1067,7 +1068,7 @@
         #paidHistoryList,
         .bill-body
       )::-webkit-scrollbar-track {
-        background: rgba(93, 173, 226, 0.1);
+        background: var(--scroll-track);
         border-radius: 999px;
       }
       :is(
@@ -1078,8 +1079,16 @@
       )::-webkit-scrollbar-thumb {
         background: var(--scroll-color);
         border-radius: 999px;
-        border: 1px solid transparent;
+        border: 1px solid #2b3846;
         background-clip: padding-box;
+      }
+      :is(
+          #cashierTableList,
+          #billItemsBox,
+          #paidHistoryList,
+          .bill-body
+        )::-webkit-scrollbar-thumb:hover {
+        background: var(--scroll-color-hover);
       }
       :is(
           #cashierTableList,
@@ -1088,8 +1097,9 @@
           .bill-body
         )::-webkit-scrollbar-button:single-button {
         display: block;
-        width: 9px;
-        height: 10px;
+        width: 10px;
+        height: 11px;
+        background-color: var(--scroll-track);
         background-repeat: no-repeat;
         background-position: center;
         background-size: 9px 9px;
@@ -1100,7 +1110,7 @@
           #paidHistoryList,
           .bill-body
         )::-webkit-scrollbar-button:single-button:vertical:decrement {
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 2 9 8H1z' fill='%235dade2'/%3E%3C/svg%3E");
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 2 9 8H1z' fill='%23b5bec7'/%3E%3C/svg%3E");
       }
       :is(
           #cashierTableList,
@@ -1108,7 +1118,7 @@
           #paidHistoryList,
           .bill-body
         )::-webkit-scrollbar-button:single-button:vertical:increment {
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 8 1 2h8z' fill='%235dade2'/%3E%3C/svg%3E");
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 8 1 2h8z' fill='%23b5bec7'/%3E%3C/svg%3E");
       }
       /* Firefox */
       @supports not selector(::-webkit-scrollbar) {
@@ -1117,7 +1127,7 @@
         #paidHistoryList,
         .bill-body {
           scrollbar-width: thin;
-          scrollbar-color: var(--scroll-color) transparent;
+          scrollbar-color: var(--scroll-color) var(--scroll-track);
         }
       }
       /* Bỏ khoảng trống thừa dưới ô Gmail */
@@ -1210,6 +1220,158 @@
         border: 1.5px solid var(--c-occ);
         color: #ffffff;
         box-shadow: 0 0 0 2px rgba(205, 138, 0, 0.4);
+      }
+
+      /* Mobile-only layout refinements (does not affect laptop/desktop) */
+      @media (max-width: 767px) {
+        .login-overlay {
+          padding: 12px;
+        }
+        .login-card {
+          padding: 18px 14px;
+          border-radius: 12px;
+        }
+        .login-card h2 {
+          font-size: 17px;
+        }
+        .login-field {
+          margin-bottom: 11px;
+        }
+        .topbar {
+          padding: 8px 10px;
+          gap: 7px;
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .topbar-left {
+          width: 100%;
+        }
+        .brand {
+          font-size: 13px;
+          line-height: 1.3;
+          gap: 5px;
+          flex-wrap: wrap;
+        }
+        .topbar-right {
+          width: 100%;
+          margin-left: 0;
+          justify-content: flex-start;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        .staff-badge {
+          font-size: 10.5px;
+          padding: 4px 8px;
+          max-width: 100%;
+          overflow: visible;
+          text-overflow: clip;
+          white-space: nowrap;
+        }
+        .topbar-right .btn-sm {
+          padding: 4px 8px;
+          font-size: 11px;
+          border-radius: 8px;
+        }
+        .main-grid {
+          padding: 8px;
+          gap: 9px;
+        }
+        .panel {
+          padding: 10px;
+          border-radius: 11px;
+        }
+        .panel-title {
+          font-size: 14px;
+          margin-bottom: 8px;
+          padding-bottom: 6px;
+        }
+        input,
+        select {
+          padding: 7px 10px;
+          font-size: 12.5px;
+          border-radius: 8px;
+        }
+        .btn {
+          padding: 7px 10px;
+          font-size: 12px;
+          border-radius: 8px;
+        }
+        .table-list {
+          max-height: 165px;
+          gap: 6px;
+        }
+        .t-item {
+          padding: 8px 10px;
+          border-radius: 8px;
+        }
+        .t-item-top {
+          font-size: 13px;
+          margin-bottom: 2px;
+        }
+        .bill-selector-row {
+          min-height: 40px;
+          height: 40px;
+          margin-bottom: 8px;
+          gap: 6px;
+        }
+        .bill-chip {
+          padding: 5px 10px;
+          font-size: 11.5px;
+          border-radius: 8px;
+        }
+        .items-box {
+          padding: 8px 10px;
+          margin-bottom: 8px;
+          border-radius: 8px;
+        }
+        .item-line {
+          padding: 6px 0;
+          font-size: 12px;
+          gap: 8px;
+        }
+        .summary-box {
+          padding: 9px 11px;
+          margin-bottom: 8px;
+          font-size: 12.5px;
+          border-radius: 8px;
+        }
+        .sum-row {
+          margin-bottom: 5px;
+        }
+        .sum-total {
+          padding-top: 7px;
+          font-size: 14.5px;
+        }
+        .pay-footer {
+          padding-top: 6px;
+          padding-right: 0;
+        }
+        .history-list {
+          max-height: 195px;
+          gap: 6px;
+        }
+        .hist-card {
+          padding: 8px 10px;
+          font-size: 11.5px;
+          border-radius: 8px;
+        }
+        .bill-overlay-card,
+        .confirm-modal-card {
+          padding: 14px;
+          border-radius: 12px;
+        }
+        .confirm-modal-title {
+          font-size: 15px;
+        }
+        .confirm-modal-body {
+          font-size: 13px;
+          margin-bottom: 16px;
+        }
+        .toast-banner {
+          font-size: 12.5px;
+          padding: 9px 12px;
+        }
       }
     </style>
   </head>
@@ -1797,6 +1959,9 @@
 
       const STORE_NAME = "VRES";
       const CASHIER_SESSION_KEY = "vres_cashier_session_v1";
+      const ADMIN_SSO_KEY = "vres_admin_sso_v1";
+      const CASHIER_LOGGED_OUT_KEY = "vres_cashier_manual_logout_v1";
+      const CASHIER_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
       const REPORT_CTX_KEY = "report_session_context";
       const RECEIPT_SNAPSHOT_KEY = "vres_paid_receipt_snapshots_v1";
       const VOUCHER_CACHE_KEY = "vres_applied_vouchers_v1";
@@ -2400,22 +2565,145 @@
         renderPaidHistoryList();
       }
 
+      function isJwtExpired(token) {
+        try {
+          if (!token || typeof token !== "string") return false;
+          const parts = token.split(".");
+          if (parts.length !== 3) return false;
+          const payload = JSON.parse(
+            atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")),
+          );
+          if (payload && typeof payload.exp === "number") {
+            return Date.now() >= payload.exp * 1000;
+          }
+          return false;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function handleCashierSessionExpired(
+        message = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
+      ) {
+        sessionStorage.removeItem(CASHIER_SESSION_KEY);
+        sessionStorage.setItem(CASHIER_LOGGED_OUT_KEY, "1");
+        applyCashierAuth(null);
+        const errEl = document.getElementById("cashierLoginError");
+        if (errEl) {
+          errEl.innerText = message;
+          errEl.style.display = "block";
+        }
+        if (typeof showToast === "function") {
+          showToast(message, "warn", 4500);
+        }
+      }
+
+      function ensureCashierSessionValid() {
+        if (!cashierSession) {
+          handleCashierSessionExpired();
+          return false;
+        }
+        try {
+          const raw = sessionStorage.getItem(CASHIER_SESSION_KEY);
+          if (!raw) {
+            handleCashierSessionExpired();
+            return false;
+          }
+          const parsed = JSON.parse(raw);
+          if (!parsed || !parsed.username) {
+            handleCashierSessionExpired();
+            return false;
+          }
+          if (
+            typeof parsed.expiresAt === "number" &&
+            Date.now() > parsed.expiresAt
+          ) {
+            handleCashierSessionExpired();
+            return false;
+          }
+          if (parsed.token && isJwtExpired(parsed.token)) {
+            handleCashierSessionExpired();
+            return false;
+          }
+          if (parsed.fromAdminSso) {
+            const hasAdminUser = Boolean(localStorage.getItem("admin_user"));
+            const hasAdminToken = Boolean(localStorage.getItem("admin_token"));
+            const hasVresAdminToken = Boolean(
+              localStorage.getItem("vres_admin_token"),
+            );
+            const hasSso = Boolean(localStorage.getItem(ADMIN_SSO_KEY));
+            if (
+              !hasAdminUser &&
+              !hasAdminToken &&
+              !hasVresAdminToken &&
+              !hasSso
+            ) {
+              handleCashierSessionExpired();
+              return false;
+            }
+          }
+          return true;
+        } catch (e) {
+          handleCashierSessionExpired();
+          return false;
+        }
+      }
+
       function getSavedSession() {
         try {
           const raw = sessionStorage.getItem(CASHIER_SESSION_KEY);
-          if (raw) return JSON.parse(raw);
-
-          // Tự động nhận phiên đăng nhập từ trang Admin (nếu đang mở từ Admin)
-          const adminToken = localStorage.getItem("admin_token");
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (
+              (typeof parsed?.expiresAt === "number" &&
+                Date.now() > parsed.expiresAt) ||
+              (parsed?.token && isJwtExpired(parsed.token))
+            ) {
+              sessionStorage.removeItem(CASHIER_SESSION_KEY);
+              return null;
+            }
+            return parsed;
+          }
+          // Tự động nhận phiên đăng nhập từ trang Admin (nếu chưa chủ động đăng xuất)
+          if (sessionStorage.getItem(CASHIER_LOGGED_OUT_KEY) === "1") {
+            return null;
+          }
+          const adminToken = localStorage.getItem("admin_token") || "";
           const adminUserRaw = localStorage.getItem("admin_user");
-          if (adminToken && adminUserRaw) {
+          if (adminUserRaw) {
             const adminUser = JSON.parse(adminUserRaw);
             const role = String(adminUser?.role || "").toUpperCase();
-            if (role === "ADMIN" && adminUser?.username) {
+            if (
+              adminUser?.username &&
+              ["CASHIER", "ADMIN"].includes(role) &&
+              !isJwtExpired(adminToken)
+            ) {
               const sess = {
                 username: adminUser.username,
                 role,
                 token: adminToken,
+                fromAdminSso: true,
+                expiresAt: Date.now() + CASHIER_SESSION_TTL_MS,
+              };
+              sessionStorage.setItem(CASHIER_SESSION_KEY, JSON.stringify(sess));
+              return sess;
+            }
+          }
+          const ssoRaw = localStorage.getItem(ADMIN_SSO_KEY);
+          if (ssoRaw) {
+            const sso = JSON.parse(ssoRaw);
+            const role = String(sso?.role || "").toUpperCase();
+            if (
+              sso?.username &&
+              ["CASHIER", "ADMIN"].includes(role) &&
+              !isJwtExpired(sso.token || "")
+            ) {
+              const sess = {
+                username: sso.username,
+                role,
+                token: sso.token || "",
+                fromAdminSso: true,
+                expiresAt: Date.now() + CASHIER_SESSION_TTL_MS,
               };
               sessionStorage.setItem(CASHIER_SESSION_KEY, JSON.stringify(sess));
               return sess;
@@ -2439,11 +2727,7 @@
       function isFromAdminSession(session) {
         const params = new URLSearchParams(window.location.search);
         const fromParam = (params.get("from") || "").toLowerCase();
-        const ref = String(document.referrer || "").toLowerCase();
-        const role = String(session?.role || "").toUpperCase();
-        return (
-          role === "ADMIN" || fromParam === "admin" || ref.includes("/admin")
-        );
+        return fromParam === "admin";
       }
 
       function applyCashierAuth(session) {
@@ -2484,6 +2768,8 @@
         }
       }
 
+      let isLoggingInCashier = false;
+
       function toggleCashierPassword() {
         const pwInput = document.getElementById("cashierPassword");
         const btn = document.getElementById("toggleCashierPwBtn");
@@ -2492,16 +2778,19 @@
         if (!pwInput) return;
         const isHidden = pwInput.type === "password";
         pwInput.type = isHidden ? "text" : "password";
-        if (btn)
+        if (btn) {
           btn.setAttribute(
             "aria-label",
             isHidden ? "Ẩn mật khẩu" : "Hiện mật khẩu",
           );
+          btn.title = isHidden ? "Ẩn mật khẩu" : "Hiện mật khẩu";
+        }
         if (iconShow) iconShow.style.display = isHidden ? "none" : "block";
         if (iconHide) iconHide.style.display = isHidden ? "block" : "none";
       }
 
       async function loginCashier() {
+        if (isLoggingInCashier) return;
         const username = (
           document.getElementById("cashierUsername").value || ""
         ).trim();
@@ -2509,6 +2798,7 @@
           document.getElementById("cashierPassword").value || ""
         ).trim();
         const errEl = document.getElementById("cashierLoginError");
+        const loginBtn = document.querySelector("#cashierLoginScreen .btn");
         errEl.style.display = "none";
 
         if (!username || !password) {
@@ -2517,17 +2807,29 @@
           return;
         }
 
+        isLoggingInCashier = true;
+        const originalBtnText = loginBtn ? loginBtn.innerText : "";
+        if (loginBtn) {
+          loginBtn.disabled = true;
+          loginBtn.innerText = "Đang đăng nhập...";
+        }
+
         try {
           const res = await fetch("/api/admin/login", {
             method: "POST",
-            headers: getAuthHeaders({ "Content-Type": "application/json" }),
+            headers: {
+              "Content-Type": "application/json",
+              "ngrok-skip-browser-warning": "true",
+            },
             body: JSON.stringify({ username, password }),
           });
           const data = await res.json();
           if (!res.ok) {
-            throw new Error(data.message || "Đăng nhập thất bại");
+            throw new Error(data.message || "Sai tài khoản hoặc mật khẩu");
           }
-          const role = String(data.user?.role || "").toUpperCase();
+          const role = String(data.user?.role || "")
+            .trim()
+            .toUpperCase();
           if (!["CASHIER", "ADMIN"].includes(role)) {
             throw new Error(
               "Truy cập bị từ chối! Chỉ admin/thu ngân mới được vào trang này.",
@@ -2537,17 +2839,26 @@
             username: data.user?.username || username,
             role: role || "CASHIER",
             token: data.token || "",
+            expiresAt: Date.now() + CASHIER_SESSION_TTL_MS,
           };
+          sessionStorage.removeItem(CASHIER_LOGGED_OUT_KEY);
           sessionStorage.setItem(CASHIER_SESSION_KEY, JSON.stringify(sess));
           applyCashierAuth(sess);
         } catch (err) {
           errEl.innerText = err.message;
           errEl.style.display = "block";
+        } finally {
+          isLoggingInCashier = false;
+          if (loginBtn) {
+            loginBtn.disabled = false;
+            loginBtn.innerText = originalBtnText || "Đăng nhập Thu ngân";
+          }
         }
       }
 
       function logoutCashier() {
         sessionStorage.removeItem(CASHIER_SESSION_KEY);
+        sessionStorage.setItem(CASHIER_LOGGED_OUT_KEY, "1");
         applyCashierAuth(null);
       }
 
@@ -2653,10 +2964,15 @@
       });
 
       async function loadTables() {
+        if (!ensureCashierSessionValid()) return;
         try {
           const res = await fetch("/api/table", {
             headers: getAuthHeaders(),
           });
+          if (res.status === 401) {
+            handleCashierSessionExpired();
+            return;
+          }
           const data = await res.json();
           tablesCache = Array.isArray(data) ? data : data.tables || [];
           trackSplitBillsFromTables(tablesCache);
@@ -3605,10 +3921,15 @@
       }
 
       async function loadPaidHistory() {
+        if (!ensureCashierSessionValid()) return;
         try {
           const res = await fetch("/api/payment/ereceipt/history", {
             headers: getAuthHeaders(),
           });
+          if (res.status === 401) {
+            handleCashierSessionExpired();
+            return;
+          }
           const data = await res.json();
           paidBillsCache = data.bills || [];
           paidBillsCache.forEach((b) => {
@@ -3753,7 +4074,31 @@
         }
       }
 
-      applyCashierAuth(getSavedSession());
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && cashierSession) {
+          ensureCashierSessionValid();
+        }
+      });
+
+      setInterval(() => {
+        if (cashierSession) {
+          ensureCashierSessionValid();
+        }
+      }, 1000);
+
+      const initialCashierSession = getSavedSession();
+      if (
+        initialCashierSession &&
+        initialCashierSession.fromAdminSso &&
+        !localStorage.getItem("admin_user") &&
+        !localStorage.getItem("admin_token") &&
+        !localStorage.getItem("vres_admin_token") &&
+        !localStorage.getItem(ADMIN_SSO_KEY)
+      ) {
+        handleCashierSessionExpired();
+      } else {
+        applyCashierAuth(initialCashierSession);
+      }
     </script>
   </body>
 </html>
