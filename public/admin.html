@@ -67,7 +67,7 @@
       .login-box h2 {
         font-size: 20px;
         font-weight: 800;
-        color: #ffffff;
+        color: #f39c12;
         margin-bottom: 6px;
       }
       .login-box p {
@@ -298,7 +298,7 @@
           background 0.15s;
       }
       .pwd-toggle-btn:hover {
-        color: #ffffff;
+        color: #f39c12;
         background: rgba(255, 255, 255, 0.08);
       }
 
@@ -358,6 +358,17 @@
       }
       .btn-primary:hover {
         background: var(--primary-dark);
+      }
+      #loginScreen .btn-primary {
+        background: #f39c12;
+        color: #ffffff;
+      }
+      #loginScreen .btn-primary:hover:not(:disabled) {
+        background: #d68910;
+      }
+      #loginScreen .btn-primary:disabled {
+        opacity: 0.7;
+        cursor: not-allowed;
       }
       .btn-success {
         background: var(--green);
@@ -1659,7 +1670,7 @@
             type="text"
             id="loginUsername"
             value="admin"
-            placeholder="Nhập username..."
+            placeholder="VD: admin"
           />
         </div>
         <div class="form-group">
@@ -3240,11 +3251,27 @@
         return role === "ADMIN";
       }
 
+      let isLoggingInAdmin = false;
       async function handleLogin() {
+        if (isLoggingInAdmin) return;
         const username = document.getElementById("loginUsername").value.trim();
         const password = document.getElementById("loginPassword").value.trim();
         const errEl = document.getElementById("loginError");
+        const loginBtn = document.querySelector("#loginScreen .btn-primary");
         errEl.style.display = "none";
+
+        if (!username || !password) {
+          errEl.textContent = "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.";
+          errEl.style.display = "block";
+          return;
+        }
+
+        isLoggingInAdmin = true;
+        const originalBtnText = loginBtn ? loginBtn.innerText : "";
+        if (loginBtn) {
+          loginBtn.disabled = true;
+          loginBtn.innerText = "Đang đăng nhập...";
+        }
 
         try {
           const res = await apiFetch("/api/admin/login", {
@@ -3263,6 +3290,12 @@
         } catch (err) {
           errEl.textContent = err.message;
           errEl.style.display = "block";
+        } finally {
+          isLoggingInAdmin = false;
+          if (loginBtn) {
+            loginBtn.disabled = false;
+            loginBtn.innerText = originalBtnText || "Đăng nhập hệ thống";
+          }
         }
       }
 
@@ -5346,6 +5379,17 @@
           showAdminNotify(err.message, "error");
         }
       }
+
+      ["loginUsername", "loginPassword"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && !e.repeat) {
+            e.preventDefault();
+            handleLogin();
+          }
+        });
+      });
 
       if (authToken) {
         showApp();

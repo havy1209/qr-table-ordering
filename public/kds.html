@@ -99,7 +99,7 @@
         line-height: 1;
       }
       .toggle-pw-btn:hover {
-        color: #f8fafc;
+        color: #f39c12;
       }
       .login-error {
         color: #e74c3c;
@@ -869,6 +869,19 @@
         }
       }
 
+      function setLoginRouteHash(showLogin) {
+        try {
+          const base = window.location.pathname + window.location.search;
+          if (showLogin) {
+            if (window.location.hash !== "#login") {
+              history.replaceState(null, "", base + "#login");
+            }
+          } else if (window.location.hash === "#login") {
+            history.replaceState(null, "", base);
+          }
+        } catch (e) {}
+      }
+
       function handleKdsSessionExpired(
         message = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
       ) {
@@ -1063,6 +1076,7 @@
         const appEl = document.getElementById("kdsApp");
         if (session && session.username) {
           loginEl.style.display = "none";
+          setLoginRouteHash(false);
           appEl.style.display = "block";
           document.getElementById("kdsStaffInfo").innerText =
             `Tài khoản: ${session.username} (${session.role || "KITCHEN"})`;
@@ -1103,6 +1117,7 @@
           loadActiveTickets();
         } else {
           loginEl.style.display = "flex";
+          setLoginRouteHash(true);
           appEl.style.display = "none";
         }
       }
@@ -1817,6 +1832,31 @@
           loadKitchenMenuStock();
           loadActiveTickets();
         }
+      });
+
+      ["kdsUsername", "kdsPassword"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && !e.repeat) {
+            e.preventDefault();
+            loginKds();
+          }
+        });
+      });
+
+      window.addEventListener("hashchange", () => {
+        if (!kdsSession && window.location.hash !== "#login") {
+          setLoginRouteHash(true);
+        }
+      });
+
+      setInterval(() => {
+        if (kdsSession) ensureKdsSessionValid();
+      }, 1000);
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && kdsSession) ensureKdsSessionValid();
       });
 
       const initialKdsSession = getSavedKdsSession();

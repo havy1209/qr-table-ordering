@@ -90,7 +90,7 @@
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
       }
       .login-card h2 {
-        color: var(--primary);
+        color: #f39c12;
         margin-bottom: 6px;
         font-size: 20px;
         font-weight: 800;
@@ -1382,11 +1382,7 @@
         <h2>🖥️ ĐĂNG NHẬP POS STAFF</h2>
         <div class="login-field">
           <label>Tên đăng nhập</label>
-          <input
-            id="posUsername"
-            type="text"
-            placeholder="Nhập tài khoản nhân sự..."
-          />
+          <input id="posUsername" type="text" placeholder="VD: staff01" />
         </div>
         <div class="login-field">
           <label>Mật khẩu</label>
@@ -1629,6 +1625,19 @@
         } catch (e) {
           return false;
         }
+      }
+
+      function setLoginRouteHash(showLogin) {
+        try {
+          const base = window.location.pathname + window.location.search;
+          if (showLogin) {
+            if (window.location.hash !== "#login") {
+              history.replaceState(null, "", base + "#login");
+            }
+          } else if (window.location.hash === "#login") {
+            history.replaceState(null, "", base);
+          }
+        } catch (e) {}
       }
 
       function handlePosSessionExpired(
@@ -1995,6 +2004,7 @@
         const shellEl = document.getElementById("posShell");
         if (session && session.username) {
           loginEl.style.display = "none";
+          setLoginRouteHash(false);
           shellEl.classList.add("active");
           document.getElementById("posStaffInfo").innerText =
             `Tài khoản: ${session.username} (${session.role || "STAFF"})`;
@@ -2010,6 +2020,7 @@
           loadTables();
         } else {
           loginEl.style.display = "flex";
+          setLoginRouteHash(true);
           shellEl.classList.remove("active");
         }
       }
@@ -2821,6 +2832,10 @@
                   merge_mode,
                 }),
               });
+              if (res.status === 401) {
+                handlePosSessionExpired();
+                return;
+              }
               const data = await res.json();
               if (!res.ok) {
                 const msg = data.message || "Gộp bàn thất bại!";
@@ -2873,6 +2888,10 @@
                 },
                 body: JSON.stringify({ source_table_id, target_table_id }),
               });
+              if (res.status === 401) {
+                handlePosSessionExpired();
+                return;
+              }
               const data = await res.json();
               if (!res.ok) {
                 const msg = data.message || "Chuyển bàn thất bại!";
@@ -3017,6 +3036,10 @@
                 split_items,
               }),
             });
+            if (res.status === 401) {
+              handlePosSessionExpired();
+              return;
+            }
             let data = null;
             try {
               data = await res.json();
@@ -3146,6 +3169,10 @@
               bill_ids: checkedBills,
             }),
           });
+          if (res.status === 401) {
+            handlePosSessionExpired();
+            return;
+          }
           let data = null;
           try {
             data = await res.json();
@@ -3215,6 +3242,23 @@
           ensurePosSessionValid();
         }
       }, 1000);
+
+      ["posUsername", "posPassword"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && !e.repeat) {
+            e.preventDefault();
+            loginPos();
+          }
+        });
+      });
+
+      window.addEventListener("hashchange", () => {
+        if (!posSession && window.location.hash !== "#login") {
+          setLoginRouteHash(true);
+        }
+      });
 
       const initialPosSession = getSavedPosSession();
       if (

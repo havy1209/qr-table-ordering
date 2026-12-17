@@ -77,7 +77,7 @@
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
       }
       .login-card h2 {
-        color: var(--primary);
+        color: #f39c12;
         margin-bottom: 6px;
         font-size: 20px;
         font-weight: 800;
@@ -139,6 +139,13 @@
         font-size: 12px;
         margin-bottom: 12px;
         display: none;
+      }
+      #cashierLoginScreen .btn-primary {
+        background: #f39c12;
+        color: #ffffff;
+      }
+      #cashierLoginScreen .btn-primary:hover:not(:disabled) {
+        background: #d68910;
       }
 
       .app-shell {
@@ -2582,6 +2589,19 @@
         }
       }
 
+      function setLoginRouteHash(showLogin) {
+        try {
+          const base = window.location.pathname + window.location.search;
+          if (showLogin) {
+            if (window.location.hash !== "#login") {
+              history.replaceState(null, "", base + "#login");
+            }
+          } else if (window.location.hash === "#login") {
+            history.replaceState(null, "", base);
+          }
+        } catch (e) {}
+      }
+
       function handleCashierSessionExpired(
         message = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
       ) {
@@ -2742,6 +2762,7 @@
           )
         ) {
           loginEl.style.display = "none";
+          setLoginRouteHash(false);
           shellEl.style.display = "flex";
           document.getElementById("cashierStaffInfo").innerText =
             `Tài khoản: ${session.username} (${session.role || "CASHIER"})`;
@@ -2764,6 +2785,7 @@
         } else {
           if (autoSyncTimer) clearInterval(autoSyncTimer);
           loginEl.style.display = "flex";
+          setLoginRouteHash(true);
           shellEl.style.display = "none";
         }
       }
@@ -3463,6 +3485,12 @@
               voucher_code: code,
             }),
           });
+          if (res.status === 401) {
+            handleCashierSessionExpired();
+            throw new Error(
+              "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
+            );
+          }
           const data = await res.json();
           if (!res.ok) {
             throw new Error(data.message || "Mã voucher không hợp lệ");
@@ -3721,6 +3749,12 @@
               pay_method: "CASH",
             }),
           });
+          if (res.status === 401) {
+            handleCashierSessionExpired();
+            throw new Error(
+              "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
+            );
+          }
           const data = await res.json();
           if (!res.ok) throw new Error(data.message || "Thu tiền mặt thất bại");
           saveVoucherForBill(billToPay, "");
@@ -3763,6 +3797,12 @@
               table_id: selectedTableId,
             }),
           });
+          if (res.status === 401) {
+            handleCashierSessionExpired();
+            throw new Error(
+              "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
+            );
+          }
           const data = await res.json();
           if (!res.ok) throw new Error(data.message || "Không tạo được VietQR");
 
@@ -3838,6 +3878,12 @@
               customer_email: email || undefined,
             }),
           });
+          if (res.status === 401) {
+            handleCashierSessionExpired();
+            throw new Error(
+              "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
+            );
+          }
           const data = await res.json();
           if (!res.ok) throw new Error(data.message || "Xác nhận thất bại");
           saveVoucherForBill(billToPay, "");
@@ -4062,6 +4108,12 @@
             headers: getAuthHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({ bill_id, email }),
           });
+          if (res.status === 401) {
+            handleCashierSessionExpired();
+            throw new Error(
+              "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
+            );
+          }
           const data = await res.json();
           if (!res.ok)
             throw new Error(data.message || "Gửi E-Receipt thất bại");
@@ -4085,6 +4137,23 @@
           ensureCashierSessionValid();
         }
       }, 1000);
+
+      ["cashierUsername"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && !e.repeat) {
+            e.preventDefault();
+            loginCashier();
+          }
+        });
+      });
+
+      window.addEventListener("hashchange", () => {
+        if (!cashierSession && window.location.hash !== "#login") {
+          setLoginRouteHash(true);
+        }
+      });
 
       const initialCashierSession = getSavedSession();
       if (
