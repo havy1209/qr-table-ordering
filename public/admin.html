@@ -4053,6 +4053,8 @@
       }
       function syncIsWaitingBilling(bill) {
         if (!bill || bill.is_paid) return false;
+        // Server đã tính sẵn (snapshot món lúc báo thu tiền) -> tin server tuyệt đối
+        if (typeof bill.is_billing === "boolean") return bill.is_billing;
         const st = String(bill.status || "").toUpperCase();
         if (
           st === "BILLING" ||

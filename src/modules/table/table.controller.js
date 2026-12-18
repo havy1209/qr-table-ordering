@@ -4,6 +4,12 @@ const pool = require("../../config/database");
 const { getIO } = require("../../config/socket");
 const crypto = require("crypto");
 const {
+  ensureSnapshotColumn,
+  computeBillFlags,
+  mergeSnapshots,
+  deriveTableStatus,
+} = require("./billRequest.helper");
+const {
   verifyJWT,
   authorizeRoles,
 } = require("../../middlewares/auth.middleware");
@@ -28,6 +34,7 @@ function inferDiningType(rawNote = "", rawType = "") {
 // 1. Lấy danh sách toàn bộ sơ đồ bàn & hóa đơn chưa thanh toán (UC09)
 router.get("/", async (req, res) => {
   try {
+    await ensureSnapshotColumn().catch(() => {});
     const [tables] = await pool.query(
       "SELECT * FROM tables ORDER BY zone ASC, table_number ASC",
     );
@@ -53,16 +60,16 @@ router.get("/", async (req, res) => {
     const data = tables.map((t) => {
       const tableBills = bills
         .filter((b) => b.table_id === t.id)
-        .map((b) => ({
-          ...b,
-          items: normalizedItems.filter((i) => i.bill_id === b.id),
-        }));
+        .map((b) => {
+          const billItems = normalizedItems.filter((i) => i.bill_id === b.id);
+          return { ...b, items: billItems, ...computeBillFlags(b, billItems) };
+        });
       const totalAmount = tableBills.reduce(
         (sum, b) => sum + Number(b.final_amount),
         0,
       );
-      const displayStatus =
-        tableBills.length > 0 && t.status === "EMPTY" ? "OCCUPIED" : t.status;
+      // Trạng thái bàn suy ra từ hóa đơn (Đỏ -> BILLING), không dùng cột tables.status cũ
+      const displayStatus = deriveTableStatus(t, tableBills);
       return { ...t, status: displayStatus, bills: tableBills, totalAmount };
     });
 
@@ -76,6 +83,7 @@ router.get("/", async (req, res) => {
 router.get("/:id/session", async (req, res) => {
   const { id } = req.params;
   try {
+    await ensureSnapshotColumn().catch(() => {});
     const [tableRows] = await pool.query(
       "SELECT * FROM tables WHERE id = ? OR UPPER(table_number) = UPPER(?) LIMIT 1",
       [id, id],
@@ -132,6 +140,7 @@ router.get("/:id/session", async (req, res) => {
         subtotal,
         discount_amount: discount,
         final_amount: finalAmount,
+        ...computeBillFlags(b, billOrders),
       };
     });
 
@@ -152,6 +161,7 @@ router.get("/:id", async (req, res) => {
   const token = req.query.token || req.headers["x-table-token"];
 
   try {
+    await ensureSnapshotColumn().catch(() => {});
     const [tables] = await pool.query("SELECT * FROM tables WHERE id = ?", [
       id,
     ]);
@@ -193,10 +203,18 @@ router.get("/:id", async (req, res) => {
       dining_type: inferDiningType(i.custom_notes, i.dining_type),
     }));
 
+    const billsWithFlags = bills.map((b) => ({
+      ...b,
+      ...computeBillFlags(
+        b,
+        items.filter((i) => Number(i.bill_id) === Number(b.id)),
+      ),
+    }));
+
     res.json({
       success: true,
       table: tables[0],
-      bills,
+      bills: billsWithFlags,
       items,
     });
   } catch (err) {
@@ -397,15 +415,16 @@ router.post("/merge", async (req, res) => {
         tgtBillId = ins.insertId;
       }
 
-      // Gộp: có bill đã gọi tính tiền thì bill còn lại giữ đánh dấu
-      if (
-        srcBills.some(
-          (b) => String(b.payment_method || "").toUpperCase() === "CASH",
-        )
-      ) {
+      // Gộp: cộng snapshot của các HĐ đã báo thu tiền. Món của HĐ chưa báo nằm ngoài
+      // snapshot nên HĐ sau gộp không tự Đỏ (Vàng/Xanh); gộp toàn HĐ Đỏ thì vẫn Đỏ.
+      const mergedSnap = mergeSnapshots([
+        ...srcBills,
+        ...(tgtBills.length > 0 ? [tgtBills[0]] : []),
+      ]);
+      if (mergedSnap) {
         await conn.query(
-          "UPDATE bills_payments SET payment_method = 'CASH' WHERE id = ?",
-          [tgtBillId],
+          "UPDATE bills_payments SET payment_method = 'CASH', cash_request_snapshot = ? WHERE id = ?",
+          [JSON.stringify(mergedSnap), tgtBillId],
         );
       }
 
@@ -565,22 +584,9 @@ router.post("/split-bill", async (req, res) => {
     );
     const newBillId = newBillRes.insertId;
 
-    // HD gốc đã gọi tính tiền + món tách đã xong hết -> HD mới cũng chờ tính tiền (đỏ).
-    // Còn món chờ nấu / đang nấu thì HD mới không đánh dấu (vàng -> xanh).
-    const allSplitReady = validatedSplits.every(({ dbItem }) =>
-      ["READY", "COMPLETED", "DONE", "SERVED"].includes(
-        String(dbItem.status || "").toUpperCase(),
-      ),
-    );
-    if (
-      String(oldBill.payment_method || "").toUpperCase() === "CASH" &&
-      allSplitReady
-    ) {
-      await conn.query(
-        "UPDATE bills_payments SET payment_method = 'CASH' WHERE id = ?",
-        [newBillId],
-      );
-    }
+    // HĐ tách mới KHÔNG tự Đỏ (payment_method = NULL, không snapshot) -> Vàng/Xanh, phải báo lại.
+    // HĐ gốc giữ nguyên payment_method + snapshot: phần món còn lại vẫn là tập con của snapshot
+    // nên giữ Đỏ (hoặc tự Đỏ lại nếu vừa tách món Vàng đi).
 
     for (const { dbItem, qtyToMove } of validatedSplits) {
       if (qtyToMove === Number(dbItem.quantity)) {
@@ -691,12 +697,11 @@ router.post("/merge-bills", async (req, res) => {
       secondaryBillIds,
     ]);
 
-    if (
-      bills.some((b) => String(b.payment_method || "").toUpperCase() === "CASH")
-    ) {
+    const mergedSnap = mergeSnapshots(bills);
+    if (mergedSnap) {
       await conn.query(
-        "UPDATE bills_payments SET payment_method = 'CASH' WHERE id = ?",
-        [primaryBillId],
+        "UPDATE bills_payments SET payment_method = 'CASH', cash_request_snapshot = ? WHERE id = ?",
+        [JSON.stringify(mergedSnap), primaryBillId],
       );
     }
 

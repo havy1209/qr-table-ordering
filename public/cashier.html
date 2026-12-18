@@ -2175,6 +2175,8 @@
       }
 
       function isWaitingForBilling(table, bill) {
+        // Server đã tính sẵn dựa trên snapshot món lúc báo thu tiền -> tin server tuyệt đối
+        if (typeof bill?.is_billing === "boolean") return bill.is_billing;
         const billStatus = String(bill?.status || "").toUpperCase();
         const explicitBillFlag =
           billStatus === "BILLING" ||

@@ -4,6 +4,10 @@ const crypto = require("crypto");
 const nodemailer = require("nodemailer");
 const pool = require("../../config/database");
 const { getIO } = require("../../config/socket");
+const {
+  ensureSnapshotColumn,
+  sumByMenu,
+} = require("../table/billRequest.helper");
 
 const COMPLETED_ITEM_STATUSES = ["READY", "COMPLETED", "DONE", "SERVED"];
 
@@ -371,23 +375,38 @@ router.post("/request-cash", async (req, res) => {
       });
     }
 
-    await pool.query(
-      "UPDATE bills_payments SET payment_method = 'CASH' WHERE id = ?",
-      [bill.id],
-    );
+    // Lưu SNAPSHOT các món lúc khách báo thu tiền (để biết sau này có món mới hay không)
+    try {
+      await ensureSnapshotColumn();
+      const [snapItems] = await pool.query(
+        "SELECT menu_item_id, quantity FROM orders_order_items WHERE bill_id = ?",
+        [bill.id],
+      );
+      await pool.query(
+        "UPDATE bills_payments SET payment_method = 'CASH', cash_request_snapshot = ? WHERE id = ?",
+        [JSON.stringify(sumByMenu(snapItems)), bill.id],
+      );
+    } catch (snapErr) {
+      await pool.query(
+        "UPDATE bills_payments SET payment_method = 'CASH' WHERE id = ?",
+        [bill.id],
+      );
+    }
     await pool.query("UPDATE tables SET status = 'BILLING' WHERE id = ?", [
       bill.table_id,
     ]);
 
     try {
       const io = getIO();
-      io.to("pos_cashier").emit("payment:cash_requested", {
-        bill_id: bill.id,
-        table_id: bill.table_id,
-        table_number: bill.table_number,
-        final_amount: Number(bill.final_amount),
-        message: `Khách ${bill.table_number} yêu cầu thanh toán TIỀN MẶT (${Number(bill.final_amount).toLocaleString("vi-VN")}đ)!`,
-      });
+      io.to("pos_cashier")
+        .to("admin_room")
+        .emit("payment:cash_requested", {
+          bill_id: bill.id,
+          table_id: bill.table_id,
+          table_number: bill.table_number,
+          final_amount: Number(bill.final_amount),
+          message: `Khách ${bill.table_number} yêu cầu thanh toán TIỀN MẶT (${Number(bill.final_amount).toLocaleString("vi-VN")}đ)!`,
+        });
       io.to("pos_cashier").to("admin_room").emit("table:updated", {
         table_id: bill.table_id,
         status: "BILLING",

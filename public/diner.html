@@ -9669,6 +9669,12 @@
         const idStr = billObj.id != null ? String(billObj.id) : "";
         if (!idStr) return false;
 
+        // Server đã tính sẵn dựa trên snapshot món lúc báo thu tiền -> tin server tuyệt đối
+        // (có món mới thì Vàng -> Xanh, phải báo lại; tách món Vàng đi thì tự Đỏ lại)
+        if (typeof billObj.cash_requested === "boolean") {
+          return billObj.cash_requested;
+        }
+
         // Kiểm tra cờ riêng từ backend trên từng hóa đơn (nếu có) hoặc lưu cục bộ theo từng bill_id
         const pm = String(
           billObj.payment_method || billObj.requested_payment_method || "",
