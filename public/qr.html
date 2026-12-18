@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Mã QR Bàn — Tạo & In Mã Gọi Món</title>
     <script src="/socket.io/socket.io.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
@@ -176,13 +175,6 @@
         background: #ffffff;
       }
 
-      .qr-img img,
-      .qr-img canvas {
-        width: 100% !important;
-        height: 100% !important;
-        display: block;
-      }
-
       .qr-link-text {
         font-size: 11px;
         color: #475569;
@@ -275,10 +267,6 @@
       let tables = [];
       let activeZone = "ALL";
       let qrSocket = null;
-      let qrPollTimer = null;
-      let isFetchingQr = false;
-      let lastStructureKey = "";
-      let qrSyncChannel = null;
 
       function normalizeCode(rawVal, fallbackId) {
         const raw = String(rawVal || fallbackId || "").trim();
@@ -293,34 +281,14 @@
           table.table_number || table.table_name,
           table.id,
         );
-        const rawToken = String(table.qr_token || "").trim();
-        const shortToken = rawToken ? rawToken.slice(-8) : "";
-        const token = shortToken ? `?t=${encodeURIComponent(shortToken)}` : "";
+        const token = table.qr_token
+          ? `?token=${encodeURIComponent(table.qr_token)}`
+          : "";
         return `${QR_BASE_ORIGIN}/diner.html/b/${encodeURIComponent(code)}/menu${token}`;
       }
 
       function getQrImageUrl(targetUrl) {
         return `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=${encodeURIComponent(targetUrl)}`;
-      }
-
-      // Vẽ QR ngay trên trình duyệt; nếu thư viện không tải được thì dùng ảnh qrserver
-      function renderQrInto(el, text, size) {
-        if (!el) return;
-        el.innerHTML = "";
-        if (typeof QRCode !== "undefined") {
-          try {
-            new QRCode(el, {
-              text: text,
-              width: size,
-              height: size,
-              correctLevel: QRCode.CorrectLevel.M,
-            });
-            return;
-          } catch (e) {
-            el.innerHTML = "";
-          }
-        }
-        el.innerHTML = `<img src="${getQrImageUrl(text)}" alt="QR" style="width:100%;height:100%;display:block;" />`;
       }
 
       function copyLink(url) {
@@ -331,72 +299,18 @@
 
       function setZone(zone) {
         activeZone = zone;
-        lastStructureKey = "";
         renderZones();
       }
 
-      function getOrderedZones() {
+      function renderZones() {
         const existingZones = [
           ...new Set(tables.map((t) => t.zone || "Tầng trệt")),
         ];
-        return [
+        const orderedZones = [
           ...ZONE_ORDER.filter((z) => existingZones.includes(z)),
           ...existingZones.filter((z) => !ZONE_ORDER.includes(z)),
         ];
-      }
 
-      function buildStructureKey(orderedZones) {
-        const listToShow = activeZone === "ALL" ? orderedZones : [activeZone];
-        return (
-          activeZone +
-          "::" +
-          listToShow
-            .map((z) => {
-              const ids = tables
-                .filter((t) => (t.zone || "Tầng trệt") === z)
-                .map((t) => String(t.id));
-              return `${z}[${ids.join(",")}]`;
-            })
-            .join("|")
-        );
-      }
-
-      function patchExistingCards() {
-        tables.forEach((t) => {
-          const card = document.querySelector(
-            `.qr-card[data-table-id="${CSS.escape(String(t.id))}"]`,
-          );
-          if (!card) return;
-          const shortCode = normalizeCode(t.table_number || t.table_name, t.id);
-          const displayName = t.table_number || `Bàn ${shortCode}`;
-          const qrUrl = getTableQrUrl(t);
-          const qrImg = getQrImageUrl(qrUrl);
-
-          const nameEl = card.querySelector(".qr-table-name");
-          if (nameEl && nameEl.textContent !== displayName) {
-            nameEl.textContent = displayName;
-          }
-
-          if (card.dataset.qrUrl !== qrUrl) {
-            card.dataset.qrUrl = qrUrl;
-
-            const linkEl = card.querySelector(".qr-link-text");
-            if (linkEl) linkEl.textContent = qrUrl;
-
-            const openEl = card.querySelector(".btn-open");
-            if (openEl) openEl.setAttribute("href", qrUrl);
-
-            const copyEl = card.querySelector(".btn-copy");
-            if (copyEl) copyEl.setAttribute("onclick", `copyLink('${qrUrl}')`);
-
-            const imgEl = card.querySelector(".qr-img");
-            if (imgEl) renderQrInto(imgEl, qrUrl, 220);
-          }
-        });
-      }
-
-      function renderZones() {
-        const orderedZones = getOrderedZones();
         const tabsEl = document.getElementById("zoneTabs");
         tabsEl.innerHTML =
           `<button class="zone-tab ${activeZone === "ALL" ? "active" : ""}" onclick="setZone('ALL')">Tất cả (${tables.length} bàn)</button>` +
@@ -409,16 +323,9 @@
             })
             .join("");
 
-        const nextKey = buildStructureKey(orderedZones);
+        const listToShow = activeZone === "ALL" ? orderedZones : [activeZone];
         const container = document.getElementById("qrContainer");
 
-        if (lastStructureKey && lastStructureKey === nextKey) {
-          patchExistingCards();
-          return;
-        }
-        lastStructureKey = nextKey;
-
-        const listToShow = activeZone === "ALL" ? orderedZones : [activeZone];
         container.innerHTML = listToShow
           .map((zone) => {
             const zTables = tables.filter(
@@ -434,10 +341,10 @@
                 const qrImg = getQrImageUrl(qrUrl);
 
                 return `
-                  <div class="qr-card" data-table-id="${t.id}" data-qr-url="${qrUrl}">
+                  <div class="qr-card">
                     <div class="qr-table-name">${t.table_number || `Bàn ${shortCode}`}</div>
                     <div class="qr-zone-label">📍 ${zone}</div>
-                    <div class="qr-img" role="img" aria-label="QR ${shortCode}"></div>
+                    <img class="qr-img" src="${qrImg}" alt="QR ${shortCode}" loading="lazy" />
                     <div class="qr-link-text">${qrUrl}</div>
                     <div class="card-btns">
                       <button class="btn-copy" onclick="copyLink('${qrUrl}')">Copy link</button>
@@ -456,47 +363,17 @@
             `;
           })
           .join("");
-
-        container.querySelectorAll(".qr-card").forEach((card) => {
-          renderQrInto(card.querySelector(".qr-img"), card.dataset.qrUrl, 220);
-        });
       }
 
-      async function loadTablesForQr(isInitial = false) {
-        if (isFetchingQr) return;
-        isFetchingQr = true;
+      async function loadTablesForQr() {
         try {
           const res = await fetch("/api/table", { cache: "no-store" });
           const data = await res.json();
-          const nextTables = Array.isArray(data) ? data : data.tables || [];
-          const nextSig = JSON.stringify(
-            nextTables.map((t) => [
-              t.id,
-              t.table_number || t.table_name,
-              t.zone || "Tầng trệt",
-              t.qr_token || "",
-            ]),
-          );
-          const prevSig = JSON.stringify(
-            tables.map((t) => [
-              t.id,
-              t.table_number || t.table_name,
-              t.zone || "Tầng trệt",
-              t.qr_token || "",
-            ]),
-          );
-          if (!isInitial && nextSig === prevSig) {
-            return;
-          }
-          tables = nextTables;
+          tables = Array.isArray(data) ? data : data.tables || [];
           renderZones();
         } catch (err) {
-          if (isInitial && !tables.length) {
-            document.getElementById("qrContainer").innerHTML =
-              '<div style="text-align:center; padding:30px; color:#f87171;">Không tải được danh sách bàn từ máy chủ!</div>';
-          }
-        } finally {
-          isFetchingQr = false;
+          document.getElementById("qrContainer").innerHTML =
+            '<div style="text-align:center; padding:30px; color:#f87171;">Không tải được danh sách bàn từ máy chủ!</div>';
         }
       }
 
@@ -512,41 +389,16 @@
           qrSocket.emit("join:room", "pos_cashier");
         });
         ["table:updated", "table:qr_updated"].forEach((ev) => {
-          qrSocket.on(ev, () => loadTablesForQr(false));
+          qrSocket.on(ev, loadTablesForQr);
         });
-      }
-
-      function initCrossTabSync() {
-        if (typeof BroadcastChannel !== "undefined" && !qrSyncChannel) {
-          qrSyncChannel = new BroadcastChannel("vres_qr_sync");
-          qrSyncChannel.onmessage = () => loadTablesForQr(false);
-        }
-        window.addEventListener("storage", (e) => {
-          if (e.key === "vres_qr_updated_at") {
-            loadTablesForQr(false);
-          }
-        });
-        document.addEventListener("visibilitychange", () => {
-          if (!document.hidden) {
-            loadTablesForQr(false);
-          }
-        });
-        if (!qrPollTimer) {
-          qrPollTimer = setInterval(() => {
-            if (!document.hidden) {
-              loadTablesForQr(false);
-            }
-          }, 3000);
-        }
       }
 
       async function initQrPage() {
         document.getElementById("originDisplay").innerText =
           "Tên miền hiện tại cho mã QR: " + QR_BASE_ORIGIN;
 
-        await loadTablesForQr(true);
+        await loadTablesForQr();
         initQrSocket();
-        initCrossTabSync();
       }
 
       initQrPage();
