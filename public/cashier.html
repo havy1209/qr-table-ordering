@@ -3382,8 +3382,13 @@
           validateCheckoutEmailField(true);
         }
         const canPayCashNow = fin > 0 && unreadyQty === 0;
-        const cashReason = "";
-        setPayButtonsEnabled(canPayCashNow, cashReason, canPayCashNow);
+        const isCashBillingNow =
+          canPayCashNow && isWaitingForBilling(table, bill);
+        const cashReason =
+          canPayCashNow && !isCashBillingNow
+            ? "Chỉ thu tiền mặt khi HĐ đang Chờ tính tiền (Đỏ). Cần khách báo thu tiền lại."
+            : "";
+        setPayButtonsEnabled(canPayCashNow, cashReason, isCashBillingNow);
       }
 
       function pickBill(billId) {

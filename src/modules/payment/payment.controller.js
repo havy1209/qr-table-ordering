@@ -7,6 +7,7 @@ const { getIO } = require("../../config/socket");
 const {
   ensureSnapshotColumn,
   sumByMenu,
+  computeBillFlags,
 } = require("../table/billRequest.helper");
 
 const COMPLETED_ITEM_STATUSES = ["READY", "COMPLETED", "DONE", "SERVED"];
@@ -107,21 +108,20 @@ async function hasUnfinishedItems(billId) {
   return Number(unreadyRows[0] ? unreadyRows[0].unready_count : 0) > 0;
 }
 
+// Chỉ cho thu tiền mặt khi HĐ đang ĐỎ (is_billing): đã báo thu tiền, không có món mới
+// ngoài snapshot và mọi món đã xong. Dùng chung quy tắc với billRequest.helper.
 async function isBillReadyForCashCheckout(billId) {
-  const [rows] = await pool.query(
-    `SELECT b.id, b.is_paid, b.payment_method, t.status AS table_status
-     FROM bills_payments b
-     LEFT JOIN tables t ON b.table_id = t.id
-     WHERE b.id = ?
-     LIMIT 1`,
+  const [bills] = await pool.query(
+    "SELECT * FROM bills_payments WHERE id = ? LIMIT 1",
     [billId],
   );
-  const row = rows[0];
-  if (!row || row.is_paid) return false;
-  return (
-    String(row.table_status || "").toUpperCase() === "BILLING" ||
-    String(row.payment_method || "").toUpperCase() === "CASH"
+  const bill = bills[0];
+  if (!bill || bill.is_paid) return false;
+  const [items] = await pool.query(
+    "SELECT menu_item_id, quantity, status FROM orders_order_items WHERE bill_id = ?",
+    [billId],
   );
+  return computeBillFlags(bill, items).is_billing;
 }
 
 async function settleBillAndNotify(
