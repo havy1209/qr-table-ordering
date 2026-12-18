@@ -490,21 +490,260 @@ app.get("/b/:table", (req, res) => {
   res.redirect(`/diner.html/b/${encodeURIComponent(shortCode || rawParam)}`);
 });
 
-// Phục vụ trang chủ
+// Phục vụ trang chủ (Cổng điều hướng hệ thống VRes QR Table Ordering)
 app.get("/", (req, res) => {
-  res.send(`
-        <div style="font-family: Arial; padding: 30px; text-align: center;">
-            <h2>QR Table Ordering System - Server Running</h2>
-            <p>Trải nghiệm hệ thống:</p>
-            <p><a href="/admin.html" style="display:inline-block; margin: 10px; padding: 10px 20px; background:#8E44AD; color:white; text-decoration:none; border-radius:6px;">QUẢN TRỊ VIÊN — HỆ THỐNG & NHÂN SỰ(DASHBOARD, MENU & QR BÀN)</a></p>
-            <p><a href="/diner.html" style="display:inline-block; margin: 10px; padding: 10px 20px; background:#2980B9; color:white; text-decoration:none; border-radius:6px;">GIAO DIỆN ĐẶT MÓN (KHÁCH HÀNG)</a></p>
-            <p><a href="/kds.html" style="display:inline-block; margin: 10px; padding: 10px 20px; background:#27AE60; color:white; text-decoration:none; border-radius:6px;"> BẾP & BAR — ĐIỀU PHỐI CHẾ BIẾN</a></p>
-            <p><a href="/pos.html" style="display:inline-block; margin: 10px; padding: 10px 20px; background:#EA580C; color:white; text-decoration:none; border-radius:6px;">POS PHỤC VỤ — SƠ ĐỒ BÀN & ĐIỀU PHỐI</a></p>
-            <p><a href="/cashier.html" style="display:inline-block; margin: 10px; padding: 10px 20px; background:#D35400; color:white; text-decoration:none; border-radius:6px;">THU NGÂN — THANH TOÁN & E-RECEIPT</a></p>
-            <p><a href="/qr.html" style="display:inline-block; margin: 10px; padding: 10px 20px; background:#16A085; color:white; text-decoration:none; border-radius:6px;">MÃ QR QUÉT BÀN</a></p>
-            <p><a href="/report.html" style="display:inline-block; margin: 10px; padding: 10px 20px; background:#2C3E50; color:white; text-decoration:none; border-radius:6px;">BÁO CÁO — DOANH THU & THỐNG KÊ</a></p>
+  res.send(`<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VRes — Hệ thống gọi món QR</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+      --shadow-hover: 0 10px 24px rgba(15, 23, 42, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1040px;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #dcfce7;
+      color: #166534;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+      border: 1px solid #bbf7d0;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #16a34a;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+    }
+
+    .header h1 {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #0f172a;
+      margin-bottom: 8px;
+    }
+
+    .header p {
+      font-size: 15px;
+      color: var(--muted);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      text-decoration: none;
+      color: inherit;
+      box-shadow: var(--shadow);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-hover);
+      border-color: var(--accent);
+    }
+
+    .icon-box {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .card-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 4px;
+      line-height: 1.35;
+    }
+
+    .card-desc {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+      margin-bottom: 10px;
+    }
+
+    .card-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .footer {
+      text-align: center;
+      margin-top: 36px;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+
+    /* Color themes for each module */
+    .theme-admin   { --accent: #7e22ce; --accent-soft: #f3e8ff; }
+    .theme-diner   { --accent: #0284c7; --accent-soft: #e0f2fe; }
+    .theme-kds     { --accent: #15803d; --accent-soft: #dcfce7; }
+    .theme-pos     { --accent: #ea580c; --accent-soft: #ffedd5; }
+    .theme-cashier { --accent: #b45309; --accent-soft: #fef3c7; }
+    .theme-qr      { --accent: #0f766e; --accent-soft: #ccfbf1; }
+    .theme-report  { --accent: #334155; --accent-soft: #f1f5f9; }
+
+    @media (max-width: 600px) {
+      body { padding: 24px 14px; }
+      .header h1 { font-size: 22px; }
+      .card { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div class="status-badge">
+        <span class="status-dot"></span>
+        Server đang hoạt động
+      </div>
+      <h1>QR Table Ordering System</h1>
+      <p>Chọn phân hệ làm việc để bắt đầu trải nghiệm hệ thống VRes</p>
+    </header>
+
+    <main class="grid">
+      <a href="/admin.html" class="card theme-admin">
+        <div class="icon-box">⚙️</div>
+        <div class="card-body">
+          <div class="card-title">Quản trị viên</div>
+          <div class="card-desc">Dashboard, thực đơn, nhân sự, voucher và đánh giá khách hàng.</div>
+          <span class="card-link">Mở /admin.html →</span>
         </div>
-    `);
+      </a>
+
+      <a href="/diner.html" class="card theme-diner">
+        <div class="icon-box">🍽️</div>
+        <div class="card-body">
+          <div class="card-title">Giao diện đặt món</div>
+          <div class="card-desc">Dành cho khách hàng xem thực đơn, gọi món và theo dõi hóa đơn.</div>
+          <span class="card-link">Mở /diner.html →</span>
+        </div>
+      </a>
+
+      <a href="/kds.html" class="card theme-kds">
+        <div class="icon-box">🍳</div>
+        <div class="card-body">
+          <div class="card-title">Bếp &amp; Bar (KDS)</div>
+          <div class="card-desc">Điều phối chế biến, cập nhật trạng thái món theo thời gian thực.</div>
+          <span class="card-link">Mở /kds.html →</span>
+        </div>
+      </a>
+
+      <a href="/pos.html" class="card theme-pos">
+        <div class="icon-box">📋</div>
+        <div class="card-body">
+          <div class="card-title">POS Phục vụ</div>
+          <div class="card-desc">Sơ đồ bàn trực quan, hỗ trợ đặt món và điều phối tại bàn.</div>
+          <span class="card-link">Mở /pos.html →</span>
+        </div>
+      </a>
+
+      <a href="/cashier.html" class="card theme-cashier">
+        <div class="icon-box">💳</div>
+        <div class="card-body">
+          <div class="card-title">Thu ngân</div>
+          <div class="card-desc">Thanh toán tại quầy, áp mã giảm giá và quản lý E-Receipt.</div>
+          <span class="card-link">Mở /cashier.html →</span>
+        </div>
+      </a>
+
+      <a href="/qr.html" class="card theme-qr">
+        <div class="icon-box">📱</div>
+        <div class="card-body">
+          <div class="card-title">Mã QR quét bàn</div>
+          <div class="card-desc">Tạo, xem và in mã QR định danh cho từng bàn ăn.</div>
+          <span class="card-link">Mở /qr.html →</span>
+        </div>
+      </a>
+
+      <a href="/report.html" class="card theme-report">
+        <div class="icon-box">📊</div>
+        <div class="card-body">
+          <div class="card-title">Báo cáo &amp; Thống kê</div>
+          <div class="card-desc">Theo dõi doanh thu, món bán chạy và hiệu suất vận hành.</div>
+          <span class="card-link">Mở /report.html →</span>
+        </div>
+      </a>
+    </main>
+
+    <footer class="footer">
+      VRes • QR Table Ordering System
+    </footer>
+  </div>
+</body>
+</html>`);
 });
 
 const PORT = process.env.PORT ? process.env.PORT : 3000;
