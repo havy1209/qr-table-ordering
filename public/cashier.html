@@ -3058,14 +3058,17 @@
         listEl.innerHTML = filtered
           .map((t) => {
             const unpaidBills = (t.bills || []).filter((b) => !b.is_paid);
-            const hasActiveCashReq = unpaidBills.some((b) =>
-              isWaitingForBilling(t, b),
+            const hasReadyBillingBill = unpaidBills.some(
+              (b) =>
+                isWaitingForBilling(t, b) && countUnreadyItems(b.items) === 0,
             );
             let st = t.status || "EMPTY";
-            if (st === "BILLING" && !hasActiveCashReq) {
-              st = unpaidBills.length > 0 ? "OCCUPIED" : "EMPTY";
-            } else if (hasActiveCashReq && st === "OCCUPIED") {
+            if (unpaidBills.length === 0) {
+              st = "EMPTY";
+            } else if (hasReadyBillingBill) {
               st = "BILLING";
+            } else {
+              st = "OCCUPIED";
             }
             const isSelected =
               selectedTableId !== null &&
@@ -3356,15 +3359,9 @@
           document.getElementById("checkoutEmail").value = bill.customer_email;
           validateCheckoutEmailField(true);
         }
-        const canBillingCash = isWaitingForBilling(table, bill);
-        const cashReason = !canBillingCash
-          ? "Thu tiền mặt chỉ khả dụng khi bàn/hóa đơn ở trạng thái Chờ tính tiền."
-          : "";
-        setPayButtonsEnabled(
-          fin > 0 && unreadyQty === 0,
-          cashReason,
-          canBillingCash,
-        );
+        const canPayCashNow = fin > 0 && unreadyQty === 0;
+        const cashReason = "";
+        setPayButtonsEnabled(canPayCashNow, cashReason, canPayCashNow);
       }
 
       function pickBill(billId) {
@@ -3705,9 +3702,13 @@
           (t) => String(t.id) === String(selectedTableId),
         );
         const currentBill = getCurrentOpenBillObject();
-        if (!isWaitingForBilling(table, currentBill)) {
+        if (!currentBill) {
+          return showToast("Không tìm thấy hóa đơn cần thanh toán!", "warn");
+        }
+        const unreadyQty = countUnreadyItems(currentBill.items || []);
+        if (unreadyQty > 0) {
           return showToast(
-            "Chỉ có thể thu tiền mặt khi bàn/hóa đơn đang ở trạng thái Chờ tính tiền!",
+            `Còn ${unreadyQty} món chưa nấu xong, chưa thể thu tiền mặt!`,
             "warn",
           );
         }
