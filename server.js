@@ -89,6 +89,15 @@ app.use("/api/order", orderRoutes);
 app.use("/api/payment", paymentRoutes);
 app.use("/api/reports", reportRoutes);
 
+app.get("/api/health", async (req, res) => {
+  try {
+    await pool.query("SELECT 1");
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(503).json({ ok: false, message: err.message });
+  }
+});
+
 // ===== API VOUCHER & NHÂN SỰ CHO ADMIN =====
 async function ensureVouchersTable() {
   await pool.query(`
@@ -548,14 +557,53 @@ app.get("/", (req, res) => {
       border-radius: 999px;
       margin-bottom: 14px;
       border: 1px solid #bbf7d0;
+      transition: background 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .status-badge.is-offline {
+      background: #fee2e2;
+      color: #991b1b;
+      border-color: #fca5a5;
     }
 
     .status-dot {
+      position: relative;
       width: 8px;
       height: 8px;
       border-radius: 50%;
       background: #16a34a;
-      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+      box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.65);
+      animation: pulse-green 1.8s infinite;
+    }
+
+    .status-badge.is-offline .status-dot {
+      background: #ef4444;
+      box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65);
+      animation: pulse-red 1.8s infinite;
+    }
+
+    @keyframes pulse-green {
+      0% {
+        box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.65);
+      }
+      70% {
+        box-shadow: 0 0 0 8px rgba(22, 163, 74, 0);
+      }
+      100% {
+        box-shadow: 0 0 0 0 rgba(22, 163, 74, 0);
+      }
+    }
+
+    @keyframes pulse-red {
+      0% {
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65);
+      }
+      70% {
+        box-shadow: 0 0 0 8px rgba(239, 68, 68, 0);
+      }
+      100% {
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+      }
     }
 
     .header h1 {
@@ -669,9 +717,9 @@ app.get("/", (req, res) => {
 <body>
   <div class="container">
     <header class="header">
-      <div class="status-badge">
+      <div class="status-badge" id="serverStatusBadge">
         <span class="status-dot"></span>
-        Server đang hoạt động
+        <span id="serverStatusText">Server đang hoạt động</span>
       </div>
       <h1>QR Table Ordering System</h1>
       <p>Chọn phân hệ làm việc để bắt đầu trải nghiệm hệ thống VRes</p>
@@ -737,6 +785,47 @@ app.get("/", (req, res) => {
       VRes • QR Table Ordering System
     </footer>
   </div>
+
+  <script>
+    const statusBadge = document.getElementById("serverStatusBadge");
+    const statusText = document.getElementById("serverStatusText");
+
+    function setServerStatus(isOnline) {
+      if (isOnline) {
+        statusBadge.classList.remove("is-offline");
+        statusText.textContent = "Server đang hoạt động";
+      } else {
+        statusBadge.classList.add("is-offline");
+        statusText.textContent = "Server ngưng hoạt động";
+      }
+    }
+
+    async function checkServerHealth() {
+      if (!navigator.onLine) {
+        setServerStatus(false);
+        return;
+      }
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 4000);
+      try {
+        const res = await fetch("/api/health", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        setServerStatus(res.ok);
+      } catch (err) {
+        setServerStatus(false);
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+
+    window.addEventListener("online", checkServerHealth);
+    window.addEventListener("offline", () => setServerStatus(false));
+
+    checkServerHealth();
+    setInterval(checkServerHealth, 5000);
+  </script>
 </body>
 </html>`);
 });
