@@ -146,9 +146,9 @@
         flex-shrink: 0;
       }
 
-      .btn-back-portal {
-        border: 1.5px solid #e2e8f0;
-        background: #f8fafc;
+      .btn-back-home {
+        border: 1.5px solid var(--border);
+        background: #ffffff;
         color: #334155;
         border-radius: 14px;
         padding: 11px 14px;
@@ -157,21 +157,17 @@
         cursor: pointer;
         white-space: nowrap;
         font-family: inherit;
+        text-decoration: none;
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        text-decoration: none;
         transition: all 0.15s ease;
       }
 
-      .btn-back-portal:hover {
-        background: #f1f5f9;
+      .btn-back-home:hover {
+        background: #f8fafc;
         border-color: #cbd5e1;
         color: #0f172a;
-      }
-
-      .btn-back-portal:active {
-        transform: scale(0.97);
       }
 
       .welcome-banner {
@@ -4352,7 +4348,7 @@
             </div>
           </div>
           <div class="welcome-top-actions">
-            <a href="/" class="btn-back-portal" title="Quay về cổng điều hướng">
+            <a href="/" id="btnWelcomeBackHome" class="btn-back-home hidden">
               <span>← Trang chủ</span>
             </a>
             <button
@@ -7783,8 +7779,10 @@
         const scanBox = document.getElementById("scanRequiredBox");
         const btnStaff = document.getElementById("btnWelcomeStaff");
         const btnMenu = document.getElementById("btnWelcomeMenu");
+        const btnBackHome = document.getElementById("btnWelcomeBackHome");
 
         if (!hasScannedTable) {
+          if (btnBackHome) btnBackHome.classList.remove("hidden");
           if (pillEl) {
             pillEl.innerText = "Chưa quét QR bàn";
             pillEl.classList.add("unassigned");
@@ -7808,6 +7806,7 @@
         if (zoneEl) {
           zoneEl.innerText = `Khu vực ${currentTableZone} • Phục vụ tại bàn`;
         }
+        if (btnBackHome) btnBackHome.classList.add("hidden");
         if (scanBox) scanBox.classList.add("hidden");
         if (btnStaff) btnStaff.disabled = false;
         if (btnMenu) btnMenu.disabled = false;
