@@ -735,7 +735,7 @@ app.get("/", (req, res) => {
         </div>
       </a>
 
-      <a href="/diner.html" class="card theme-diner">
+      <a href="/diner.html/vres" class="card theme-diner">
         <div class="icon-box">🍽️</div>
         <div class="card-body">
           <div class="card-title">Giao diện đặt món</div>
@@ -745,7 +745,7 @@ app.get("/", (req, res) => {
       </a>
 
       <a href="/kds.html" class="card theme-kds">
-        <div class="icon-box">🍳</div>
+        <div class="icon-box">👨‍🍳</div>
         <div class="card-body">
           <div class="card-title">Bếp &amp; Bar (KDS)</div>
           <div class="card-desc">Điều phối chế biến, cập nhật trạng thái món theo thời gian thực.</div>
@@ -763,7 +763,7 @@ app.get("/", (req, res) => {
       </a>
 
       <a href="/cashier.html" class="card theme-cashier">
-        <div class="icon-box">💳</div>
+        <div class="icon-box">🖥️</div>
         <div class="card-body">
           <div class="card-title">Thu ngân</div>
           <div class="card-desc">Thanh toán tại quầy, áp mã giảm giá và quản lý E-Receipt.</div>
