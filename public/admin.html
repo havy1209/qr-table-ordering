@@ -1663,23 +1663,6 @@
     <!-- 1. MÀN HÌNH ĐĂNG NHẬP -->
     <div id="loginScreen" class="login-wrap">
       <div class="login-box">
-        <a
-          href="/"
-          style="
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            color: #94a3b8;
-            text-decoration: none;
-            font-size: 12.5px;
-            font-weight: 700;
-            margin-bottom: 14px;
-            transition: color 0.15s;
-          "
-          onmouseover="this.style.color = '#f39c12'"
-          onmouseout="this.style.color = '#94a3b8'"
-          >← Trang chủ</a
-        >
         <h2>⚙️ ADMIN QUẢN TRỊ VIÊN</h2>
         <div class="form-group">
           <label>Tên đăng nhập</label>
@@ -3066,13 +3049,56 @@
       }
 
       let isHandlingSessionExpiry = false;
+      let isManualLogout = false;
+
+      function isJwtExpired(token) {
+        try {
+          if (!token || typeof token !== "string") return false;
+          const parts = token.split(".");
+          if (parts.length !== 3) return false;
+          const payload = JSON.parse(
+            atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")),
+          );
+          if (payload && typeof payload.exp === "number") {
+            return Date.now() >= payload.exp * 1000;
+          }
+          return false;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function stopAdminTimers() {
+        if (autoSyncTimer) {
+          clearInterval(autoSyncTimer);
+          autoSyncTimer = null;
+        }
+        if (adminRefreshDebounceTimer) {
+          clearTimeout(adminRefreshDebounceTimer);
+          adminRefreshDebounceTimer = null;
+        }
+      }
+
+      function ensureAdminSessionValid() {
+        if (isManualLogout) return false;
+        const currentToken = localStorage.getItem("admin_token") || "";
+        if (!currentToken || isJwtExpired(currentToken)) {
+          handleSessionExpired(
+            "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
+          );
+          return false;
+        }
+        authToken = currentToken;
+        return true;
+      }
 
       function handleSessionExpired(
         message = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
       ) {
-        if (isHandlingSessionExpiry) return;
+        if (isManualLogout || isHandlingSessionExpiry) return;
         isHandlingSessionExpiry = true;
 
+        stopAdminTimers();
         authToken = "";
         localStorage.removeItem("admin_token");
         localStorage.removeItem("admin_user");
@@ -3102,6 +3128,9 @@
       async function apiFetch(url, options = {}) {
         const isLoginEndpoint = url === "/api/admin/login";
         if (!isLoginEndpoint) {
+          if (isManualLogout) {
+            throw new Error("LOGGED_OUT");
+          }
           const currentToken = localStorage.getItem("admin_token") || "";
           if (!currentToken) {
             handleSessionExpired(
@@ -3139,7 +3168,7 @@
           /(phiên đăng nhập|đăng nhập|jwt|unauthorized).*(hết hạn|không hợp lệ)|token đăng nhập/i.test(
             rawErrMsg,
           );
-        if (isAuthExpired && !isLoginEndpoint) {
+        if (isAuthExpired && !isLoginEndpoint && !isManualLogout) {
           const expiredMsg =
             "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.";
           handleSessionExpired(expiredMsg);
@@ -3176,9 +3205,10 @@
       }
 
       function scheduleAdminRealtimeRefresh() {
-        if (!authToken) return;
+        if (!authToken || isManualLogout) return;
         if (adminRefreshDebounceTimer) clearTimeout(adminRefreshDebounceTimer);
         adminRefreshDebounceTimer = setTimeout(() => {
+          if (!authToken || isManualLogout) return;
           refreshAllAdminData();
         }, 120);
       }
@@ -3241,7 +3271,11 @@
 
         if (!autoSyncTimer) {
           autoSyncTimer = setInterval(() => {
-            if (authToken && document.visibilityState === "visible") {
+            if (
+              authToken &&
+              !isManualLogout &&
+              document.visibilityState === "visible"
+            ) {
               refreshAllAdminData();
             }
           }, 2500);
@@ -3317,9 +3351,22 @@
       }
 
       function handleLogout() {
+        isManualLogout = true;
+        isHandlingSessionExpiry = false;
+        stopAdminTimers();
+        closeAdminNotify(false);
+
         authToken = "";
         localStorage.removeItem("admin_token");
         localStorage.removeItem("admin_user");
+        localStorage.removeItem("vres_admin_sso_v1");
+
+        const errEl = document.getElementById("loginError");
+        if (errEl) {
+          errEl.textContent = "";
+          errEl.style.display = "none";
+        }
+
         document.getElementById("appShell").style.display = "none";
         document.getElementById("loginScreen").style.display = "flex";
         if (window.location.hash !== "#login") {
@@ -3364,6 +3411,13 @@
             errEl.style.display = "block";
           }
           return;
+        }
+        isManualLogout = false;
+        isHandlingSessionExpiry = false;
+        const errEl = document.getElementById("loginError");
+        if (errEl) {
+          errEl.textContent = "";
+          errEl.style.display = "none";
         }
         syncAdminSsoForModules();
         document.getElementById("loginScreen").style.display = "none";
@@ -5406,6 +5460,16 @@
             handleLogin();
           }
         });
+      });
+
+      setInterval(() => {
+        if (authToken && !isManualLogout) ensureAdminSessionValid();
+      }, 1000);
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && authToken && !isManualLogout) {
+          ensureAdminSessionValid();
+        }
       });
 
       if (authToken) {
