@@ -55,6 +55,33 @@
         gap: 14px;
       }
 
+      .top-bar-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .btn-home {
+        background: transparent;
+        color: var(--text-main);
+        border: 1px solid var(--border);
+        padding: 10px 14px;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 700;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+      }
+
+      .btn-home:hover {
+        background: #334155;
+        border-color: #475569;
+      }
+
       .top-bar h1 {
         font-size: 20px;
         font-weight: 800;
@@ -245,9 +272,12 @@
             Đang nhận địa chỉ...
           </div>
         </div>
-        <button class="btn-print" onclick="window.print()">
-          🖨️ In / Lưu PDF QR
-        </button>
+        <div class="top-bar-actions">
+          <a href="/" class="btn-home">← Trang chủ</a>
+          <button class="btn-print" onclick="window.print()">
+            🖨️ In / Lưu PDF QR
+          </button>
+        </div>
       </div>
 
       <div class="zone-tabs" id="zoneTabs"></div>
