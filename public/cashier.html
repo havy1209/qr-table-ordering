@@ -2701,7 +2701,6 @@
             }
             return parsed;
           }
-          // Tự động nhận phiên đăng nhập từ trang Admin (nếu chưa chủ động đăng xuất)
           if (sessionStorage.getItem(CASHIER_LOGGED_OUT_KEY) === "1") {
             return null;
           }
@@ -3002,6 +3001,27 @@
         }
       });
 
+      function clearCashReqIfUnready(tables) {
+        let changed = false;
+        (tables || []).forEach((t) => {
+          (t.bills || []).forEach((b) => {
+            if (!b || b.is_paid) return;
+            const idNum = Number(b.id || 0);
+            if (!idNum) return;
+            if (
+              cashRequestedBillIds.has(idNum) &&
+              countUnreadyItems(b.items) > 0
+            ) {
+              cashRequestedBillIds.delete(idNum);
+              changed = true;
+            }
+          });
+        });
+        if (changed) {
+          saveIdSet(CASH_REQ_BILLS_KEY, cashRequestedBillIds);
+        }
+      }
+
       async function loadTables() {
         if (!ensureCashierSessionValid()) return;
         try {
@@ -3015,6 +3035,7 @@
           const data = await res.json();
           tablesCache = Array.isArray(data) ? data : data.tables || [];
           trackSplitBillsFromTables(tablesCache);
+          clearCashReqIfUnready(tablesCache);
           tablesCache.forEach((t) => {
             (t.bills || []).forEach((b) => {
               if (b?.id && Array.isArray(b.items) && b.items.length > 0) {
@@ -3287,7 +3308,6 @@
             ? filteredOpenBills
                 .map(({ bill: b, tag }) => {
                   const isActive = Number(b.id) === Number(selectedBillId);
-                  // Còn món chờ nấu / đang nấu thì thẻ trở về màu thường
                   const isReq =
                     isWaitingForBilling(table, b) &&
                     countUnreadyItems(b.items) === 0;
