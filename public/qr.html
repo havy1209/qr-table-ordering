@@ -337,7 +337,7 @@
           ? String(table.qr_token).trim().slice(-8)
           : "";
         const query = shortToken ? `?t=${encodeURIComponent(shortToken)}` : "";
-        return `${QR_BASE_ORIGIN}/diner.html/b/${encodeURIComponent(code)}/menu${query}`;
+        return `${QR_BASE_ORIGIN}/diner.html/b/${encodeURIComponent(code)}${query}`;
       }
 
       function getQrImageUrl(targetUrl) {
