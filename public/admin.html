@@ -1663,23 +1663,6 @@
     <!-- 1. MÀN HÌNH ĐĂNG NHẬP -->
     <div id="loginScreen" class="login-wrap">
       <div class="login-box">
-        <a
-          href="/"
-          style="
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            color: #94a3b8;
-            text-decoration: none;
-            font-size: 12.5px;
-            font-weight: 700;
-            margin-bottom: 14px;
-            transition: color 0.15s;
-          "
-          onmouseover="this.style.color = '#f39c12'"
-          onmouseout="this.style.color = '#94a3b8'"
-          >← Trang chủ</a
-        >
         <h2>⚙️ ADMIN QUẢN TRỊ VIÊN</h2>
         <div class="form-group">
           <label>Tên đăng nhập</label>
@@ -3284,6 +3267,11 @@
           ].forEach((evName) => {
             adminSocket.on(evName, scheduleAdminRealtimeRefresh);
           });
+
+          // Ghi nhận HĐ khách báo thu tiền mặt (giống cashier) để bàn chuyển "Chờ tính tiền"
+          adminSocket.on("payment:cash_requested", (payload) => {
+            syncMarkCashReq(payload?.bill_id || payload?.original_bill_id);
+          });
         }
 
         if (!autoSyncTimer) {
@@ -4005,9 +3993,93 @@
         return `${QR_BASE_ORIGIN}/diner.html/b/${encodeURIComponent(code)}/menu${query}`;
       }
 
+      // ===== ĐỒNG BỘ TRẠNG THÁI BÀN VỚI CASHIER (cùng luật với cashier.html) =====
+      // Bàn "Chờ tính tiền" CHỈ KHI có hóa đơn chưa thanh toán đã được khách báo thu tiền
+      // (cờ BILLING từ server hoặc socket payment:cash_requested) VÀ mọi món đã xong.
+      // KHÔNG dùng payment_method === "CASH" đơn thuần (hóa đơn tách/cũ vẫn mang CASH).
+      function syncReadCashReq() {
+        try {
+          const a = JSON.parse(
+            localStorage.getItem("vres_cash_requested_bills_shared_v1") || "[]",
+          );
+          return new Set(
+            (Array.isArray(a) ? a : []).map(Number).filter(Boolean),
+          );
+        } catch (e) {
+          return new Set();
+        }
+      }
+      function syncSaveCashReq(s) {
+        try {
+          localStorage.setItem(
+            "vres_cash_requested_bills_shared_v1",
+            JSON.stringify(Array.from(s)),
+          );
+        } catch (e) {}
+      }
+      function syncMarkCashReq(id) {
+        id = Number(id);
+        if (!id) return;
+        const s = syncReadCashReq();
+        if (!s.has(id)) {
+          s.add(id);
+          syncSaveCashReq(s);
+        }
+      }
+      function syncItemReady(it) {
+        return ["READY", "COMPLETED", "DONE", "SERVED"].includes(
+          String(it?.status || "PENDING").toUpperCase(),
+        );
+      }
+      // Bỏ các HĐ đã thanh toán / không còn / có món chưa xong (giống clearCashReqIfUnready của cashier)
+      function syncPruneCashReq(tables) {
+        const s = syncReadCashReq();
+        if (s.size === 0) return;
+        const open = new Map();
+        (tables || []).forEach((t) =>
+          (t.bills || []).forEach((b) => {
+            if (b && !b.is_paid) open.set(Number(b.id), b);
+          }),
+        );
+        let changed = false;
+        Array.from(s).forEach((id) => {
+          const b = open.get(id);
+          if (!b || !(b.items || []).every(syncItemReady)) {
+            s.delete(id);
+            changed = true;
+          }
+        });
+        if (changed) syncSaveCashReq(s);
+      }
+      function syncIsWaitingBilling(bill) {
+        if (!bill || bill.is_paid) return false;
+        const st = String(bill.status || "").toUpperCase();
+        if (
+          st === "BILLING" ||
+          Boolean(bill.is_billing) ||
+          Boolean(bill.request_payment) ||
+          Boolean(bill.payment_requested)
+        ) {
+          return true;
+        }
+        const id = Number(bill.id || 0);
+        return !!id && syncReadCashReq().has(id);
+      }
+      function syncTableStatus(t) {
+        if (!t || t.status === "EMPTY") return "EMPTY";
+        const unpaid = (t.bills || []).filter((b) => !b.is_paid);
+        if (Array.isArray(t.bills) && unpaid.length === 0) return "EMPTY";
+        const waiting = unpaid.some(
+          (b) =>
+            syncIsWaitingBilling(b) && (b.items || []).every(syncItemReady),
+        );
+        return waiting ? "BILLING" : "OCCUPIED";
+      }
+
       async function loadTables() {
         try {
           const res = await apiFetch("/api/table");
+          syncPruneCashReq(Array.isArray(res) ? res : res.tables || []);
           allTables = (Array.isArray(res) ? res : res.tables || []).map(
             (t) => ({
               ...t,
@@ -4021,18 +4093,7 @@
       }
 
       function getTableDisplayStatus(t) {
-        if (!t || t.status === "EMPTY") return "EMPTY";
-        const waiting = (t.bills || []).some(
-          (b) =>
-            !b.is_paid &&
-            String(b.payment_method || "").toUpperCase() === "CASH" &&
-            (b.items || []).every((it) =>
-              ["READY", "COMPLETED", "DONE", "SERVED"].includes(
-                String(it.status || "").toUpperCase(),
-              ),
-            ),
-        );
-        return waiting ? "BILLING" : "OCCUPIED";
+        return syncTableStatus(t);
       }
 
       function setZoneFilter(zone) {
