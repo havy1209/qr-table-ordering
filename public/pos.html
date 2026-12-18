@@ -840,68 +840,70 @@
         color: #ffffff;
       }
 
-      /* Toast thông báo góc trên bên phải (dùng cho Tách / Gộp hóa đơn) */
+      /* Toast thông báo dạng thanh ngang giữa phía trên (đồng bộ Admin & Thu ngân) */
       .pos-toast-container {
         position: fixed;
-        top: 18px;
-        right: 18px;
+        top: 16px;
+        left: 50%;
+        transform: translateX(-50%);
         z-index: 9999;
         display: flex;
         flex-direction: column;
         gap: 10px;
-        max-width: 360px;
-        width: calc(100vw - 36px);
+        width: min(92vw, 960px);
         pointer-events: none;
       }
       .pos-toast {
         pointer-events: auto;
         display: flex;
-        align-items: flex-start;
+        align-items: center;
         justify-content: space-between;
-        gap: 10px;
-        background: var(--surface);
-        color: #f8fafc;
-        border: 1px solid var(--border);
-        border-left-width: 5px;
+        gap: 14px;
+        background: #232a34;
+        color: #ffffff;
+        border: 1px solid #353f4d;
+        border-left: 5px solid #2ecc71;
         border-radius: 12px;
-        padding: 12px 14px;
-        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
-        font-size: 13px;
-        line-height: 1.45;
-        animation: posToastIn 0.22s ease-out;
+        padding: 13px 18px;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+        font-size: 14.5px;
+        font-weight: 700;
+        line-height: 1.4;
+        animation: posToastIn 0.2s ease-out;
       }
       .pos-toast.success {
-        border-left-color: #27ae60;
+        border-left-color: #2ecc71;
       }
       .pos-toast.warning {
-        border-left-color: #e67e22;
+        border-left-color: #f39c12;
       }
       .pos-toast.error {
         border-left-color: #e74c3c;
       }
       .pos-toast-body {
         display: flex;
-        align-items: flex-start;
+        align-items: center;
         gap: 9px;
         flex: 1;
         min-width: 0;
         white-space: pre-line;
+        word-break: break-word;
       }
       .pos-toast-icon {
-        font-size: 15px;
-        line-height: 1.3;
-        flex-shrink: 0;
+        display: none;
       }
       .pos-toast-close {
         background: transparent;
         border: none;
-        color: #94a3b8;
-        font-size: 17px;
+        color: #8b9bb4;
+        font-size: 18px;
+        font-weight: 700;
         line-height: 1;
-        padding: 0 4px;
+        padding: 2px 6px;
         border-radius: 6px;
         cursor: pointer;
         flex-shrink: 0;
+        transition: 0.15s;
       }
       .pos-toast-close:hover {
         color: #ffffff;
@@ -910,11 +912,17 @@
       @keyframes posToastIn {
         from {
           opacity: 0;
-          transform: translateX(18px);
+          transform: translateY(-10px);
         }
         to {
           opacity: 1;
-          transform: translateX(0);
+          transform: translateY(0);
+        }
+      }
+      @media (max-width: 640px) {
+        .pos-toast {
+          font-size: 12.5px;
+          padding: 9px 12px;
         }
       }
 
@@ -1298,75 +1306,6 @@
           grid-template-columns: minmax(0, 1fr);
         }
       }
-
-      /* Thông báo hết phiên đăng nhập (đồng bộ với Admin & Thu ngân) */
-      .session-toast-stack {
-        position: fixed;
-        top: 16px;
-        left: 50%;
-        transform: translateX(-50%);
-        width: min(92vw, 960px);
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        z-index: 10000;
-        pointer-events: none;
-      }
-      .session-toast-banner {
-        pointer-events: auto;
-        background: #232a34;
-        color: #ffffff;
-        border: 1px solid #353f4d;
-        border-left: 5px solid #f39c12;
-        border-radius: 12px;
-        padding: 13px 18px;
-        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 14px;
-        font-size: 14.5px;
-        font-weight: 700;
-        line-height: 1.4;
-        animation: sessionToastDropIn 0.2s ease-out;
-      }
-      .session-toast-msg {
-        flex: 1;
-        min-width: 0;
-        word-break: break-word;
-      }
-      .session-toast-close {
-        background: transparent;
-        border: none;
-        color: #8b9bb4;
-        font-size: 18px;
-        font-weight: 700;
-        line-height: 1;
-        cursor: pointer;
-        padding: 2px 6px;
-        border-radius: 6px;
-        transition: 0.15s;
-      }
-      .session-toast-close:hover {
-        color: #ffffff;
-        background: rgba(255, 255, 255, 0.08);
-      }
-      @keyframes sessionToastDropIn {
-        from {
-          opacity: 0;
-          transform: translateY(-10px);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0);
-        }
-      }
-      @media (max-width: 640px) {
-        .session-toast-banner {
-          font-size: 12.5px;
-          padding: 9px 12px;
-        }
-      }
     </style>
   </head>
   <body>
@@ -1713,51 +1652,6 @@
         } catch (e) {}
       }
 
-      function showSessionExpiredBanner(message, duration = 4500) {
-        let stack = document.getElementById("sessionToastStack");
-        if (!stack) {
-          stack = document.createElement("div");
-          stack.id = "sessionToastStack";
-          stack.className = "session-toast-stack";
-          document.body.appendChild(stack);
-        }
-        const text = String(message || "");
-        const existing = Array.from(stack.children).find(
-          (el) => el.dataset.msg === text,
-        );
-        if (existing) return;
-
-        const banner = document.createElement("div");
-        banner.className = "session-toast-banner";
-        banner.dataset.msg = text;
-
-        const msgSpan = document.createElement("span");
-        msgSpan.className = "session-toast-msg";
-        msgSpan.innerText = text;
-
-        const closeBtn = document.createElement("button");
-        closeBtn.type = "button";
-        closeBtn.className = "session-toast-close";
-        closeBtn.setAttribute("aria-label", "Đóng thông báo");
-        closeBtn.innerHTML = "&times;";
-
-        const dismiss = () => {
-          if (!banner.parentNode) return;
-          banner.style.opacity = "0";
-          banner.style.transform = "translateY(-8px)";
-          banner.style.transition = "all 0.16s ease";
-          setTimeout(() => {
-            if (banner.parentNode) banner.parentNode.removeChild(banner);
-          }, 160);
-        };
-        closeBtn.onclick = dismiss;
-
-        banner.appendChild(msgSpan);
-        banner.appendChild(closeBtn);
-        stack.appendChild(banner);
-        if (duration > 0) setTimeout(dismiss, duration);
-      }
-
       function handlePosSessionExpired(
         message = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
       ) {
@@ -1770,7 +1664,9 @@
           errEl.innerText = message;
           errEl.style.display = "block";
         }
-        showSessionExpiredBanner(message);
+        if (typeof showPosToast === "function") {
+          showPosToast(message, "warning", 4500);
+        }
       }
 
       function ensurePosSessionValid() {
