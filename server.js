@@ -573,7 +573,7 @@ app.get("/", (req, res) => {
 
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 18px;
     }
 
@@ -653,11 +653,15 @@ app.get("/", (req, res) => {
     .theme-pos     { --accent: #ea580c; --accent-soft: #ffedd5; }
     .theme-cashier { --accent: #b45309; --accent-soft: #fef3c7; }
     .theme-qr      { --accent: #0f766e; --accent-soft: #ccfbf1; }
-    .theme-report  { --accent: #334155; --accent-soft: #f1f5f9; }
+
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
 
     @media (max-width: 600px) {
       body { padding: 24px 14px; }
       .header h1 { font-size: 22px; }
+      .grid { grid-template-columns: 1fr; }
       .card { padding: 16px; }
     }
   </style>
@@ -725,15 +729,6 @@ app.get("/", (req, res) => {
           <div class="card-title">Mã QR quét bàn</div>
           <div class="card-desc">Tạo, xem và in mã QR định danh cho từng bàn ăn.</div>
           <span class="card-link">Mở /qr.html →</span>
-        </div>
-      </a>
-
-      <a href="/report.html" class="card theme-report">
-        <div class="icon-box">📊</div>
-        <div class="card-body">
-          <div class="card-title">Báo cáo &amp; Thống kê</div>
-          <div class="card-desc">Theo dõi doanh thu, món bán chạy và hiệu suất vận hành.</div>
-          <span class="card-link">Mở /report.html →</span>
         </div>
       </a>
     </main>
