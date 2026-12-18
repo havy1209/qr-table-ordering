@@ -4,7 +4,6 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Mã QR Bàn — Tạo & In Mã Gọi Món</title>
-    <script src="/socket.io/socket.io.js"></script>
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
@@ -262,11 +261,9 @@
     </div>
 
     <script>
-      const QR_BASE_ORIGIN = "https://qr-table-ordering-irbg.onrender.com";
       const ZONE_ORDER = ["Tầng trệt", "Ngoài trời", "Tầng thượng"];
       let tables = [];
       let activeZone = "ALL";
-      let qrSocket = null;
 
       function normalizeCode(rawVal, fallbackId) {
         const raw = String(rawVal || fallbackId || "").trim();
@@ -277,14 +274,8 @@
       }
 
       function getTableQrUrl(table) {
-        const code = normalizeCode(
-          table.table_number || table.table_name,
-          table.id,
-        );
-        const token = table.qr_token
-          ? `?token=${encodeURIComponent(table.qr_token)}`
-          : "";
-        return `${QR_BASE_ORIGIN}/diner.html/b/${encodeURIComponent(code)}/menu${token}`;
+        const code = normalizeCode(table.table_number, table.id);
+        return `${window.location.origin}/b/${encodeURIComponent(code)}`;
       }
 
       function getQrImageUrl(targetUrl) {
@@ -333,10 +324,7 @@
             );
             const cardsHtml = zTables
               .map((t) => {
-                const shortCode = normalizeCode(
-                  t.table_number || t.table_name,
-                  t.id,
-                );
+                const shortCode = normalizeCode(t.table_number, t.id);
                 const qrUrl = getTableQrUrl(t);
                 const qrImg = getQrImageUrl(qrUrl);
 
@@ -365,9 +353,12 @@
           .join("");
       }
 
-      async function loadTablesForQr() {
+      async function initQrPage() {
+        document.getElementById("originDisplay").innerText =
+          "Tên miền hiện tại cho mã QR: " + window.location.origin;
+
         try {
-          const res = await fetch("/api/table", { cache: "no-store" });
+          const res = await fetch("/api/table");
           const data = await res.json();
           tables = Array.isArray(data) ? data : data.tables || [];
           renderZones();
@@ -375,30 +366,6 @@
           document.getElementById("qrContainer").innerHTML =
             '<div style="text-align:center; padding:30px; color:#f87171;">Không tải được danh sách bàn từ máy chủ!</div>';
         }
-      }
-
-      function initQrSocket() {
-        if (qrSocket || typeof io === "undefined") return;
-        qrSocket = io({
-          transports: ["polling", "websocket"],
-          reconnection: true,
-          reconnectionDelay: 1000,
-        });
-        qrSocket.on("connect", () => {
-          qrSocket.emit("join:room", "admin_room");
-          qrSocket.emit("join:room", "pos_cashier");
-        });
-        ["table:updated", "table:qr_updated"].forEach((ev) => {
-          qrSocket.on(ev, loadTablesForQr);
-        });
-      }
-
-      async function initQrPage() {
-        document.getElementById("originDisplay").innerText =
-          "Tên miền hiện tại cho mã QR: " + QR_BASE_ORIGIN;
-
-        await loadTablesForQr();
-        initQrSocket();
       }
 
       initQrPage();
