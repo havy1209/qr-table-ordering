@@ -649,6 +649,75 @@
           grid-column: 1 / -1;
         }
       }
+
+      /* Thông báo hết phiên đăng nhập (đồng bộ với Admin & Thu ngân) */
+      .session-toast-stack {
+        position: fixed;
+        top: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(92vw, 960px);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        z-index: 10000;
+        pointer-events: none;
+      }
+      .session-toast-banner {
+        pointer-events: auto;
+        background: #232a34;
+        color: #ffffff;
+        border: 1px solid #353f4d;
+        border-left: 5px solid #f39c12;
+        border-radius: 12px;
+        padding: 13px 18px;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        font-size: 14.5px;
+        font-weight: 700;
+        line-height: 1.4;
+        animation: sessionToastDropIn 0.2s ease-out;
+      }
+      .session-toast-msg {
+        flex: 1;
+        min-width: 0;
+        word-break: break-word;
+      }
+      .session-toast-close {
+        background: transparent;
+        border: none;
+        color: #8b9bb4;
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1;
+        cursor: pointer;
+        padding: 2px 6px;
+        border-radius: 6px;
+        transition: 0.15s;
+      }
+      .session-toast-close:hover {
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.08);
+      }
+      @keyframes sessionToastDropIn {
+        from {
+          opacity: 0;
+          transform: translateY(-10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      @media (max-width: 640px) {
+        .session-toast-banner {
+          font-size: 12.5px;
+          padding: 9px 12px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -882,6 +951,51 @@
         } catch (e) {}
       }
 
+      function showSessionExpiredBanner(message, duration = 4500) {
+        let stack = document.getElementById("sessionToastStack");
+        if (!stack) {
+          stack = document.createElement("div");
+          stack.id = "sessionToastStack";
+          stack.className = "session-toast-stack";
+          document.body.appendChild(stack);
+        }
+        const text = String(message || "");
+        const existing = Array.from(stack.children).find(
+          (el) => el.dataset.msg === text,
+        );
+        if (existing) return;
+
+        const banner = document.createElement("div");
+        banner.className = "session-toast-banner";
+        banner.dataset.msg = text;
+
+        const msgSpan = document.createElement("span");
+        msgSpan.className = "session-toast-msg";
+        msgSpan.innerText = text;
+
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "session-toast-close";
+        closeBtn.setAttribute("aria-label", "Đóng thông báo");
+        closeBtn.innerHTML = "&times;";
+
+        const dismiss = () => {
+          if (!banner.parentNode) return;
+          banner.style.opacity = "0";
+          banner.style.transform = "translateY(-8px)";
+          banner.style.transition = "all 0.16s ease";
+          setTimeout(() => {
+            if (banner.parentNode) banner.parentNode.removeChild(banner);
+          }, 160);
+        };
+        closeBtn.onclick = dismiss;
+
+        banner.appendChild(msgSpan);
+        banner.appendChild(closeBtn);
+        stack.appendChild(banner);
+        if (duration > 0) setTimeout(dismiss, duration);
+      }
+
       function handleKdsSessionExpired(
         message = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
       ) {
@@ -893,6 +1007,7 @@
           errEl.innerText = message;
           errEl.style.display = "block";
         }
+        showSessionExpiredBanner(message);
       }
 
       function ensureKdsSessionValid() {
