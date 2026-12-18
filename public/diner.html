@@ -139,6 +139,41 @@
         transform: scale(0.97);
       }
 
+      .welcome-top-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+
+      .btn-back-portal {
+        border: 1.5px solid #e2e8f0;
+        background: #f8fafc;
+        color: #334155;
+        border-radius: 14px;
+        padding: 11px 14px;
+        font-size: 13.5px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        font-family: inherit;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        text-decoration: none;
+        transition: all 0.15s ease;
+      }
+
+      .btn-back-portal:hover {
+        background: #f1f5f9;
+        border-color: #cbd5e1;
+        color: #0f172a;
+      }
+
+      .btn-back-portal:active {
+        transform: scale(0.97);
+      }
+
       .welcome-banner {
         margin-top: 16px;
         border-radius: 16px;
@@ -4316,13 +4351,18 @@
               </div>
             </div>
           </div>
-          <button
-            type="button"
-            class="btn-mini-map"
-            onclick="showTablePickerView()"
-          >
-            <span>Sơ đồ bàn</span>
-          </button>
+          <div class="welcome-top-actions">
+            <a href="/" class="btn-back-portal" title="Quay về cổng điều hướng">
+              <span>← Trang chủ</span>
+            </a>
+            <button
+              type="button"
+              class="btn-mini-map"
+              onclick="showTablePickerView()"
+            >
+              <span>Sơ đồ bàn</span>
+            </button>
+          </div>
         </div>
 
         <div class="welcome-banner">
