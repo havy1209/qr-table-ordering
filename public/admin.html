@@ -1663,6 +1663,23 @@
     <!-- 1. MÀN HÌNH ĐĂNG NHẬP -->
     <div id="loginScreen" class="login-wrap">
       <div class="login-box">
+        <a
+          href="/"
+          style="
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: #94a3b8;
+            text-decoration: none;
+            font-size: 12.5px;
+            font-weight: 700;
+            margin-bottom: 14px;
+            transition: color 0.15s;
+          "
+          onmouseover="this.style.color = '#f39c12'"
+          onmouseout="this.style.color = '#94a3b8'"
+          >← Trang chủ</a
+        >
         <h2>⚙️ ADMIN QUẢN TRỊ VIÊN</h2>
         <div class="form-group">
           <label>Tên đăng nhập</label>
@@ -1802,6 +1819,19 @@
           </div>
 
           <div class="module-links">
+            <a
+              href="/"
+              class="btn btn-sm"
+              style="
+                text-decoration: none;
+                background: #334155;
+                color: #f8fafc;
+                border: 1px solid #475569;
+              "
+              onmouseover="this.style.background = '#475569'"
+              onmouseout="this.style.background = '#334155'"
+              >← Trang chủ</a
+            >
             <a
               href="/pos.html?from=admin"
               class="btn btn-sm"
@@ -3985,7 +4015,7 @@
           ? String(table.qr_token).trim().slice(-8)
           : "";
         const query = shortToken ? `?t=${encodeURIComponent(shortToken)}` : "";
-        return `${QR_BASE_ORIGIN}/diner.html/b/${encodeURIComponent(code)}${query}`;
+        return `${QR_BASE_ORIGIN}/diner.html/b/${encodeURIComponent(code)}/menu${query}`;
       }
 
       async function loadTables() {
