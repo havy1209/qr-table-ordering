@@ -47,11 +47,24 @@ async function ensureMenuSchema() {
         "ALTER TABLE categories ADD COLUMN sort_order INT NOT NULL DEFAULT 0",
       );
     }
+
+    // Cột lưu trữ (soft delete): món đã có khách đặt thì không xóa cứng, chỉ chuyển vào Lưu trữ
+    const [archCols] = await pool.query(
+      "SHOW COLUMNS FROM menu_items LIKE 'is_archived'",
+    );
+    if (archCols.length === 0) {
+      await pool.query(
+        "ALTER TABLE menu_items ADD COLUMN is_archived TINYINT(1) NOT NULL DEFAULT 0",
+      );
+    }
+    archiveColumnReady = true;
   } catch (err) {
     console.warn("Kiểm tra schema menu_items:", err.message);
   }
 }
-ensureMenuSchema();
+// true khi cột is_archived đã có (tránh làm hỏng truy vấn nếu ALTER chưa chạy xong / không đủ quyền)
+let archiveColumnReady = false;
+const menuSchemaReady = ensureMenuSchema();
 
 // 0. API Upload ảnh món ăn trực tiếp lên Cloudinary (không mất ảnh khi Render restart)
 router.post(
@@ -130,12 +143,15 @@ router.get("/", async (req, res) => {
       });
     });
 
+    await menuSchemaReady;
     let sql = `
       SELECT m.*, c.name AS category_name
       FROM menu_items m
       LEFT JOIN categories c ON m.category_id = c.id
       WHERE 1=1
     `;
+    // Món trong "Lưu trữ" biến mất hoàn toàn khỏi diner / POS / bếp
+    if (archiveColumnReady) sql += " AND m.is_archived = 0";
     const params = [];
 
     if (category_id && category_id !== "all") {
@@ -203,6 +219,32 @@ router.get("/", async (req, res) => {
     res.status(500).json({ success: false, message: error.message, menu: [] });
   }
 });
+
+// 1b. Danh sách món đã Lưu trữ (chỉ ADMIN) - dùng cho tab "Lưu trữ" ở admin.html#menu
+router.get(
+  "/archived",
+  verifyJWT,
+  authorizeRoles("ADMIN"),
+  async (req, res) => {
+    try {
+      await menuSchemaReady;
+      if (!archiveColumnReady) {
+        return res.json({ success: true, menu: [] });
+      }
+      const [menu] = await pool.query(
+        `SELECT m.*, c.name AS category_name
+         FROM menu_items m
+         LEFT JOIN categories c ON m.category_id = c.id
+         WHERE m.is_archived = 1
+         ORDER BY m.name ASC`,
+      );
+      res.json({ success: true, menu: menu || [] });
+    } catch (err) {
+      console.error("Lỗi lấy món lưu trữ:", err.message);
+      res.status(500).json({ success: false, message: err.message, menu: [] });
+    }
+  },
+);
 
 // ================= QUẢN LÝ DANH MỤC (CRUD - UC14) =================
 
@@ -445,29 +487,152 @@ router.put("/:id", verifyJWT, authorizeRoles("ADMIN"), async (req, res) => {
   }
 });
 
+// Xóa món:
+//  - Chưa từng được đặt (không có trong orders_order_items) -> xóa thật (DELETE).
+//  - Đã có khách đặt -> KHÔNG xóa cứng: chuyển vào "Lưu trữ" (is_archived = 1, is_available = 0)
+//    để giữ nguyên hóa đơn / doanh thu cũ. Ảnh trên Cloudinary được giữ nguyên.
 router.delete("/:id", verifyJWT, authorizeRoles("ADMIN"), async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res
+      .status(400)
+      .json({ success: false, message: "Mã món ăn không hợp lệ!" });
+  }
   try {
-    await pool.query("DELETE FROM menu_items WHERE id = ?", [req.params.id]);
-    getIO().emit("menu:updated", { action: "DELETE", id: req.params.id });
-    res.json({ success: true, message: "Đã xóa món ăn!" });
-  } catch (err) {
-    res.status(400).json({
-      success: false,
-      message:
-        "Không thể xóa món đã có trong lịch sử hóa đơn! Hãy tắt trạng thái 'Đang bán' thay vì xóa.",
+    await menuSchemaReady;
+    const [rows] = await pool.query(
+      archiveColumnReady
+        ? "SELECT id, name, is_archived FROM menu_items WHERE id = ?"
+        : "SELECT id, name, 0 AS is_archived FROM menu_items WHERE id = ?",
+      [id],
+    );
+    if (rows.length === 0) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Món ăn không tồn tại!" });
+    }
+    const item = rows[0];
+    if (Number(item.is_archived) === 1) {
+      return res.status(400).json({
+        success: false,
+        message: `Món "${item.name}" đã nằm trong mục Lưu trữ.`,
+      });
+    }
+
+    const [[usage]] = await pool.query(
+      "SELECT COUNT(*) AS total FROM orders_order_items WHERE menu_item_id = ?",
+      [id],
+    );
+
+    if (Number(usage.total) > 0) {
+      if (!archiveColumnReady) {
+        return res.status(500).json({
+          success: false,
+          message:
+            "Món đã có trong lịch sử hóa đơn nhưng DB chưa có cột is_archived. Hãy chạy: ALTER TABLE menu_items ADD COLUMN is_archived TINYINT(1) NOT NULL DEFAULT 0;",
+        });
+      }
+      await pool.query(
+        "UPDATE menu_items SET is_archived = 1, is_available = 0 WHERE id = ?",
+        [id],
+      );
+      getIO().emit("menu:updated", { action: "ARCHIVE", id });
+      return res.json({
+        success: true,
+        archived: true,
+        message: `Món "${item.name}" đã có khách đặt nên được chuyển vào mục Lưu trữ (không xóa lịch sử hóa đơn, doanh thu). Bạn có thể khôi phục lại trong tab "Lưu trữ".`,
+      });
+    }
+
+    // Chưa có khách đặt -> xóa thật (kèm tùy chọn size/topping của món)
+    await pool
+      .query("DELETE FROM menu_item_options WHERE menu_item_id = ?", [id])
+      .catch(() => {});
+    await pool.query("DELETE FROM menu_items WHERE id = ?", [id]);
+    getIO().emit("menu:updated", { action: "DELETE", id });
+    res.json({
+      success: true,
+      archived: false,
+      message: `Đã xóa món "${item.name}"!`,
     });
+  } catch (err) {
+    console.error("Lỗi xóa món:", err.message);
+    res.status(500).json({ success: false, message: err.message });
   }
 });
+
+// Khôi phục món từ "Lưu trữ" về danh sách chính (trạng thái "Tạm hết hàng" để admin chủ động mở bán lại)
+router.patch(
+  "/:id/restore",
+  verifyJWT,
+  authorizeRoles("ADMIN"),
+  async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Mã món ăn không hợp lệ!" });
+    }
+    try {
+      await menuSchemaReady;
+      if (!archiveColumnReady) {
+        return res.status(500).json({
+          success: false,
+          message: "DB chưa có cột is_archived nên chưa thể khôi phục.",
+        });
+      }
+      const [rows] = await pool.query(
+        "SELECT id, name, is_archived FROM menu_items WHERE id = ?",
+        [id],
+      );
+      if (rows.length === 0) {
+        return res
+          .status(404)
+          .json({ success: false, message: "Món ăn không tồn tại!" });
+      }
+      const item = rows[0];
+      if (Number(item.is_archived) !== 1) {
+        return res.status(400).json({
+          success: false,
+          message: `Món "${item.name}" không nằm trong mục Lưu trữ.`,
+        });
+      }
+      const [dups] = await pool.query(
+        "SELECT id FROM menu_items WHERE is_archived = 0 AND LOWER(TRIM(name)) = LOWER(TRIM(?)) AND id <> ? LIMIT 1",
+        [item.name, id],
+      );
+      if (dups.length > 0) {
+        return res.status(409).json({
+          success: false,
+          message: `Đã có món "${item.name}" đang hoạt động trong thực đơn. Hãy đổi tên hoặc xóa món đó trước khi khôi phục.`,
+        });
+      }
+      await pool.query(
+        "UPDATE menu_items SET is_archived = 0, is_available = 0 WHERE id = ?",
+        [id],
+      );
+      getIO().emit("menu:updated", { action: "RESTORE", id });
+      res.json({
+        success: true,
+        message: `Đã khôi phục món "${item.name}" (trạng thái: Tạm hết hàng). Hãy mở bán lại bằng nút Sửa khi sẵn sàng.`,
+      });
+    } catch (err) {
+      console.error("Lỗi khôi phục món:", err.message);
+      res.status(500).json({ success: false, message: err.message });
+    }
+  },
+);
 
 // Bếp báo hết hàng / mở bán lại tức thì (UC08 / REQ-04)
 router.patch("/:id/availability", async (req, res) => {
   const { id } = req.params;
   const { is_available } = req.body;
   try {
-    await pool.query("UPDATE menu_items SET is_available = ? WHERE id = ?", [
-      is_available,
-      id,
-    ]);
+    await menuSchemaReady;
+    await pool.query(
+      `UPDATE menu_items SET is_available = ? WHERE id = ?${archiveColumnReady ? " AND is_archived = 0" : ""}`,
+      [is_available, id],
+    );
     const [rows] = await pool.query(
       "SELECT id, name, is_available FROM menu_items WHERE id = ?",
       [id],

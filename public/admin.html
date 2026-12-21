@@ -2039,6 +2039,20 @@
                   >
                     <option value="">Tất cả danh mục</option>
                   </select>
+                  <button
+                    id="menuViewActiveBtn"
+                    class="btn btn-success btn-sm"
+                    onclick="setMenuView('active')"
+                  >
+                    Đang hoạt động
+                  </button>
+                  <button
+                    id="menuViewArchiveBtn"
+                    class="btn btn-neutral btn-sm"
+                    onclick="setMenuView('archive')"
+                  >
+                    Lưu trữ (0)
+                  </button>
                   <button class="btn btn-primary" onclick="openMenuModal()">
                     + Thêm món mới
                   </button>
@@ -3596,6 +3610,14 @@
           const data = await apiFetch("/api/menu");
           allCategories = data.categories || [];
           allMenuItems = data.menu || [];
+          // Món đã Lưu trữ (không làm hỏng việc tải thực đơn nếu lỗi)
+          try {
+            const arch = await apiFetch("/api/menu/archived");
+            archivedMenuItems = arch.menu || [];
+          } catch (e) {
+            archivedMenuItems = [];
+          }
+          updateMenuViewButtons();
           const prevFilterCat =
             document.getElementById("filterCatSelect")?.value || "";
           const prevItemCat =
@@ -3735,13 +3757,57 @@
           tbody.lastElementChild.remove();
       }
 
+      // ===== Lưu trữ món (soft delete) =====
+      let menuViewMode = "active"; // "active" | "archive"
+      let archivedMenuItems = [];
+
+      function updateMenuViewButtons() {
+        const activeBtn = document.getElementById("menuViewActiveBtn");
+        const archBtn = document.getElementById("menuViewArchiveBtn");
+        if (!activeBtn || !archBtn) return;
+        archBtn.textContent = `Lưu trữ (${archivedMenuItems.length})`;
+        activeBtn.className =
+          "btn btn-sm " +
+          (menuViewMode === "active" ? "btn-success" : "btn-neutral");
+        archBtn.className =
+          "btn btn-sm " +
+          (menuViewMode === "archive" ? "btn-success" : "btn-neutral");
+      }
+
+      function setMenuView(mode) {
+        menuViewMode = mode === "archive" ? "archive" : "active";
+        updateMenuViewButtons();
+        renderMenuTable();
+      }
+
+      async function restoreMenuItem(id) {
+        if (
+          !(await showAdminConfirm(
+            "Khôi phục món này về thực đơn chính? Món sẽ ở trạng thái 'Tạm hết hàng' cho tới khi bạn mở bán lại.",
+            "Xác nhận khôi phục món",
+          ))
+        )
+          return;
+        try {
+          const res = await apiFetch("/api/menu/" + id + "/restore", {
+            method: "PATCH",
+          });
+          await loadCategoriesAndMenu();
+          showAdminNotify(res.message || "Đã khôi phục món ăn!", "success");
+        } catch (err) {
+          showAdminNotify(err.message, "error");
+        }
+      }
+
       function renderMenuTable() {
         const keywordNorm = removeVietnameseDiacritics(
           document.getElementById("searchMenuInput").value,
         );
         const catId = document.getElementById("filterCatSelect").value;
+        const isArchiveView = menuViewMode === "archive";
+        const sourceItems = isArchiveView ? archivedMenuItems : allMenuItems;
 
-        const filtered = allMenuItems.filter((item) => {
+        const filtered = sourceItems.filter((item) => {
           const nameNorm = removeVietnameseDiacritics(item.name);
           const descNorm = removeVietnameseDiacritics(item.description || "");
           const matchName =
@@ -3754,8 +3820,9 @@
 
         const tbody = document.getElementById("menuItemsBody");
         if (filtered.length === 0) {
-          tbody.innerHTML =
-            '<tr><td colspan="5" style="color:#bdc3c7;">Không tìm thấy món ăn phù hợp</td></tr>';
+          tbody.innerHTML = isArchiveView
+            ? '<tr><td colspan="5" style="color:#bdc3c7;">Mục Lưu trữ đang trống</td></tr>'
+            : '<tr><td colspan="5" style="color:#bdc3c7;">Không tìm thấy món ăn phù hợp</td></tr>';
           return;
         }
 
@@ -3780,14 +3847,20 @@
             <td style="font-weight:700; color:#f39c12;">${formatMoney(item.price)}</td>
             <td>
               ${
-                item.is_available
-                  ? '<span class="badge badge-green">Đang bán</span>'
-                  : '<span class="badge badge-red">Hết hàng</span>'
+                isArchiveView
+                  ? '<span class="badge badge-gray">Đã ngưng bán</span>'
+                  : item.is_available
+                    ? '<span class="badge badge-green">Đang bán</span>'
+                    : '<span class="badge badge-red">Hết hàng</span>'
               }
             </td>
             <td class="col-actions" style="text-align:center; white-space:nowrap;">
-              <button class="btn btn-secondary btn-sm" onclick="openMenuModal(${item.id})">Sửa</button>
-              <button class="btn btn-danger btn-sm" onclick="deleteMenuItem(${item.id})">Xóa</button>
+              ${
+                isArchiveView
+                  ? `<button class="btn btn-success btn-sm" onclick="restoreMenuItem(${item.id})">Khôi phục</button>`
+                  : `<button class="btn btn-secondary btn-sm" onclick="openMenuModal(${item.id})">Sửa</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteMenuItem(${item.id})">Xóa</button>`
+              }
             </td>
           </tr>
         `;
@@ -3927,6 +4000,18 @@
             "error",
           );
         }
+        const isDupArchived = archivedMenuItems.some(
+          (m) =>
+            String(m.name || "")
+              .trim()
+              .toLowerCase() === payload.name.toLowerCase(),
+        );
+        if (isDupArchived) {
+          return showAdminNotify(
+            `Món "${payload.name}" đang nằm trong mục Lưu trữ. Hãy khôi phục món đó thay vì tạo mới.`,
+            "warning",
+          );
+        }
 
         try {
           if (id) {
@@ -3956,15 +4041,18 @@
       async function deleteMenuItem(id) {
         if (
           !(await showAdminConfirm(
-            "Bạn chắc chắn muốn xóa món ăn này khỏi thực đơn?",
+            "Bạn chắc chắn muốn xóa món ăn này khỏi thực đơn? (Món đã có khách đặt sẽ được chuyển vào mục Lưu trữ để giữ nguyên hóa đơn và doanh thu.)",
             "Xác nhận xóa món",
           ))
         )
           return;
         try {
-          await apiFetch("/api/menu/" + id, { method: "DELETE" });
-          loadCategoriesAndMenu();
-          showAdminNotify("Đã xóa món ăn thành công!", "success");
+          const res = await apiFetch("/api/menu/" + id, { method: "DELETE" });
+          await loadCategoriesAndMenu();
+          showAdminNotify(
+            res.message || "Đã xóa món ăn thành công!",
+            res.archived ? "warning" : "success",
+          );
         } catch (err) {
           showAdminNotify(err.message, "error");
         }
