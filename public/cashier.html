@@ -3381,14 +3381,15 @@
           document.getElementById("checkoutEmail").value = bill.customer_email;
           validateCheckoutEmailField(true);
         }
-        const canPayCashNow = fin > 0 && unreadyQty === 0;
-        const isCashBillingNow =
-          canPayCashNow && isWaitingForBilling(table, bill);
+        const canPayNow = fin > 0 && unreadyQty === 0;
+        // Chỉ thu tiền mặt khi khách đã báo (HĐ Đỏ). HĐ Xanh/Vàng: khóa nút tiền mặt,
+        // vẫn cho Chuyển khoản QR.
+        const canPayCashNow = canPayNow && isWaitingForBilling(table, bill);
         const cashReason =
-          canPayCashNow && !isCashBillingNow
-            ? "Chỉ thu tiền mặt khi HĐ đang Chờ tính tiền (Đỏ). Cần khách báo thu tiền lại."
+          canPayNow && !canPayCashNow
+            ? "ℹ️ Khách chưa báo thu tiền mặt (HĐ chưa Đỏ). Chờ khách bấm báo hoặc dùng Chuyển khoản QR."
             : "";
-        setPayButtonsEnabled(canPayCashNow, cashReason, isCashBillingNow);
+        setPayButtonsEnabled(canPayNow, cashReason, canPayCashNow);
       }
 
       function pickBill(billId) {
@@ -3736,6 +3737,12 @@
         if (unreadyQty > 0) {
           return showToast(
             `Còn ${unreadyQty} món chưa nấu xong, chưa thể thu tiền mặt!`,
+            "warn",
+          );
+        }
+        if (!isWaitingForBilling(table, currentBill)) {
+          return showToast(
+            "Chỉ thu tiền mặt khi hóa đơn ở trạng thái Chờ tính tiền (khách đã báo)!",
             "warn",
           );
         }

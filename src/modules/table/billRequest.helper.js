@@ -32,7 +32,10 @@ function ensureSnapshotColumn() {
       }
     })().catch((e) => {
       ensurePromise = null;
-      console.error("[billRequest] Không thêm được cột cash_request_snapshot:", e.message);
+      console.error(
+        "[billRequest] Không thêm được cột cash_request_snapshot:",
+        e.message,
+      );
       throw e;
     });
   }
@@ -72,7 +75,8 @@ function isReadyStatus(s) {
 function computeBillFlags(bill, items) {
   const list = items || [];
   const snap = parseSnapshot(bill && bill.cash_request_snapshot);
-  const isCash = String((bill && bill.payment_method) || "").toUpperCase() === "CASH";
+  const isCash =
+    String((bill && bill.payment_method) || "").toUpperCase() === "CASH";
   let cash_requested = false;
   if (bill && !bill.is_paid && isCash && snap) {
     const cur = sumByMenu(list);
@@ -80,7 +84,8 @@ function computeBillFlags(bill, items) {
       (k) => cur[k] <= Number(snap[k] || 0),
     );
   }
-  const allReady = list.length > 0 && list.every((i) => isReadyStatus(i.status));
+  const allReady =
+    list.length > 0 && list.every((i) => isReadyStatus(i.status));
   return { cash_requested, is_billing: cash_requested && allReady };
 }
 
@@ -103,7 +108,9 @@ function mergeSnapshots(bills) {
 // Trạng thái bàn suy ra từ HĐ chưa thanh toán (giống cashier)
 function deriveTableStatus(table, billsWithFlags) {
   if (!billsWithFlags || billsWithFlags.length === 0) {
-    return ["BILLING", "OCCUPIED"].includes(table.status) ? "EMPTY" : table.status;
+    return ["BILLING", "OCCUPIED"].includes(table.status)
+      ? "EMPTY"
+      : table.status;
   }
   return billsWithFlags.some((b) => b.is_billing) ? "BILLING" : "OCCUPIED";
 }

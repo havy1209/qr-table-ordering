@@ -108,20 +108,20 @@ async function hasUnfinishedItems(billId) {
   return Number(unreadyRows[0] ? unreadyRows[0].unready_count : 0) > 0;
 }
 
-// Chỉ cho thu tiền mặt khi HĐ đang ĐỎ (is_billing): đã báo thu tiền, không có món mới
-// ngoài snapshot và mọi món đã xong. Dùng chung quy tắc với billRequest.helper.
 async function isBillReadyForCashCheckout(billId) {
-  const [bills] = await pool.query(
+  // Chỉ thu tiền mặt khi HĐ đang ĐỎ (khách đã báo + chưa có món mới + mọi món xong),
+  // cùng luật tính màu với GET /api/table (computeBillFlags).
+  const [rows] = await pool.query(
     "SELECT * FROM bills_payments WHERE id = ? LIMIT 1",
     [billId],
   );
-  const bill = bills[0];
-  if (!bill || bill.is_paid) return false;
+  const row = rows[0];
+  if (!row || row.is_paid) return false;
   const [items] = await pool.query(
     "SELECT menu_item_id, quantity, status FROM orders_order_items WHERE bill_id = ?",
     [billId],
   );
-  return computeBillFlags(bill, items).is_billing;
+  return computeBillFlags(row, items).is_billing;
 }
 
 async function settleBillAndNotify(
