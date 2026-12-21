@@ -1,8 +1,7 @@
 const express = require("express");
 const router = express.Router();
-const fs = require("fs");
-const path = require("path");
 const pool = require("../../config/database");
+const cloudinary = require("../../config/cloudinary");
 const { getIO } = require("../../config/socket");
 const {
   verifyJWT,
@@ -54,52 +53,43 @@ async function ensureMenuSchema() {
 }
 ensureMenuSchema();
 
-// 0. API Upload ảnh món ăn trực tiếp từ máy vào thư mục public/uploads
-router.post("/upload-image", verifyJWT, authorizeRoles("ADMIN"), (req, res) => {
-  const { imageBase64, fileName } = req.body;
-  if (!imageBase64 || !imageBase64.startsWith("data:image/")) {
-    return res
-      .status(400)
-      .json({ success: false, message: "File ảnh không hợp lệ!" });
-  }
-
-  try {
-    const matches = imageBase64.match(
-      /^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/,
-    );
-    if (!matches) {
+// 0. API Upload ảnh món ăn trực tiếp lên Cloudinary (không mất ảnh khi Render restart)
+router.post(
+  "/upload-image",
+  verifyJWT,
+  authorizeRoles("ADMIN"),
+  async (req, res) => {
+    const { imageBase64, fileName } = req.body;
+    if (!imageBase64 || !imageBase64.startsWith("data:image/")) {
       return res
         .status(400)
-        .json({ success: false, message: "Định dạng ảnh không hỗ trợ!" });
+        .json({ success: false, message: "File ảnh không hợp lệ!" });
     }
 
-    const ext = matches[1] === "jpeg" ? "jpg" : matches[1];
-    const base64Data = matches[2];
-    const uploadDir = path.join(__dirname, "../../../public/uploads");
+    try {
+      const safeBase = (fileName || "mon-an")
+        .replace(/\.[^/.]+$/, "")
+        .replace(/[^a-zA-Z0-9-_]/g, "_")
+        .slice(0, 30);
 
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
+      const uploadResult = await cloudinary.uploader.upload(imageBase64, {
+        folder: "vres/menu",
+        public_id: `${Date.now()}_${safeBase}`,
+        resource_type: "image",
+      });
+
+      res.json({
+        success: true,
+        image_url: uploadResult.secure_url,
+      });
+    } catch (err) {
+      console.error("Lỗi upload Cloudinary:", err.message);
+      res
+        .status(500)
+        .json({ success: false, message: "Lỗi lưu ảnh: " + err.message });
     }
-
-    const safeBase = (fileName || "mon-an")
-      .replace(/\.[^/.]+$/, "")
-      .replace(/[^a-zA-Z0-9-_]/g, "_")
-      .slice(0, 30);
-    const finalName = `${Date.now()}_${safeBase}.${ext}`;
-    const filePath = path.join(uploadDir, finalName);
-
-    fs.writeFileSync(filePath, base64Data, "base64");
-
-    res.json({
-      success: true,
-      image_url: `/uploads/${finalName}`,
-    });
-  } catch (err) {
-    res
-      .status(500)
-      .json({ success: false, message: "Lỗi lưu ảnh: " + err.message });
-  }
-});
+  },
+);
 
 // 1. Lấy danh sách danh mục & món ăn (kèm số lượng đã bán, sao đánh giá & nhãn)
 router.get("/", async (req, res) => {

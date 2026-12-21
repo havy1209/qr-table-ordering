@@ -3767,7 +3767,7 @@
               <div style="display:flex; align-items:center; gap:10px;">
                 ${
                   item.image_url
-                    ? `<img src="${item.image_url}" style="width:42px; height:42px; object-fit:cover; border-radius:8px; border:1px solid #3b4f63;" />`
+                    ? `<img src="${item.image_url.startsWith("http") ? item.image_url : item.image_url || "/uploads/default.jpg"}" style="width:42px; height:42px; object-fit:cover; border-radius:8px; border:1px solid #3b4f63;" />`
                     : ""
                 }
                 <div>
