@@ -139,11 +139,16 @@ router.get(
         WHERE status IN ('PENDING', 'COOKING')
       `);
 
+      // "Hôm nay" tính theo giờ Việt Nam, dù database chạy giờ UTC hay giờ VN
+      const PAID_TODAY_VN = `DATE(DATE_ADD(COALESCE(paid_at, created_at),
+        INTERVAL TIMESTAMPDIFF(MINUTE, NOW(), DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR)) MINUTE))
+        = DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR))`;
+
       const [revenueStats] = await pool.query(`
         SELECT
-          COALESCE(SUM(CASE WHEN is_paid = TRUE AND DATE(created_at) = CURDATE() THEN final_amount ELSE 0 END), 0) AS today_paid_revenue,
+          COALESCE(SUM(CASE WHEN is_paid = TRUE AND ${PAID_TODAY_VN} THEN final_amount ELSE 0 END), 0) AS today_paid_revenue,
           COALESCE(SUM(CASE WHEN is_paid = FALSE THEN final_amount ELSE 0 END), 0) AS unbilled_revenue,
-          COUNT(CASE WHEN is_paid = TRUE AND DATE(created_at) = CURDATE() THEN 1 END) AS today_paid_bills
+          COUNT(CASE WHEN is_paid = TRUE AND ${PAID_TODAY_VN} THEN 1 END) AS today_paid_bills
         FROM bills_payments
       `);
 

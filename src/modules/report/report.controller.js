@@ -30,6 +30,10 @@ function formatDisplayTime(dateInput) {
   return d.toLocaleString("vi-VN");
 }
 
+// Giờ thanh toán quy về giờ Việt Nam, dù database chạy giờ UTC hay giờ VN
+const VN_PAID_TIME = `DATE_ADD(COALESCE(b.paid_at, b.created_at),
+  INTERVAL TIMESTAMPDIFF(MINUTE, NOW(), DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR)) MINUTE)`;
+
 router.get("/revenue", async (req, res) => {
   try {
     const { from, to, shift, payment_method } = req.query;
@@ -38,11 +42,11 @@ router.get("/revenue", async (req, res) => {
     const params = [];
 
     if (from) {
-      conditions.push("DATE(COALESCE(b.paid_at, b.created_at)) >= ?");
+      conditions.push(`DATE(${VN_PAID_TIME}) >= ?`);
       params.push(from);
     }
     if (to) {
-      conditions.push("DATE(COALESCE(b.paid_at, b.created_at)) <= ?");
+      conditions.push(`DATE(${VN_PAID_TIME}) <= ?`);
       params.push(to);
     }
     if (payment_method && String(payment_method).toUpperCase() !== "ALL") {
@@ -66,8 +70,7 @@ router.get("/revenue", async (req, res) => {
          b.discount_amount,
          b.final_amount,
          b.payment_method,
-         b.paid_at,
-         b.created_at,
+         DATE_FORMAT(${VN_PAID_TIME}, '%Y-%m-%dT%H:%i:%s') AS vn_time,
          v.code AS voucher_code
        FROM bills_payments b
        LEFT JOIN tables t ON b.table_id = t.id
@@ -80,7 +83,7 @@ router.get("/revenue", async (req, res) => {
     const targetShift = shift ? String(shift).toUpperCase() : "ALL";
     const enrichedBills = rows
       .map((r) => {
-        const rawTime = r.paid_at || r.created_at;
+        const rawTime = r.vn_time;
         const shiftInfo = getShiftInfo(rawTime);
         const subtotal = Number(r.subtotal || r.final_amount || 0);
         const discount = Number(r.discount_amount || 0);

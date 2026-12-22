@@ -290,7 +290,7 @@ router.post("/apply-voucher", async (req, res) => {
     const [vRows] = await pool.query(
       `SELECT * FROM vouchers
        WHERE code = ? AND is_active = 1
-         AND NOW() BETWEEN valid_from AND valid_to
+         AND DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR) BETWEEN valid_from AND valid_to
          AND used_count < usage_limit`,
       [cleanCode],
     );
