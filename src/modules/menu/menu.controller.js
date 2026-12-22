@@ -10,6 +10,28 @@ const {
 
 const ALLOWED_TAGS = ["NONE", "NEW", "SUGGEST", "VEGAN"];
 
+// ===== Kiểm tra ảnh upload (TC-VAL-02): chỉ JPG/PNG/WEBP, tối đa 10MB =====
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const ALLOWED_IMAGE_MIMES = [
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+];
+const ALLOWED_IMAGE_EXTS = ["jpg", "jpeg", "png", "webp"];
+
+// Nhận diện ảnh thật bằng vài byte đầu (chặn file .exe đổi đuôi thành .jpg/.png)
+function isRealImageBuffer(buf) {
+  if (!buf || buf.length < 12) return false;
+  const isJpg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  const isPng =
+    buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  const isWebp =
+    buf.toString("ascii", 0, 4) === "RIFF" &&
+    buf.toString("ascii", 8, 12) === "WEBP";
+  return isJpg || isPng || isWebp;
+}
+
 function normalizeTag(rawTag) {
   const val = String(rawTag || "NONE")
     .trim()
@@ -73,10 +95,47 @@ router.post(
   authorizeRoles("ADMIN"),
   async (req, res) => {
     const { imageBase64, fileName } = req.body;
-    if (!imageBase64 || !imageBase64.startsWith("data:image/")) {
+    const formatMsg =
+      "File không đúng định dạng ảnh! Chỉ chấp nhận ảnh JPG, PNG hoặc WEBP.";
+
+    const match =
+      typeof imageBase64 === "string"
+        ? /^data:(image\/[a-zA-Z0-9.+-]+);base64,/.exec(imageBase64)
+        : null;
+    if (!match || !ALLOWED_IMAGE_MIMES.includes(match[1].toLowerCase())) {
+      return res.status(400).json({ success: false, message: formatMsg });
+    }
+
+    const nameExt = String(fileName || "").includes(".")
+      ? String(fileName).split(".").pop().toLowerCase()
+      : "";
+    if (nameExt && !ALLOWED_IMAGE_EXTS.includes(nameExt)) {
+      return res.status(400).json({ success: false, message: formatMsg });
+    }
+
+    const base64Body = imageBase64.slice(match[0].length);
+    const padding = base64Body.endsWith("==")
+      ? 2
+      : base64Body.endsWith("=")
+        ? 1
+        : 0;
+    const sizeBytes = Math.floor((base64Body.length * 3) / 4) - padding;
+    if (sizeBytes <= 0) {
       return res
         .status(400)
-        .json({ success: false, message: "File ảnh không hợp lệ!" });
+        .json({ success: false, message: "File ảnh bị rỗng (0KB)!" });
+    }
+    if (sizeBytes > MAX_IMAGE_BYTES) {
+      return res.status(413).json({
+        success: false,
+        message: `Ảnh nặng ${(sizeBytes / (1024 * 1024)).toFixed(1)}MB, vượt quá giới hạn 10MB! Vui lòng chọn ảnh nhỏ hơn.`,
+      });
+    }
+    if (!isRealImageBuffer(Buffer.from(base64Body.slice(0, 32), "base64"))) {
+      return res.status(400).json({
+        success: false,
+        message: "Nội dung file không phải ảnh hợp lệ (JPG, PNG hoặc WEBP)!",
+      });
     }
 
     try {
@@ -116,8 +175,8 @@ router.get("/", async (req, res) => {
       .query(
         `SELECT o.menu_item_id, COALESCE(SUM(o.quantity), 0) AS sold_count
          FROM orders_order_items o
-         LEFT JOIN bills_payments b ON o.bill_id = b.id
-         WHERE o.status != 'CANCELLED' AND (b.id IS NULL OR b.is_paid = TRUE)
+         INNER JOIN bills_payments b ON o.bill_id = b.id
+         WHERE o.status != 'CANCELLED' AND b.is_paid = TRUE
          GROUP BY o.menu_item_id`,
       )
       .catch(() => [[]]);

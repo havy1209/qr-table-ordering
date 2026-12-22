@@ -1663,6 +1663,23 @@
     <!-- 1. MÀN HÌNH ĐĂNG NHẬP -->
     <div id="loginScreen" class="login-wrap">
       <div class="login-box">
+        <a
+          href="/"
+          style="
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: #94a3b8;
+            text-decoration: none;
+            font-size: 12.5px;
+            font-weight: 700;
+            margin-bottom: 14px;
+            transition: color 0.15s;
+          "
+          onmouseover="this.style.color = '#f39c12'"
+          onmouseout="this.style.color = '#94a3b8'"
+          >← Trang chủ</a
+        >
         <h2>⚙️ ADMIN QUẢN TRỊ VIÊN</h2>
         <div class="form-group">
           <label>Tên đăng nhập</label>
@@ -2453,10 +2470,32 @@
           <input
             type="file"
             id="itemImageFile"
-            accept="image/*"
+            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
             onchange="handleImageFileSelect(event)"
             style="padding: 6px; cursor: pointer"
           />
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: 10px;
+              margin-top: 8px;
+              flex-wrap: wrap;
+            "
+          >
+            <button
+              type="button"
+              id="itemImageUploadBtn"
+              class="btn btn-primary btn-sm"
+              onclick="uploadSelectedMenuImage()"
+            >
+              ⬆️ Tải lên
+            </button>
+            <span
+              id="itemImageUploadStatus"
+              style="font-size: 12px; color: #94a3b8"
+            ></span>
+          </div>
           <input type="hidden" id="itemImage" />
           <div
             id="imagePreviewWrap"
@@ -3892,44 +3931,166 @@
         document.getElementById("itemImage").value = "";
         const fileInput = document.getElementById("itemImageFile");
         if (fileInput) fileInput.value = "";
+        resetImageUploadState();
         updateImagePreview("");
       }
 
-      function handleImageFileSelect(event) {
-        const file = event.target.files[0];
-        if (!file) return;
-        if (file.size > 5 * 1024 * 1024) {
-          showAdminNotify(
-            "Vui lòng chọn ảnh có dung lượng nhỏ hơn 5MB!",
-            "warning",
-          );
-          event.target.value = "";
+      // ===== Kiểm tra file ảnh tải lên (TC-VAL-02) =====
+      const MENU_IMAGE_MAX_BYTES = 10 * 1024 * 1024; // tối đa 10MB
+      const MENU_IMAGE_EXTS = ["jpg", "jpeg", "png", "webp"];
+      const MENU_IMAGE_MIMES = ["image/jpeg", "image/png", "image/webp"];
+
+      function formatFileSizeMB(bytes) {
+        return (bytes / (1024 * 1024)).toFixed(1) + "MB";
+      }
+
+      // Đọc vài byte đầu file để chắc chắn đúng là ảnh (chặn file .exe đổi đuôi thành .jpg)
+      async function hasValidImageSignature(file) {
+        try {
+          const b = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+          const isJpg = b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+          const isPng =
+            b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
+          const isWebp =
+            b[0] === 0x52 &&
+            b[1] === 0x49 &&
+            b[2] === 0x46 &&
+            b[3] === 0x46 &&
+            b[8] === 0x57 &&
+            b[9] === 0x45 &&
+            b[10] === 0x42 &&
+            b[11] === 0x50;
+          return isJpg || isPng || isWebp;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      // Trả về chuỗi lỗi (rỗng nếu file hợp lệ)
+      async function validateMenuImageFile(file) {
+        const ext = (file.name.split(".").pop() || "").toLowerCase();
+        const hasExt = file.name.includes(".");
+        const badType =
+          !hasExt ||
+          !MENU_IMAGE_EXTS.includes(ext) ||
+          (file.type && !MENU_IMAGE_MIMES.includes(file.type));
+        if (badType) {
+          return `File "${file.name}" không đúng định dạng ảnh! Chỉ chấp nhận ảnh JPG, PNG hoặc WEBP.`;
+        }
+        if (file.size === 0) {
+          return `File "${file.name}" bị rỗng (0KB), vui lòng chọn ảnh khác.`;
+        }
+        if (file.size > MENU_IMAGE_MAX_BYTES) {
+          return `Ảnh "${file.name}" nặng ${formatFileSizeMB(file.size)}, vượt quá giới hạn 10MB! Vui lòng chọn ảnh nhỏ hơn.`;
+        }
+        if (!(await hasValidImageSignature(file))) {
+          return `File "${file.name}" không phải ảnh hợp lệ (nội dung không đúng JPG, PNG hoặc WEBP).`;
+        }
+        return "";
+      }
+
+      // ===== Luồng: Chọn file -> (kiểm tra) -> bấm "Tải lên" mới đẩy ảnh lên Cloudinary =====
+      let pendingMenuImage = false; // đã chọn ảnh hợp lệ nhưng CHƯA bấm "Tải lên"
+
+      function setImageUploadStatus(text, color) {
+        const el = document.getElementById("itemImageUploadStatus");
+        if (!el) return;
+        el.textContent = text || "";
+        el.style.color = color || "#94a3b8";
+      }
+
+      function resetImageUploadState() {
+        pendingMenuImage = false;
+        setImageUploadStatus("");
+      }
+
+      function readFileAsDataURL(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (e) => resolve(e.target.result);
+          reader.onerror = () => reject(new Error("Không đọc được file ảnh"));
+          reader.readAsDataURL(file);
+        });
+      }
+
+      // Bước 1: chọn file -> kiểm tra ngay, hợp lệ thì chỉ xem trước (chưa upload)
+      async function handleImageFileSelect(event) {
+        const input = event.target;
+        const file = input.files && input.files[0];
+        pendingMenuImage = false;
+        if (!file) {
+          setImageUploadStatus("");
           return;
         }
 
-        const reader = new FileReader();
-        reader.onload = async function (e) {
-          const base64 = e.target.result;
+        const errMsg = await validateMenuImageFile(file);
+        if (errMsg) {
+          setImageUploadStatus("❌ " + errMsg, "#e74c3c");
+          showAdminNotify(errMsg, "error");
+          return;
+        }
+
+        try {
+          const base64 = await readFileAsDataURL(file);
           updateImagePreview(base64);
-          try {
-            const res = await apiFetch("/api/menu/upload-image", {
-              method: "POST",
-              body: JSON.stringify({
-                imageBase64: base64,
-                fileName: file.name,
-              }),
-            });
-            document.getElementById("itemImage").value = res.image_url;
-          } catch (err) {
-            showAdminNotify("Tải ảnh lên thất bại: " + err.message, "error");
-          }
-        };
-        reader.readAsDataURL(file);
+          pendingMenuImage = true;
+          setImageUploadStatus(
+            `Đã chọn "${file.name}" (${formatFileSizeMB(file.size)}). Bấm "Tải lên" để lưu ảnh.`,
+            "#f39c12",
+          );
+        } catch (e) {
+          setImageUploadStatus("❌ Không đọc được file ảnh", "#e74c3c");
+          showAdminNotify(
+            "Không đọc được file ảnh, vui lòng thử lại!",
+            "error",
+          );
+        }
+      }
+
+      // Bước 2: bấm "Tải lên" -> kiểm tra lại rồi mới gửi lên server
+      async function uploadSelectedMenuImage() {
+        const input = document.getElementById("itemImageFile");
+        const btn = document.getElementById("itemImageUploadBtn");
+        const file = input && input.files && input.files[0];
+        if (!file) {
+          const msg = "Vui lòng chọn file ảnh trước khi bấm Tải lên!";
+          setImageUploadStatus("❌ " + msg, "#e74c3c");
+          return showAdminNotify(msg, "warning");
+        }
+        const errMsg = await validateMenuImageFile(file);
+        if (errMsg) {
+          setImageUploadStatus("❌ " + errMsg, "#e74c3c");
+          return showAdminNotify(errMsg, "error");
+        }
+
+        if (btn) btn.disabled = true;
+        setImageUploadStatus("Đang tải ảnh lên...", "#3498db");
+        try {
+          const base64 = await readFileAsDataURL(file);
+          const res = await apiFetch("/api/menu/upload-image", {
+            method: "POST",
+            body: JSON.stringify({ imageBase64: base64, fileName: file.name }),
+          });
+          document.getElementById("itemImage").value = res.image_url;
+          updateImagePreview(res.image_url);
+          pendingMenuImage = false;
+          setImageUploadStatus("✅ Tải ảnh lên thành công!", "#2ecc71");
+          showAdminNotify("Tải ảnh lên thành công!", "success");
+        } catch (err) {
+          setImageUploadStatus(
+            "❌ Tải ảnh lên thất bại: " + err.message,
+            "#e74c3c",
+          );
+          showAdminNotify("Tải ảnh lên thất bại: " + err.message, "error");
+        } finally {
+          if (btn) btn.disabled = false;
+        }
       }
 
       function openMenuModal(itemId = null) {
         const fileInput = document.getElementById("itemImageFile");
         if (fileInput) fileInput.value = "";
+        resetImageUploadState();
 
         if (itemId) {
           const item = allMenuItems.find((i) => i.id === itemId);
@@ -3966,6 +4127,12 @@
       }
 
       async function saveMenuItem() {
+        if (pendingMenuImage) {
+          return showAdminNotify(
+            'Bạn đã chọn ảnh mới nhưng chưa bấm "Tải lên". Hãy bấm nút Tải lên (hoặc gỡ ảnh) trước khi lưu món!',
+            "warning",
+          );
+        }
         const id = document.getElementById("editItemId").value;
         const priceInput = document.getElementById("itemPrice");
         normalizePriceStep(priceInput);
@@ -4623,12 +4790,30 @@
         el.value = out;
       }
 
+      // Ô "đến ngày" -> ô "từ ngày" tương ứng (ngày kết thúc không được trước ngày bắt đầu)
+      const DATE_PICKER_MIN_FROM = { voucherValidToPicker: "voucherValidFrom" };
+
+      function dmyToIsoDate(text) {
+        const sql = dmyToSqlDateTime(text, false);
+        return sql ? sql.slice(0, 10) : "";
+      }
+
       function openDatePicker(pickerId, textId) {
         const picker = document.getElementById(pickerId);
         const textEl = document.getElementById(textId);
         if (!picker) return;
+        const minTextId = DATE_PICKER_MIN_FROM[pickerId];
+        let minIso = "";
+        if (minTextId) {
+          const minEl = document.getElementById(minTextId);
+          minIso = dmyToIsoDate(minEl ? minEl.value : "");
+          if (minIso) picker.min = minIso;
+          else picker.removeAttribute("min");
+        }
         const sql = dmyToSqlDateTime(textEl ? textEl.value : "", false);
-        picker.value = sql ? sql.slice(0, 10) : "";
+        let iso = sql ? sql.slice(0, 10) : "";
+        if (minIso && iso && iso < minIso) iso = "";
+        picker.value = iso;
         if (typeof picker.showPicker === "function") {
           try {
             picker.showPicker();
@@ -4643,7 +4828,33 @@
         if (!isoDate) return;
         const [y, m, d] = isoDate.split("-");
         const el = document.getElementById(textId);
+
+        // Ngày kết thúc không được trước ngày bắt đầu
+        if (textId === "voucherValidTo") {
+          const fromIso = dmyToIsoDate(
+            document.getElementById("voucherValidFrom").value,
+          );
+          if (fromIso && isoDate < fromIso) {
+            return showAdminNotify(
+              "Ngày kết thúc không được trước ngày bắt đầu!",
+              "warning",
+            );
+          }
+        }
         if (el) el.value = `${d}/${m}/${y}`;
+
+        // Đổi ngày bắt đầu sau ngày kết thúc đang chọn -> xóa ngày kết thúc để chọn lại
+        if (textId === "voucherValidFrom") {
+          const toEl = document.getElementById("voucherValidTo");
+          const toIso = dmyToIsoDate(toEl ? toEl.value : "");
+          if (toIso && toIso < isoDate) {
+            toEl.value = "";
+            showAdminNotify(
+              "Ngày kết thúc đang trước ngày bắt đầu mới nên đã được xóa, vui lòng chọn lại.",
+              "warning",
+            );
+          }
+        }
       }
 
       function renderVouchersTable() {
