@@ -1985,7 +1985,7 @@
       const CASHIER_SESSION_KEY = "vres_cashier_session_v1";
       const ADMIN_SSO_KEY = "vres_admin_sso_v1";
       const CASHIER_LOGGED_OUT_KEY = "vres_cashier_manual_logout_v1";
-      const CASHIER_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+      const CASHIER_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
       const REPORT_CTX_KEY = "report_session_context";
       const RECEIPT_SNAPSHOT_KEY = "vres_paid_receipt_snapshots_v1";
       const VOUCHER_CACHE_KEY = "vres_applied_vouchers_v1";
@@ -2624,7 +2624,10 @@
       function handleCashierSessionExpired(
         message = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
       ) {
-        sessionStorage.removeItem(CASHIER_SESSION_KEY);
+        (cashierSession?.fromAdminSso
+          ? sessionStorage
+          : localStorage
+        ).removeItem(CASHIER_SESSION_KEY);
         sessionStorage.setItem(CASHIER_LOGGED_OUT_KEY, "1");
         applyCashierAuth(null);
         const errEl = document.getElementById("cashierLoginError");
@@ -2643,7 +2646,9 @@
           return false;
         }
         try {
-          const raw = sessionStorage.getItem(CASHIER_SESSION_KEY);
+          const raw = (
+            cashierSession?.fromAdminSso ? sessionStorage : localStorage
+          ).getItem(CASHIER_SESSION_KEY);
           if (!raw) {
             handleCashierSessionExpired();
             return false;
@@ -2664,22 +2669,18 @@
             handleCashierSessionExpired();
             return false;
           }
-          if (parsed.fromAdminSso) {
-            const hasAdminUser = Boolean(localStorage.getItem("admin_user"));
-            const hasAdminToken = Boolean(localStorage.getItem("admin_token"));
-            const hasVresAdminToken = Boolean(
-              localStorage.getItem("vres_admin_token"),
-            );
-            const hasSso = Boolean(localStorage.getItem(ADMIN_SSO_KEY));
-            if (
-              !hasAdminUser &&
-              !hasAdminToken &&
-              !hasVresAdminToken &&
-              !hasSso
-            ) {
-              handleCashierSessionExpired();
-              return false;
-            }
+          // Tab khác đã đăng nhập tài khoản khác -> tải lại để hiện đúng tài khoản
+          if (parsed.username !== cashierSession.username) {
+            window.location.reload();
+            return false;
+          }
+          // Phiên lấy từ Admin: admin đăng xuất / hết hạn thì out theo
+          if (
+            parsed.fromAdminSso &&
+            parsed.token !== localStorage.getItem("admin_token")
+          ) {
+            handleCashierSessionExpired();
+            return false;
           }
           return true;
         } catch (e) {
@@ -2690,64 +2691,57 @@
 
       function getSavedSession() {
         try {
-          const raw = sessionStorage.getItem(CASHIER_SESSION_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (
-              (typeof parsed?.expiresAt === "number" &&
-                Date.now() > parsed.expiresAt) ||
-              (parsed?.token && isJwtExpired(parsed.token))
-            ) {
-              sessionStorage.removeItem(CASHIER_SESSION_KEY);
-              return null;
+          const params = new URLSearchParams(window.location.search);
+          const fromAdmin =
+            (params.get("from") || "").toLowerCase() === "admin";
+
+          const token = localStorage.getItem("admin_token");
+          const user = JSON.parse(localStorage.getItem("admin_user") || "null");
+          const adminExpiresAt = Number(
+            localStorage.getItem("vres_admin_expires_at") || 0,
+          );
+          const adminOk = Boolean(
+            token &&
+            !isJwtExpired(token) &&
+            Date.now() < adminExpiresAt &&
+            user?.username &&
+            String(user.role || "").toUpperCase() === "ADMIN",
+          );
+          const useAdmin = fromAdmin && adminOk;
+          if (useAdmin) sessionStorage.removeItem(CASHIER_LOGGED_OUT_KEY);
+
+          // Phiên nhân viên tự đăng nhập: giữ cả khi đóng trình duyệt
+          if (!useAdmin) {
+            const own = JSON.parse(
+              localStorage.getItem(CASHIER_SESSION_KEY) || "null",
+            );
+            if (own) {
+              if (
+                Date.now() < own.expiresAt &&
+                !(own.token && isJwtExpired(own.token))
+              ) {
+                return own;
+              }
+              localStorage.removeItem(CASHIER_SESSION_KEY);
             }
-            return parsed;
           }
-          if (sessionStorage.getItem(CASHIER_LOGGED_OUT_KEY) === "1") {
+
+          if (
+            !adminOk ||
+            sessionStorage.getItem(CASHIER_LOGGED_OUT_KEY) === "1"
+          )
             return null;
-          }
-          const adminToken = localStorage.getItem("admin_token") || "";
-          const adminUserRaw = localStorage.getItem("admin_user");
-          if (adminUserRaw) {
-            const adminUser = JSON.parse(adminUserRaw);
-            const role = String(adminUser?.role || "").toUpperCase();
-            if (
-              adminUser?.username &&
-              ["CASHIER", "ADMIN"].includes(role) &&
-              !isJwtExpired(adminToken)
-            ) {
-              const sess = {
-                username: adminUser.username,
-                role,
-                token: adminToken,
-                fromAdminSso: true,
-                expiresAt: Date.now() + CASHIER_SESSION_TTL_MS,
-              };
-              sessionStorage.setItem(CASHIER_SESSION_KEY, JSON.stringify(sess));
-              return sess;
-            }
-          }
-          const ssoRaw = localStorage.getItem(ADMIN_SSO_KEY);
-          if (ssoRaw) {
-            const sso = JSON.parse(ssoRaw);
-            const role = String(sso?.role || "").toUpperCase();
-            if (
-              sso?.username &&
-              ["CASHIER", "ADMIN"].includes(role) &&
-              !isJwtExpired(sso.token || "")
-            ) {
-              const sess = {
-                username: sso.username,
-                role,
-                token: sso.token || "",
-                fromAdminSso: true,
-                expiresAt: Date.now() + CASHIER_SESSION_TTL_MS,
-              };
-              sessionStorage.setItem(CASHIER_SESSION_KEY, JSON.stringify(sess));
-              return sess;
-            }
-          }
-          return null;
+
+          // Phiên lấy từ Admin: dùng chung mốc hết hạn với Admin
+          const session = {
+            username: user.username,
+            role: "ADMIN",
+            token,
+            fromAdminSso: true,
+            expiresAt: adminExpiresAt,
+          };
+          sessionStorage.setItem(CASHIER_SESSION_KEY, JSON.stringify(session));
+          return session;
         } catch (e) {
           return null;
         }
@@ -2882,7 +2876,7 @@
             expiresAt: Date.now() + CASHIER_SESSION_TTL_MS,
           };
           sessionStorage.removeItem(CASHIER_LOGGED_OUT_KEY);
-          sessionStorage.setItem(CASHIER_SESSION_KEY, JSON.stringify(sess));
+          localStorage.setItem(CASHIER_SESSION_KEY, JSON.stringify(sess));
           applyCashierAuth(sess);
         } catch (err) {
           errEl.innerText = err.message;
@@ -2897,7 +2891,10 @@
       }
 
       function logoutCashier() {
-        sessionStorage.removeItem(CASHIER_SESSION_KEY);
+        (cashierSession?.fromAdminSso
+          ? sessionStorage
+          : localStorage
+        ).removeItem(CASHIER_SESSION_KEY);
         sessionStorage.setItem(CASHIER_LOGGED_OUT_KEY, "1");
         applyCashierAuth(null);
       }

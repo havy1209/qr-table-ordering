@@ -1700,8 +1700,8 @@
           <input
             type="text"
             id="loginUsername"
-            value="admin"
             placeholder="VD: admin"
+            autocomplete="off"
           />
         </div>
         <div class="form-group">
@@ -1710,7 +1710,7 @@
             <input
               type="password"
               id="loginPassword"
-              value="123456"
+              autocomplete="new-password"
               style="padding-right: 40px; width: 100%"
               placeholder="Nhập mật khẩu..."
             />
@@ -3154,6 +3154,9 @@
 
       let isHandlingSessionExpiry = false;
       let isManualLogout = false;
+      // Mốc hết hạn chung: 8 tiếng tính từ lúc admin đăng nhập
+      const ADMIN_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
+      const ADMIN_EXPIRES_KEY = "vres_admin_expires_at";
 
       function isJwtExpired(token) {
         try {
@@ -3186,7 +3189,12 @@
       function ensureAdminSessionValid() {
         if (isManualLogout) return false;
         const currentToken = localStorage.getItem("admin_token") || "";
-        if (!currentToken || isJwtExpired(currentToken)) {
+        const expiresAt = Number(localStorage.getItem(ADMIN_EXPIRES_KEY) || 0);
+        if (
+          !currentToken ||
+          isJwtExpired(currentToken) ||
+          Date.now() >= expiresAt
+        ) {
           handleSessionExpired(
             "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
           );
@@ -3207,6 +3215,7 @@
         localStorage.removeItem("admin_token");
         localStorage.removeItem("admin_user");
         localStorage.removeItem("vres_admin_sso_v1");
+        localStorage.removeItem(ADMIN_EXPIRES_KEY);
 
         const appShell = document.getElementById("appShell");
         const loginScreen = document.getElementById("loginScreen");
@@ -3216,6 +3225,9 @@
         if (window.location.hash !== "#login") {
           history.replaceState(null, "", "#login");
         }
+
+        const pwEl = document.getElementById("loginPassword");
+        if (pwEl) pwEl.value = "";
 
         const errEl = document.getElementById("loginError");
         if (errEl) {
@@ -3444,6 +3456,10 @@
             );
           }
           authToken = res.token;
+          localStorage.setItem(
+            ADMIN_EXPIRES_KEY,
+            String(Date.now() + ADMIN_SESSION_TTL_MS),
+          );
           localStorage.setItem("admin_token", authToken);
           localStorage.setItem("admin_user", JSON.stringify(res.user));
           showApp();
@@ -3469,6 +3485,10 @@
         localStorage.removeItem("admin_token");
         localStorage.removeItem("admin_user");
         localStorage.removeItem("vres_admin_sso_v1");
+        localStorage.removeItem(ADMIN_EXPIRES_KEY);
+
+        const pwEl = document.getElementById("loginPassword");
+        if (pwEl) pwEl.value = "";
 
         const errEl = document.getElementById("loginError");
         if (errEl) {
@@ -6051,7 +6071,7 @@
       });
 
       if (authToken) {
-        showApp();
+        if (ensureAdminSessionValid()) showApp();
       } else if (window.location.hash !== "#login") {
         history.replaceState(null, "", "#login");
       }

@@ -1407,11 +1407,7 @@
         <h2>🖥️ ĐĂNG NHẬP POS STAFF</h2>
         <div class="login-field">
           <label>Tên đăng nhập</label>
-          <input
-            id="posUsername"
-            type="text"
-            placeholder="Nhập tài khoản nhân sự..."
-          />
+          <input id="posUsername" type="text" placeholder="VD: cashier01" />
         </div>
         <div class="login-field">
           <label>Mật khẩu</label>
@@ -1623,7 +1619,7 @@
     <script>
       const POS_SESSION_KEY = "vres_pos_session_v1";
       const POS_LOGGED_OUT_KEY = "vres_pos_manual_logout_v1";
-      const POS_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+      const POS_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
       let posSession = null;
 
       function togglePosPassword() {
@@ -1672,7 +1668,9 @@
       function handlePosSessionExpired(
         message = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
       ) {
-        sessionStorage.removeItem(POS_SESSION_KEY);
+        (posSession?.fromAdminSso ? sessionStorage : localStorage).removeItem(
+          POS_SESSION_KEY,
+        );
         sessionStorage.setItem(POS_LOGGED_OUT_KEY, "1");
         selectedTableId = null;
         applyPosAuthView(null);
@@ -1692,7 +1690,9 @@
           return false;
         }
         try {
-          const raw = sessionStorage.getItem(POS_SESSION_KEY);
+          const raw = (
+            posSession?.fromAdminSso ? sessionStorage : localStorage
+          ).getItem(POS_SESSION_KEY);
           if (!raw) {
             handlePosSessionExpired();
             return false;
@@ -1713,13 +1713,18 @@
             handlePosSessionExpired();
             return false;
           }
-          if (parsed.fromAdminSso) {
-            const adminToken = localStorage.getItem("admin_token");
-            const adminUser = localStorage.getItem("admin_user");
-            if (!adminToken || !adminUser || isJwtExpired(adminToken)) {
-              handlePosSessionExpired();
-              return false;
-            }
+          // Tab khác đã đăng nhập tài khoản khác -> tải lại để hiện đúng tài khoản
+          if (parsed.username !== posSession.username) {
+            window.location.reload();
+            return false;
+          }
+          // Phiên lấy từ Admin: admin đăng xuất / hết hạn thì out theo
+          if (
+            parsed.fromAdminSso &&
+            parsed.token !== localStorage.getItem("admin_token")
+          ) {
+            handlePosSessionExpired();
+            return false;
           }
           return true;
         } catch (e) {
@@ -2045,50 +2050,54 @@
 
       function getSavedPosSession() {
         try {
-          const raw = sessionStorage.getItem(POS_SESSION_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (
-              (typeof parsed?.expiresAt === "number" &&
-                Date.now() > parsed.expiresAt) ||
-              (parsed?.token && isJwtExpired(parsed.token))
-            ) {
-              sessionStorage.removeItem(POS_SESSION_KEY);
-              return null;
+          const params = new URLSearchParams(window.location.search);
+          const fromAdmin =
+            (params.get("from") || "").toLowerCase() === "admin";
+
+          const token = localStorage.getItem("admin_token");
+          const user = JSON.parse(localStorage.getItem("admin_user") || "null");
+          const adminExpiresAt = Number(
+            localStorage.getItem("vres_admin_expires_at") || 0,
+          );
+          const adminOk = Boolean(
+            token &&
+            !isJwtExpired(token) &&
+            Date.now() < adminExpiresAt &&
+            user?.username &&
+            String(user.role || "").toUpperCase() === "ADMIN",
+          );
+          const useAdmin = fromAdmin && adminOk;
+          if (useAdmin) sessionStorage.removeItem(POS_LOGGED_OUT_KEY);
+
+          // Phiên nhân viên tự đăng nhập: giữ cả khi đóng trình duyệt
+          if (!useAdmin) {
+            const own = JSON.parse(
+              localStorage.getItem(POS_SESSION_KEY) || "null",
+            );
+            if (own) {
+              if (
+                Date.now() < own.expiresAt &&
+                !(own.token && isJwtExpired(own.token))
+              ) {
+                return own;
+              }
+              localStorage.removeItem(POS_SESSION_KEY);
             }
-            return parsed;
           }
 
-          if (sessionStorage.getItem(POS_LOGGED_OUT_KEY) === "1") {
+          if (!adminOk || sessionStorage.getItem(POS_LOGGED_OUT_KEY) === "1")
             return null;
-          }
 
-          // Tự động nhận phiên đăng nhập từ trang Admin (nếu đang mở từ Admin)
-          const adminToken = localStorage.getItem("admin_token");
-          const adminUserRaw = localStorage.getItem("admin_user");
-          if (adminToken && adminUserRaw) {
-            const adminUser = JSON.parse(adminUserRaw);
-            const role = String(adminUser?.role || "").toUpperCase();
-            if (
-              role === "ADMIN" &&
-              adminUser?.username &&
-              !isJwtExpired(adminToken)
-            ) {
-              const sessionData = {
-                username: adminUser.username,
-                role,
-                token: adminToken,
-                fromAdminSso: true,
-                expiresAt: Date.now() + POS_SESSION_TTL_MS,
-              };
-              sessionStorage.setItem(
-                POS_SESSION_KEY,
-                JSON.stringify(sessionData),
-              );
-              return sessionData;
-            }
-          }
-          return null;
+          // Phiên lấy từ Admin: dùng chung mốc hết hạn với Admin
+          const session = {
+            username: user.username,
+            role: "ADMIN",
+            token,
+            fromAdminSso: true,
+            expiresAt: adminExpiresAt,
+          };
+          sessionStorage.setItem(POS_SESSION_KEY, JSON.stringify(session));
+          return session;
         } catch (e) {
           return null;
         }
@@ -2182,7 +2191,7 @@
             expiresAt: Date.now() + POS_SESSION_TTL_MS,
           };
           sessionStorage.removeItem(POS_LOGGED_OUT_KEY);
-          sessionStorage.setItem(POS_SESSION_KEY, JSON.stringify(sessionData));
+          localStorage.setItem(POS_SESSION_KEY, JSON.stringify(sessionData));
           applyPosAuthView(sessionData);
         } catch (err) {
           errEl.innerText = err.message;
@@ -2198,7 +2207,9 @@
       }
 
       function logoutPos() {
-        sessionStorage.removeItem(POS_SESSION_KEY);
+        (posSession?.fromAdminSso ? sessionStorage : localStorage).removeItem(
+          POS_SESSION_KEY,
+        );
         sessionStorage.setItem(POS_LOGGED_OUT_KEY, "1");
         applyPosAuthView(null);
       }

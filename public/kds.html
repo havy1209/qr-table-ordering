@@ -921,7 +921,7 @@
       const KDS_SESSION_KEY = "vres_kds_session_v1";
       const ADMIN_SSO_KEY = "vres_admin_sso_v1";
       const KDS_LOGGED_OUT_KEY = "vres_kds_manual_logout_v1";
-      const KDS_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+      const KDS_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
       let kdsSession = null;
       let kdsStarted = false;
 
@@ -1016,7 +1016,9 @@
       function handleKdsSessionExpired(
         message = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
       ) {
-        sessionStorage.removeItem(KDS_SESSION_KEY);
+        (kdsSession?.fromAdminSso ? sessionStorage : localStorage).removeItem(
+          KDS_SESSION_KEY,
+        );
         sessionStorage.setItem(KDS_LOGGED_OUT_KEY, "1");
         applyKdsAuthView(null);
         const errEl = document.getElementById("kdsLoginError");
@@ -1033,7 +1035,9 @@
           return false;
         }
         try {
-          const raw = sessionStorage.getItem(KDS_SESSION_KEY);
+          const raw = (
+            kdsSession?.fromAdminSso ? sessionStorage : localStorage
+          ).getItem(KDS_SESSION_KEY);
           if (!raw) {
             handleKdsSessionExpired();
             return false;
@@ -1054,22 +1058,18 @@
             handleKdsSessionExpired();
             return false;
           }
-          if (parsed.fromAdminSso) {
-            const hasAdminUser = Boolean(localStorage.getItem("admin_user"));
-            const hasAdminToken = Boolean(localStorage.getItem("admin_token"));
-            const hasVresAdminToken = Boolean(
-              localStorage.getItem("vres_admin_token"),
-            );
-            const hasSso = Boolean(localStorage.getItem(ADMIN_SSO_KEY));
-            if (
-              !hasAdminUser &&
-              !hasAdminToken &&
-              !hasVresAdminToken &&
-              !hasSso
-            ) {
-              handleKdsSessionExpired();
-              return false;
-            }
+          // Tab khác đã đăng nhập tài khoản khác -> tải lại để hiện đúng tài khoản
+          if (parsed.username !== kdsSession.username) {
+            window.location.reload();
+            return false;
+          }
+          // Phiên lấy từ Admin: admin đăng xuất / hết hạn thì out theo
+          if (
+            parsed.fromAdminSso &&
+            parsed.token !== localStorage.getItem("admin_token")
+          ) {
+            handleKdsSessionExpired();
+            return false;
           }
           return true;
         } catch (e) {
@@ -1120,77 +1120,54 @@
 
       function getSavedKdsSession() {
         try {
-          const raw = sessionStorage.getItem(KDS_SESSION_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (
-              (typeof parsed?.expiresAt === "number" &&
-                Date.now() > parsed.expiresAt) ||
-              (parsed?.token && isJwtExpired(parsed.token))
-            ) {
-              sessionStorage.removeItem(KDS_SESSION_KEY);
-              return null;
+          const params = new URLSearchParams(window.location.search);
+          const fromAdmin =
+            (params.get("from") || "").toLowerCase() === "admin";
+
+          const token = localStorage.getItem("admin_token");
+          const user = JSON.parse(localStorage.getItem("admin_user") || "null");
+          const adminExpiresAt = Number(
+            localStorage.getItem("vres_admin_expires_at") || 0,
+          );
+          const adminOk = Boolean(
+            token &&
+            !isJwtExpired(token) &&
+            Date.now() < adminExpiresAt &&
+            user?.username &&
+            String(user.role || "").toUpperCase() === "ADMIN",
+          );
+          const useAdmin = fromAdmin && adminOk;
+          if (useAdmin) sessionStorage.removeItem(KDS_LOGGED_OUT_KEY);
+
+          // Phiên nhân viên tự đăng nhập: giữ cả khi đóng trình duyệt
+          if (!useAdmin) {
+            const own = JSON.parse(
+              localStorage.getItem(KDS_SESSION_KEY) || "null",
+            );
+            if (own) {
+              if (
+                Date.now() < own.expiresAt &&
+                !(own.token && isJwtExpired(own.token))
+              ) {
+                return own;
+              }
+              localStorage.removeItem(KDS_SESSION_KEY);
             }
-            return parsed;
           }
-          // Tự động nhận phiên Admin (SSO) nếu chưa chủ động đăng xuất riêng trang KDS
-          if (sessionStorage.getItem(KDS_LOGGED_OUT_KEY) === "1") {
+
+          if (!adminOk || sessionStorage.getItem(KDS_LOGGED_OUT_KEY) === "1")
             return null;
-          }
-          const adminUserRaw = localStorage.getItem("admin_user");
-          const adminToken = localStorage.getItem("admin_token") || "";
-          if (adminUserRaw) {
-            const adminUser = JSON.parse(adminUserRaw);
-            const role = String(adminUser?.role || "")
-              .trim()
-              .toUpperCase();
-            if (
-              adminUser &&
-              adminUser.username &&
-              ["ADMIN", "STAFF", "KITCHEN", "BEP", "CHEF"].includes(role) &&
-              !isJwtExpired(adminToken)
-            ) {
-              const sessionData = {
-                username: adminUser.username,
-                role: role,
-                token: adminToken,
-                fromAdminSso: true,
-                expiresAt: Date.now() + KDS_SESSION_TTL_MS,
-              };
-              sessionStorage.setItem(
-                KDS_SESSION_KEY,
-                JSON.stringify(sessionData),
-              );
-              return sessionData;
-            }
-          }
-          const ssoRaw = localStorage.getItem(ADMIN_SSO_KEY);
-          if (ssoRaw) {
-            const sso = JSON.parse(ssoRaw);
-            const role = String(sso?.role || "")
-              .trim()
-              .toUpperCase();
-            if (
-              sso &&
-              sso.username &&
-              ["ADMIN", "STAFF", "KITCHEN", "BEP", "CHEF"].includes(role) &&
-              !isJwtExpired(sso.token || "")
-            ) {
-              const sessionData = {
-                username: sso.username,
-                role: role,
-                token: sso.token || "",
-                fromAdminSso: true,
-                expiresAt: Date.now() + KDS_SESSION_TTL_MS,
-              };
-              sessionStorage.setItem(
-                KDS_SESSION_KEY,
-                JSON.stringify(sessionData),
-              );
-              return sessionData;
-            }
-          }
-          return null;
+
+          // Phiên lấy từ Admin: dùng chung mốc hết hạn với Admin
+          const session = {
+            username: user.username,
+            role: "ADMIN",
+            token,
+            fromAdminSso: true,
+            expiresAt: adminExpiresAt,
+          };
+          sessionStorage.setItem(KDS_SESSION_KEY, JSON.stringify(session));
+          return session;
         } catch (e) {
           return null;
         }
@@ -1308,7 +1285,7 @@
             expiresAt: Date.now() + KDS_SESSION_TTL_MS,
           };
           sessionStorage.removeItem(KDS_LOGGED_OUT_KEY);
-          sessionStorage.setItem(KDS_SESSION_KEY, JSON.stringify(sessionData));
+          localStorage.setItem(KDS_SESSION_KEY, JSON.stringify(sessionData));
           applyKdsAuthView(sessionData);
         } catch (err) {
           errEl.innerText = err.message;
@@ -1323,7 +1300,9 @@
       }
 
       function logoutKds() {
-        sessionStorage.removeItem(KDS_SESSION_KEY);
+        (kdsSession?.fromAdminSso ? sessionStorage : localStorage).removeItem(
+          KDS_SESSION_KEY,
+        );
         sessionStorage.setItem(KDS_LOGGED_OUT_KEY, "1");
         applyKdsAuthView(null);
       }
