@@ -2616,7 +2616,21 @@
                   openDatePicker('voucherValidFromPicker', 'voucherValidFrom')
                 "
               >
-                📅
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#ffffff"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
               </button>
               <input
                 type="date"
@@ -2647,7 +2661,21 @@
                   openDatePicker('voucherValidToPicker', 'voucherValidTo')
                 "
               >
-                📅
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#ffffff"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
               </button>
               <input
                 type="date"
@@ -4790,8 +4818,8 @@
         el.value = out;
       }
 
-      // Ô "đến ngày" -> ô "từ ngày" tương ứng (ngày kết thúc không được trước ngày bắt đầu)
-      const DATE_PICKER_MIN_FROM = { voucherValidToPicker: "voucherValidFrom" };
+      // Ô "đến ngày" -> ô "từ ngày" tương ứng (khóa không cho chọn ngày sau ngày bắt đầu)
+      const DATE_PICKER_MAX_FROM = { voucherValidToPicker: "voucherValidFrom" };
 
       function dmyToIsoDate(text) {
         const sql = dmyToSqlDateTime(text, false);
@@ -4802,17 +4830,17 @@
         const picker = document.getElementById(pickerId);
         const textEl = document.getElementById(textId);
         if (!picker) return;
-        const minTextId = DATE_PICKER_MIN_FROM[pickerId];
-        let minIso = "";
-        if (minTextId) {
-          const minEl = document.getElementById(minTextId);
-          minIso = dmyToIsoDate(minEl ? minEl.value : "");
-          if (minIso) picker.min = minIso;
-          else picker.removeAttribute("min");
+        const maxTextId = DATE_PICKER_MAX_FROM[pickerId];
+        let maxIso = "";
+        if (maxTextId) {
+          const maxEl = document.getElementById(maxTextId);
+          maxIso = dmyToIsoDate(maxEl ? maxEl.value : "");
+          if (maxIso) picker.max = maxIso;
+          else picker.removeAttribute("max");
         }
         const sql = dmyToSqlDateTime(textEl ? textEl.value : "", false);
         let iso = sql ? sql.slice(0, 10) : "";
-        if (minIso && iso && iso < minIso) iso = "";
+        if (maxIso && iso && iso > maxIso) iso = "";
         picker.value = iso;
         if (typeof picker.showPicker === "function") {
           try {
@@ -4829,28 +4857,28 @@
         const [y, m, d] = isoDate.split("-");
         const el = document.getElementById(textId);
 
-        // Ngày kết thúc không được trước ngày bắt đầu
+        // Khóa không cho chọn ngày kết thúc sau ngày bắt đầu
         if (textId === "voucherValidTo") {
           const fromIso = dmyToIsoDate(
             document.getElementById("voucherValidFrom").value,
           );
-          if (fromIso && isoDate < fromIso) {
+          if (fromIso && isoDate > fromIso) {
             return showAdminNotify(
-              "Ngày kết thúc không được trước ngày bắt đầu!",
+              "Không được chọn những ngày sau ngày bắt đầu!",
               "warning",
             );
           }
         }
         if (el) el.value = `${d}/${m}/${y}`;
 
-        // Đổi ngày bắt đầu sau ngày kết thúc đang chọn -> xóa ngày kết thúc để chọn lại
+        // Đổi ngày bắt đầu trước ngày kết thúc đang chọn -> xóa ngày kết thúc để chọn lại
         if (textId === "voucherValidFrom") {
           const toEl = document.getElementById("voucherValidTo");
           const toIso = dmyToIsoDate(toEl ? toEl.value : "");
-          if (toIso && toIso < isoDate) {
+          if (toIso && toIso > isoDate) {
             toEl.value = "";
             showAdminNotify(
-              "Ngày kết thúc đang trước ngày bắt đầu mới nên đã được xóa, vui lòng chọn lại.",
+              "Ngày kết thúc đang sau ngày bắt đầu mới nên đã được xóa, vui lòng chọn lại.",
               "warning",
             );
           }
