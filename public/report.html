@@ -786,6 +786,13 @@
         const picker = document.getElementById(pickerId);
         const textEl = document.getElementById(textId);
         if (!picker) return;
+        if (pickerId === "filterToPicker") {
+          const fromIso = dmyToIso(
+            document.getElementById("filterFromText")?.value || "",
+          );
+          if (fromIso) picker.max = fromIso;
+          else picker.removeAttribute("max");
+        }
         const iso = dmyToIso(textEl?.value || "");
         if (iso) picker.value = iso;
         if (typeof picker.showPicker === "function") {
@@ -1112,6 +1119,28 @@
         }, 250);
       }
 
+      function validateReportDateRange(changedId) {
+        const fromTextEl = document.getElementById("filterFromText");
+        const toTextEl = document.getElementById("filterToText");
+        const fromPickerEl = document.getElementById("filterFromPicker");
+        const toPickerEl = document.getElementById("filterToPicker");
+        const fromIso =
+          dmyToIso(fromTextEl?.value || "") || fromPickerEl?.value || "";
+        const toIso =
+          dmyToIso(toTextEl?.value || "") || toPickerEl?.value || "";
+
+        if (fromIso && toIso && toIso > fromIso) {
+          if (changedId === "filterToText" || changedId === "filterToPicker") {
+            toTextEl.value = "";
+            toPickerEl.value = "";
+          }
+          showErrorBanner("không được chọn những ngày sau ngày bắt đầu");
+          return false;
+        }
+        showErrorBanner("");
+        return true;
+      }
+
       function bindDatePair(textId, pickerId) {
         const textEl = document.getElementById(textId);
         const pickerEl = document.getElementById(pickerId);
@@ -1124,9 +1153,11 @@
           const iso = dmyToIso(formatted);
           if (iso) {
             pickerEl.value = iso;
+            if (!validateReportDateRange(textId)) return;
             loadRevenueReport();
           } else if (!formatted) {
             pickerEl.value = "";
+            showErrorBanner("");
             loadRevenueReport();
           }
         });
@@ -1135,14 +1166,17 @@
           const iso = dmyToIso(textEl.value);
           if (iso) {
             pickerEl.value = iso;
+            if (!validateReportDateRange(textId)) return;
           } else if (!textEl.value.trim()) {
             pickerEl.value = "";
+            showErrorBanner("");
           }
           loadRevenueReport();
         });
 
         pickerEl.addEventListener("change", () => {
           textEl.value = isoToDmy(pickerEl.value);
+          if (!validateReportDateRange(pickerId)) return;
           loadRevenueReport();
         });
       }
