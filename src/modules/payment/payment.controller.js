@@ -178,6 +178,17 @@ async function settleBillAndNotify(
     bill.table_id,
   ]);
 
+  // Cả bàn đã trả hết -> xóa live chat để khách sau không lẫn
+  if (!bill.is_paid && newTableStatus === "EMPTY") {
+    try {
+      await pool.query("DELETE FROM chat_messages WHERE table_id = ?", [
+        String(bill.table_id),
+      ]);
+    } catch (e) {
+      console.error("Lỗi xóa chat:", e.message);
+    }
+  }
+
   const [items] = await pool.query(
     `SELECT oi.id, oi.quantity, m.name, m.price
      FROM orders_order_items oi

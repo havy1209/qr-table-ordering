@@ -1,9 +1,31 @@
 const { Server } = require("socket.io");
 const pool = require("./database");
+const jwt = require("jsonwebtoken");
+
+// Bảng lưu live chat để POS vào sau vẫn xem được
+async function ensureChatTable() {
+  try {
+    await pool.query(
+      `CREATE TABLE IF NOT EXISTS chat_messages (
+         id BIGINT AUTO_INCREMENT PRIMARY KEY,
+         msg_id VARCHAR(64) NOT NULL UNIQUE,
+         table_id VARCHAR(32) NOT NULL,
+         table_number VARCHAR(50),
+         sender VARCHAR(20) NOT NULL,
+         message TEXT NOT NULL,
+         sent_time VARCHAR(10),
+         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+       ) DEFAULT CHARSET=utf8mb4`,
+    );
+  } catch (err) {
+    console.warn("Không tạo được bảng chat_messages:", err.message);
+  }
+}
 
 let io = null;
 
 function initSocket(server) {
+  ensureChatTable();
   io = new Server(server, {
     cors: {
       origin: "*",
@@ -64,7 +86,7 @@ function initSocket(server) {
     // Khách gửi yêu cầu phục vụ / Live Chat tới Thu ngân (UC05 -> UC09)
     socket.on(
       "chat:send_message",
-      ({ msg_id, table_id, table_number, sender, message }) => {
+      async ({ msg_id, table_id, table_number, sender, message }) => {
         const payload = {
           msg_id:
             msg_id || `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -73,10 +95,31 @@ function initSocket(server) {
           sender, // 'CUSTOMER' hoặc 'STAFF'
           message,
           time: new Date().toLocaleTimeString("vi-VN", {
+            timeZone: "Asia/Ho_Chi_Minh",
             hour: "2-digit",
             minute: "2-digit",
           }),
         };
+
+        // Lưu trước khi phát; nếu lưu lỗi thì tin vẫn được gửi như cũ
+        try {
+          const [result] = await pool.query(
+            `INSERT IGNORE INTO chat_messages
+               (msg_id, table_id, table_number, sender, message, sent_time)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [
+              payload.msg_id,
+              String(table_id),
+              String(payload.table_number),
+              sender,
+              String(message),
+              payload.time,
+            ],
+          );
+          payload.seq = result.insertId;
+        } catch (err) {
+          console.error("Lỗi lưu chat:", err.message);
+        }
 
         // Gửi gộp trong 1 lệnh emit duy nhất để Socket.IO tự loại trùng room
         io.to("pos_cashier")
@@ -84,6 +127,31 @@ function initSocket(server) {
           .emit("chat:receive_message", payload);
       },
     );
+
+    // POS tải lại tin nhắn cũ (chỉ nhân viên đã đăng nhập)
+    socket.on("chat:history", async (data, reply) => {
+      if (typeof reply !== "function") return;
+      try {
+        const { JWT_SECRET } = require("../middlewares/auth.middleware");
+        const user = jwt.verify(String(data?.token || ""), JWT_SECRET);
+        const role = String(user.role || "").toUpperCase();
+        if (!["ADMIN", "STAFF", "CASHIER"].includes(role)) {
+          return reply({ success: false });
+        }
+        // Chỉ lấy tin trong 12 giờ gần nhất
+        const [rows] = await pool.query(
+          `SELECT id AS seq, msg_id, table_id, table_number, sender, message,
+                  sent_time AS time
+           FROM chat_messages
+           WHERE created_at >= NOW() - INTERVAL 12 HOUR
+           ORDER BY id ASC`,
+        );
+        reply({ success: true, messages: rows });
+      } catch (err) {
+        console.error("Lỗi tải lịch sử chat:", err.message);
+        reply({ success: false });
+      }
+    });
   });
 
   return io;

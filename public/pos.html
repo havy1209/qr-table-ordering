@@ -2167,6 +2167,7 @@
             backAdminBtn.style.display = fromAdmin ? "inline-flex" : "none";
           joinPosRooms();
           restorePosChatHistory();
+          syncPosChatHistory();
           loadTables();
         } else {
           loginEl.style.display = "flex";
@@ -2257,6 +2258,7 @@
         if (!posSession) return;
         joinPosRooms();
         loadTables();
+        syncPosChatHistory();
       });
 
       let tablesData = [];
@@ -2391,7 +2393,40 @@
         });
       }
 
+      // Lấy lại tin nhắn đã lưu trên server (kể cả tin gửi khi POS chưa mở)
+      function syncPosChatHistory() {
+        if (!posSession?.token) return;
+        socket.emit("chat:history", { token: posSession.token }, (res) => {
+          if (!posSession || !res?.success) return;
+          const cleared = Number(
+            localStorage.getItem("vres_pos_chat_cleared_seq") || 0,
+          );
+          const lastSeq = res.messages.reduce(
+            (max, m) => Math.max(max, Number(m.seq)),
+            0,
+          );
+          const saved = JSON.parse(
+            localStorage.getItem(POS_CHAT_STORAGE_KEY) || "[]",
+          );
+          // Giữ cả tin vừa đến trong lúc đang tải
+          const list = res.messages
+            .concat(saved.filter((m) => lastSeq && Number(m.seq) > lastSeq))
+            .filter((m) => Number(m.seq) > cleared);
+          localStorage.setItem(POS_CHAT_STORAGE_KEY, JSON.stringify(list));
+          restorePosChatHistory();
+        });
+      }
+
       function clearPosChatHistory() {
+        // Nhớ mốc đã xóa để tin cũ không hiện lại khi tải từ server
+        const old = JSON.parse(
+          localStorage.getItem(POS_CHAT_STORAGE_KEY) || "[]",
+        );
+        const maxSeq = old.reduce(
+          (max, m) => Math.max(max, Number(m.seq) || 0),
+          Number(localStorage.getItem("vres_pos_chat_cleared_seq") || 0),
+        );
+        localStorage.setItem("vres_pos_chat_cleared_seq", String(maxSeq));
         localStorage.removeItem(POS_CHAT_STORAGE_KEY);
         posRenderedChatIds.clear();
         dismissStaffCallBanner();
@@ -2408,6 +2443,9 @@
       socket.on("kds:table_changed", refreshPosRealtime);
       socket.on("order:status_updated", refreshPosRealtime);
       socket.on("payment:success", refreshPosRealtime);
+      socket.on("payment:success", (data) => {
+        if (data?.status === "EMPTY") syncPosChatHistory();
+      });
       socket.on("payment:cash_requested", (payload) => {
         const id = Number(payload?.bill_id || payload?.original_bill_id || 0);
         if (id) {
