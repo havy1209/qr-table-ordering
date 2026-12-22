@@ -719,6 +719,45 @@
         }
       }
     </style>
+    <style>
+      /* ===== Màu điểm nhấn riêng cho màn đăng nhập (giữ nền tối) ===== */
+      #kdsLoginScreen :is(.login-box, .login-card) {
+        border-top: 4px solid #86efac;
+      }
+      #kdsLoginScreen h2 {
+        color: #86efac;
+      }
+      #kdsLoginScreen input {
+        caret-color: #86efac;
+      }
+      #kdsLoginScreen input:hover {
+        border-color: #86efac;
+      }
+      #kdsLoginScreen :is(.pwd-toggle-btn, .toggle-pw-btn):hover {
+        color: #86efac;
+      }
+      #kdsLoginScreen input:focus {
+        outline: none;
+        border-color: #86efac;
+        box-shadow: 0 0 0 3px #86efac33;
+      }
+      #kdsLoginScreen :is(.login-btn, .btn-primary) {
+        background: #86efac;
+        border-color: #86efac;
+        color: #1e1b2e;
+      }
+      #kdsLoginScreen :is(.login-btn, .btn-primary):hover:not(:disabled) {
+        background: #4ade80;
+        border-color: #4ade80;
+      }
+      #kdsLoginScreen a[href="/"]:hover {
+        color: #86efac !important;
+      }
+      #kdsLoginScreen :is(a, button):focus-visible {
+        outline: 2px solid #86efac;
+        outline-offset: 2px;
+      }
+    </style>
   </head>
   <body>
     <div id="kdsLoginScreen" class="login-overlay">
@@ -1155,8 +1194,8 @@
             }
           }
 
-          if (!adminOk || sessionStorage.getItem(KDS_LOGGED_OUT_KEY) === "1")
-            return null;
+          // Chỉ dùng phiên Admin khi đi từ trang Admin (?from=admin)
+          if (!useAdmin) return null;
 
           // Phiên lấy từ Admin: dùng chung mốc hết hạn với Admin
           const session = {

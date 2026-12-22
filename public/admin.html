@@ -571,6 +571,9 @@
         gap: 5px;
         flex-wrap: wrap;
       }
+      .table-actions.no-delete {
+        justify-content: center;
+      }
 
       /* ===== MODAL ===== */
 
@@ -1672,6 +1675,49 @@
         }
       }
     </style>
+    <style>
+      /* ===== Màu điểm nhấn riêng cho màn đăng nhập (giữ nền tối) ===== */
+      #loginScreen :is(.login-box, .login-card) {
+        border-top: 4px solid #c4b5fd;
+      }
+      #loginScreen label {
+        color: #ffffff;
+      }
+      #loginScreen h2 {
+        color: #c4b5fd;
+      }
+      #loginScreen input {
+        caret-color: #c4b5fd;
+      }
+      #loginScreen input:hover {
+        border-color: #c4b5fd;
+      }
+      #loginScreen :is(.pwd-toggle-btn, .toggle-pw-btn):hover {
+        background: transparent;
+        color: #c4b5fd;
+      }
+      #loginScreen input:focus {
+        outline: none;
+        border-color: #c4b5fd;
+        box-shadow: 0 0 0 3px #c4b5fd33;
+      }
+      #loginScreen :is(.login-btn, .btn-primary) {
+        background: #c4b5fd;
+        border-color: #c4b5fd;
+        color: #1e1b2e;
+      }
+      #loginScreen :is(.login-btn, .btn-primary):hover:not(:disabled) {
+        background: #a78bfa;
+        border-color: #a78bfa;
+      }
+      #loginScreen a[href="/"]:hover {
+        color: #c4b5fd !important;
+      }
+      #loginScreen :is(a, button):focus-visible {
+        outline: 2px solid #c4b5fd;
+        outline-offset: 2px;
+      }
+    </style>
   </head>
   <body>
     <!-- 1. MÀN HÌNH ĐĂNG NHẬP -->
@@ -1694,7 +1740,7 @@
           onmouseout="this.style.color = '#94a3b8'"
           >← Trang chủ</a
         >
-        <h2>⚙️ ADMIN QUẢN TRỊ VIÊN</h2>
+        <h2>⚙️ ĐĂNG NHẬP QUẢN TRỊ VIÊN</h2>
         <div class="form-group">
           <label>Tên đăng nhập</label>
           <input
@@ -1772,7 +1818,7 @@
           style="width: 100%; justify-content: center"
           onclick="handleLogin()"
         >
-          Đăng nhập hệ thống
+          Đăng nhập màn hình quản trị viên
         </button>
       </div>
     </div>
@@ -3312,12 +3358,12 @@
       function refreshActiveTabData() {
         if (!authToken) return;
         const currentTab = getHashTab();
-        if (currentTab === "dashboard") loadDashboard();
-        if (currentTab === "menu") loadCategoriesAndMenu();
-        if (currentTab === "tables") loadTables();
-        if (currentTab === "vouchers") loadVouchers();
-        if (currentTab === "staff") loadStaff();
-        if (currentTab === "reviews") loadReviews();
+        if (currentTab === "dashboard") return loadDashboard();
+        if (currentTab === "menu") return loadCategoriesAndMenu();
+        if (currentTab === "tables") return loadTables();
+        if (currentTab === "vouchers") return loadVouchers();
+        if (currentTab === "staff") return loadStaff();
+        if (currentTab === "reviews") return loadReviews();
       }
 
       function scheduleAdminRealtimeRefresh() {
@@ -3325,7 +3371,7 @@
         if (adminRefreshDebounceTimer) clearTimeout(adminRefreshDebounceTimer);
         adminRefreshDebounceTimer = setTimeout(() => {
           if (!authToken || isManualLogout) return;
-          refreshAllAdminData();
+          refreshActiveTabData();
         }, 120);
       }
 
@@ -3391,13 +3437,18 @@
         }
 
         if (!autoSyncTimer) {
+          let autoSyncBusy = false;
           autoSyncTimer = setInterval(() => {
             if (
+              !autoSyncBusy &&
               authToken &&
               !isManualLogout &&
               document.visibilityState === "visible"
             ) {
-              refreshAllAdminData();
+              autoSyncBusy = true;
+              Promise.resolve(refreshActiveTabData()).finally(() => {
+                autoSyncBusy = false;
+              });
             }
           }, 2500);
         }
@@ -3470,7 +3521,8 @@
           isLoggingInAdmin = false;
           if (loginBtn) {
             loginBtn.disabled = false;
-            loginBtn.innerText = originalBtnText || "Đăng nhập hệ thống";
+            loginBtn.innerText =
+              originalBtnText || "Đăng nhập màn hình quản trị viên";
           }
         }
       }
@@ -3715,9 +3767,25 @@
       }
 
       // ===== 3. CATEGORIES & MENU =====
+      let menuDataVersion = 0; // tăng sau mỗi lần đổi vị trí / xóa món
+      let menuLoadSeq = 0;
+      let menuAppliedSeq = 0;
+      let pendingReorders = 0;
+      let reorderQueue = Promise.resolve();
+
       async function loadCategoriesAndMenu() {
+        const version = menuDataVersion;
+        const seq = ++menuLoadSeq;
         try {
           const data = await apiFetch("/api/menu");
+          // Bỏ qua kết quả cũ (gửi trước khi thay đổi được lưu xong)
+          if (
+            pendingReorders > 0 ||
+            version !== menuDataVersion ||
+            seq < menuAppliedSeq
+          )
+            return;
+          menuAppliedSeq = seq;
           allCategories = data.categories || [];
           allMenuItems = data.menu || [];
           // Món đã Lưu trữ (không làm hỏng việc tải thực đơn nếu lỗi)
@@ -3758,16 +3826,26 @@
         const [moved] = allCategories.splice(from, 1);
         allCategories.splice(to, 0, moved);
         renderCategories();
-        try {
-          await apiFetch("/api/menu/categories/reorder", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ids: allCategories.map((c) => c.id) }),
-          });
-        } catch (err) {
-          alert("Không lưu được thứ tự: " + err.message);
-        }
-        loadCategoriesAndMenu();
+
+        // Gửi lần lượt từng thay đổi để server không lưu nhầm thứ tự
+        const ids = allCategories.map((c) => c.id);
+        pendingReorders++;
+        menuDataVersion++;
+        reorderQueue = reorderQueue.then(async () => {
+          try {
+            await apiFetch("/api/menu/categories/reorder", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ids }),
+            });
+          } catch (err) {
+            alert("Không lưu được thứ tự: " + err.message);
+          } finally {
+            pendingReorders--;
+            menuDataVersion++;
+            if (pendingReorders === 0) loadCategoriesAndMenu();
+          }
+        });
       }
 
       function renderCategories() {
@@ -4284,13 +4362,19 @@
           ))
         )
           return;
+        showAdminNotify("Đang xóa món ăn...", "info");
         try {
           const res = await apiFetch("/api/menu/" + id, { method: "DELETE" });
-          await loadCategoriesAndMenu();
+          menuDataVersion++;
+          allMenuItems = allMenuItems.filter(
+            (i) => String(i.id) !== String(id),
+          );
+          renderMenuTable();
           showAdminNotify(
             res.message || "Đã xóa món ăn thành công!",
             res.archived ? "warning" : "success",
           );
+          loadCategoriesAndMenu();
         } catch (err) {
           showAdminNotify(err.message, "error");
         }
@@ -4506,7 +4590,7 @@
                             <div class="table-name">${displayName}</div>
                             <span class="badge ${badgeClass}">${statusText}</span>
                           </div>
-                          <div class="table-actions">
+                          <div class="table-actions${canDelete ? "" : " no-delete"}">
                             <button class="btn btn-primary btn-sm" onclick='showQrModal(${safeTableData})'>QR / Test</button>
                             <button class="btn btn-secondary btn-sm" onclick="regenerateQr('${t.id}')" title="Tạo mã QR mới">Đổi mã</button>
                             ${canDelete ? `<button class="btn btn-danger btn-sm" onclick="deleteTable('${t.id}')">Xóa</button>` : ""}

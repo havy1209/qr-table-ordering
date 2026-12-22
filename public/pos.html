@@ -1307,6 +1307,45 @@
         }
       }
     </style>
+    <style>
+      /* ===== Màu điểm nhấn riêng cho màn đăng nhập (giữ nền tối) ===== */
+      #posLoginScreen :is(.login-box, .login-card) {
+        border-top: 4px solid #fdba74;
+      }
+      #posLoginScreen h2 {
+        color: #fdba74;
+      }
+      #posLoginScreen input {
+        caret-color: #fdba74;
+      }
+      #posLoginScreen input:hover {
+        border-color: #fdba74;
+      }
+      #posLoginScreen :is(.pwd-toggle-btn, .toggle-pw-btn):hover {
+        color: #fdba74;
+      }
+      #posLoginScreen input:focus {
+        outline: none;
+        border-color: #fdba74;
+        box-shadow: 0 0 0 3px #fdba7433;
+      }
+      #posLoginScreen :is(.login-btn, .btn-primary) {
+        background: #fdba74;
+        border-color: #fdba74;
+        color: #1e1b2e;
+      }
+      #posLoginScreen :is(.login-btn, .btn-primary):hover:not(:disabled) {
+        background: #fb923c;
+        border-color: #fb923c;
+      }
+      #posLoginScreen a[href="/"]:hover {
+        color: #fdba74 !important;
+      }
+      #posLoginScreen :is(a, button):focus-visible {
+        outline: 2px solid #fdba74;
+        outline-offset: 2px;
+      }
+    </style>
   </head>
   <body>
     <div id="posToastContainer" class="pos-toast-container"></div>
@@ -1404,10 +1443,10 @@
           onmouseout="this.style.color = '#94a3b8'"
           >← Trang chủ</a
         >
-        <h2>📋ĐĂNG NHẬP POS STAFF</h2>
+        <h2>🖥️ ĐĂNG NHẬP POS STAFF</h2>
         <div class="login-field">
           <label>Tên đăng nhập</label>
-          <input id="posUsername" type="text" placeholder="VD: cashier01" />
+          <input id="posUsername" type="text" placeholder="VD: staff01" />
         </div>
         <div class="login-field">
           <label>Mật khẩu</label>
@@ -2085,8 +2124,8 @@
             }
           }
 
-          if (!adminOk || sessionStorage.getItem(POS_LOGGED_OUT_KEY) === "1")
-            return null;
+          // Chỉ dùng phiên Admin khi đi từ trang Admin (?from=admin)
+          if (!useAdmin) return null;
 
           // Phiên lấy từ Admin: dùng chung mốc hết hạn với Admin
           const session = {

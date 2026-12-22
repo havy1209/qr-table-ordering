@@ -8175,6 +8175,7 @@
       });
 
       socket.on("payment:success", (data) => {
+        loadMenu(); // Cập nhật lượt bán sau khi hóa đơn được thanh toán
         if (currentViewMode === "picker" || !hasScannedTable) {
           if (data.table_id) {
             const target = allTablesList.find(
@@ -8563,7 +8564,7 @@
         renderTableOrderList();
         renderPaymentOrderList();
         updateSessionReviewHeaderButton();
-        if (menuLoaded) renderSideMenuAndDishes();
+        if (menuLoaded) loadMenu(); // Tải lại lượt bán mới từ server
         showToast("🎉 " + (msg || "Thanh toán thành công!"));
         if (itemsForReview && itemsForReview.length > 0) {
           openCheckoutDishReviewModal(paidBillId, itemsForReview);
@@ -8889,6 +8890,7 @@
           if (box) box.scrollTop = 0;
         }
         selectedLeftKey = key;
+        if (key === "menu_bestseller") loadMenu(); // Lấy lượt bán mới nhất
         if (
           key !== "menu_all" &&
           key !== "menu_bestseller" &&
@@ -9454,7 +9456,7 @@
         }
         const btn = document.getElementById("btnSubmitOrder");
         btn.disabled = true;
-        btn.innerText = "⏳ Đang gửi lệnh xuống bếp...";
+        btn.innerText = "⏳ Đang gửi đơn xuống bếp...";
 
         const formattedItems = draftCart.map((c) => {
           const itemMode =
