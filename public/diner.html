@@ -2212,27 +2212,25 @@
         width: 100%;
         height: 100%;
         min-height: 44px;
-        border: 2px dashed #cbd5e1;
-        border-radius: 14px;
+        border: 1.5px dashed #cbd5e1;
+        border-radius: inherit;
         background: #f8fafc;
         color: #64748b;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 4px;
+        gap: 3px;
         text-align: center;
-        padding: 6px;
-        font-size: 11px;
-        font-weight: 700;
+        padding: 4px;
+        font-size: 10px;
+        font-weight: 600;
         line-height: 1.15;
         user-select: none;
       }
 
       .no-dish-photo-box svg {
-        width: 24px;
-        height: 24px;
-        opacity: 0.72;
+        opacity: 0.7;
         flex-shrink: 0;
       }
 
@@ -2244,18 +2242,12 @@
         flex-shrink: 0;
         background: #f1f5f9;
       }
-      .review-dish-thumb-wrap .no-dish-photo-box {
-        border-width: 1.5px;
-        border-radius: 10px;
-        padding: 3px;
-        gap: 2px;
-      }
       .review-dish-thumb-wrap .no-dish-photo-box svg {
-        width: 15px;
-        height: 15px;
+        width: 14px;
+        height: 14px;
       }
       .review-dish-thumb-wrap .no-dish-photo-box span {
-        font-size: 8px;
+        font-size: 8.5px;
       }
 
       .dish-detail-thumb-wrap {
@@ -2266,18 +2258,12 @@
         flex-shrink: 0;
         background: #ffffff;
       }
-      .dish-detail-thumb-wrap .no-dish-photo-box {
-        border-width: 1.5px;
-        border-radius: 10px;
-        padding: 3px;
-        gap: 2px;
-      }
       .dish-detail-thumb-wrap .no-dish-photo-box svg {
-        width: 18px;
-        height: 18px;
+        width: 16px;
+        height: 16px;
       }
       .dish-detail-thumb-wrap .no-dish-photo-box span {
-        font-size: 8.5px;
+        font-size: 9px;
       }
 
       @media (min-width: 768px) {
@@ -6003,26 +5989,12 @@
       }
 
       function getDishSoldCount(item) {
-        const cleanId = Number(item.id);
-        const normName = removeVietnameseTones(item.name);
-
-        let sessionQty = 0;
-        placedOrders.forEach((ord) => {
-          const matchId =
-            Number(ord.menu_item_id || ord.item_id || 0) === cleanId;
-          const matchName =
-            !matchId &&
-            normName &&
-            removeVietnameseTones(ord.name || "") === normName;
-          if (matchId || matchName) {
-            sessionQty += Number(ord.quantity || 1);
-          }
-        });
-
+        // Chỉ lấy số lượng đã bán của các hóa đơn ĐÃ THANH TOÁN (server tính sẵn).
+        // Món khách vừa gọi (chưa thanh toán) KHÔNG được cộng vào "Bán chạy".
         const baseSold = Number(
           item.sold_count ?? item.total_sold ?? item.orders_count ?? 0,
         );
-        return Math.max(0, baseSold + sessionQty);
+        return Math.max(0, baseSold);
       }
 
       function getDishFiveStarCount(item) {
@@ -8783,16 +8755,13 @@
       function renderFoodThumbHtml(imgUrl, altText, imgClass, wrapClass = "") {
         const cleanUrl = String(imgUrl || "").trim();
         const safeAlt = String(altText || "Món ăn").replace(/"/g, "&quot;");
-        const noImgBox = `<div class="no-dish-photo-box" title="Không có ảnh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3.5"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>Không có ảnh</span></div>`;
-        const escapedFallback = noImgBox
-          .replace(/\\/g, "\\\\")
-          .replace(/'/g, "\\'");
+        const noImgBox = `<div class="no-dish-photo-box" title="Không có ảnh"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>Không có ảnh</span></div>`;
         if (!cleanUrl) {
           return wrapClass
             ? `<div class="${wrapClass}">${noImgBox}</div>`
             : noImgBox;
         }
-        const imgTag = `<img class="${imgClass}" src="${cleanUrl}" alt="${safeAlt}" loading="lazy" onerror="this.outerHTML='${escapedFallback}'" />`;
+        const imgTag = `<img class="${imgClass}" src="${cleanUrl}" alt="${safeAlt}" loading="lazy" onerror="this.outerHTML='<div class=\'no-dish-photo-box\' title=\'Không có ảnh\'><svg width=\'20\' height=\'20\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'currentColor\' stroke-width=\'1.8\' stroke-linecap=\'round\' stroke-linejoin=\'round\'><rect x=\'3\' y=\'3\' width=\'18\' height=\'18\' rx=\'3\'/><circle cx=\'8.5\' cy=\'8.5\' r=\'1.5\'/><path d=\'M21 15l-5-5L5 21\'/></svg><span>Không có ảnh</span></div>'" />`;
         return wrapClass ? `<div class="${wrapClass}">${imgTag}</div>` : imgTag;
       }
 

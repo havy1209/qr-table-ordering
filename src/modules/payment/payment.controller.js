@@ -229,6 +229,8 @@ async function settleBillAndNotify(
       table_id: bill.table_id,
       status: newTableStatus,
     });
+    // Thanh toán xong -> cập nhật số lượng "Bán chạy" / "Đã bán" ở diner & admin
+    io.emit("menu:updated", { action: "SOLD", bill_id: Number(billId) });
   } catch (e) {
     console.error("Socket emit warning:", e.message);
   }
