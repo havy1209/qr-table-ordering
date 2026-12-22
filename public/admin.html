@@ -2597,7 +2597,7 @@
         </div>
         <div class="grid-2">
           <div class="form-group">
-            <label>Hiệu lực từ (dd/mm/yyyy & giờ)</label>
+            <label>Hiệu lực từ (dd/mm/yyyy)</label>
             <div class="date-field">
               <input
                 type="text"
@@ -2607,7 +2607,6 @@
                 inputmode="numeric"
                 autocomplete="off"
                 oninput="maskDateInput(this)"
-                onchange="validateVoucherManualDate('voucherValidFrom')"
               />
               <button
                 type="button"
@@ -2617,21 +2616,7 @@
                   openDatePicker('voucherValidFromPicker', 'voucherValidFrom')
                 "
               >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#ffffff"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                  <line x1="16" y1="2" x2="16" y2="6"></line>
-                  <line x1="8" y1="2" x2="8" y2="6"></line>
-                  <line x1="3" y1="10" x2="21" y2="10"></line>
-                </svg>
+                📅
               </button>
               <input
                 type="date"
@@ -2641,17 +2626,9 @@
                 onchange="applyPickedDate('voucherValidFrom', this.value)"
               />
             </div>
-            <input
-              type="time"
-              id="voucherValidFromTime"
-              step="1"
-              value="00:00:00"
-              style="margin-top: 6px"
-              title="Giờ bắt đầu (HH:mm:ss)"
-            />
           </div>
           <div class="form-group">
-            <label>Hiệu lực đến (dd/mm/yyyy & giờ)</label>
+            <label>Hiệu lực đến (dd/mm/yyyy)</label>
             <div class="date-field">
               <input
                 type="text"
@@ -2661,7 +2638,6 @@
                 inputmode="numeric"
                 autocomplete="off"
                 oninput="maskDateInput(this)"
-                onchange="validateVoucherManualDate('voucherValidTo')"
               />
               <button
                 type="button"
@@ -2671,21 +2647,7 @@
                   openDatePicker('voucherValidToPicker', 'voucherValidTo')
                 "
               >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#ffffff"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                  <line x1="16" y1="2" x2="16" y2="6"></line>
-                  <line x1="8" y1="2" x2="8" y2="6"></line>
-                  <line x1="3" y1="10" x2="21" y2="10"></line>
-                </svg>
+                📅
               </button>
               <input
                 type="date"
@@ -2695,14 +2657,6 @@
                 onchange="applyPickedDate('voucherValidTo', this.value)"
               />
             </div>
-            <input
-              type="time"
-              id="voucherValidToTime"
-              step="1"
-              value="23:59:59"
-              style="margin-top: 6px"
-              title="Giờ kết thúc (HH:mm:ss)"
-            />
           </div>
         </div>
         <div class="form-group">
@@ -4805,33 +4759,7 @@
         return Date.now() > end.getTime();
       }
 
-      function formatVoucherTime(raw, fallback) {
-        const d = parseVoucherDateTime(raw);
-        if (!d) return fallback;
-        const pad = (n) => String(n).padStart(2, "0");
-        return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-      }
-
-      function normalizeTimePart(raw, fallback) {
-        const m = String(raw || "")
-          .trim()
-          .match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
-        if (!m) return fallback;
-        const hh = String(Math.min(23, Math.max(0, Number(m[1])))).padStart(
-          2,
-          "0",
-        );
-        const mm = String(Math.min(59, Math.max(0, Number(m[2])))).padStart(
-          2,
-          "0",
-        );
-        const ss = String(
-          Math.min(59, Math.max(0, Number(m[3] || 0))),
-        ).padStart(2, "0");
-        return `${hh}:${mm}:${ss}`;
-      }
-
-      function dmyToSqlDateTime(text, endOfDay, customTime) {
+      function dmyToSqlDateTime(text, endOfDay) {
         const m = String(text || "")
           .trim()
           .match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
@@ -4848,9 +4776,7 @@
           return null;
         }
         const pad = (n) => String(n).padStart(2, "0");
-        const defaultTime = endOfDay ? "23:59:59" : "00:00:00";
-        const timeStr = normalizeTimePart(customTime, defaultTime);
-        return `${y}-${pad(mo)}-${pad(d)} ${timeStr}`;
+        return `${y}-${pad(mo)}-${pad(d)} ${endOfDay ? "23:59:59" : "00:00:00"}`;
       }
 
       function maskDateInput(el) {
@@ -4864,8 +4790,8 @@
         el.value = out;
       }
 
-      // Khóa chọn những ngày sau ngày bắt đầu ở ô Hiệu lực đến (Voucher)
-      const DATE_PICKER_MAX_FROM = { voucherValidToPicker: "voucherValidFrom" };
+      // Ô "đến ngày" -> ô "từ ngày" tương ứng (ngày kết thúc không được trước ngày bắt đầu)
+      const DATE_PICKER_MIN_FROM = { voucherValidToPicker: "voucherValidFrom" };
 
       function dmyToIsoDate(text) {
         const sql = dmyToSqlDateTime(text, false);
@@ -4876,17 +4802,17 @@
         const picker = document.getElementById(pickerId);
         const textEl = document.getElementById(textId);
         if (!picker) return;
-        const maxTextId = DATE_PICKER_MAX_FROM[pickerId];
-        let maxIso = "";
-        if (maxTextId) {
-          const maxEl = document.getElementById(maxTextId);
-          maxIso = dmyToIsoDate(maxEl ? maxEl.value : "");
-          if (maxIso) picker.max = maxIso;
-          else picker.removeAttribute("max");
+        const minTextId = DATE_PICKER_MIN_FROM[pickerId];
+        let minIso = "";
+        if (minTextId) {
+          const minEl = document.getElementById(minTextId);
+          minIso = dmyToIsoDate(minEl ? minEl.value : "");
+          if (minIso) picker.min = minIso;
+          else picker.removeAttribute("min");
         }
         const sql = dmyToSqlDateTime(textEl ? textEl.value : "", false);
         let iso = sql ? sql.slice(0, 10) : "";
-        if (maxIso && iso && iso > maxIso) iso = "";
+        if (minIso && iso && iso < minIso) iso = "";
         picker.value = iso;
         if (typeof picker.showPicker === "function") {
           try {
@@ -4898,49 +4824,33 @@
         picker.click();
       }
 
-      function validateVoucherManualDate(changedId) {
-        const fromEl = document.getElementById("voucherValidFrom");
-        const toEl = document.getElementById("voucherValidTo");
-        const fromIso = dmyToIsoDate(fromEl ? fromEl.value : "");
-        const toIso = dmyToIsoDate(toEl ? toEl.value : "");
-        if (fromIso && toIso && toIso > fromIso) {
-          if (changedId === "voucherValidTo" && toEl) {
-            toEl.value = "";
-          }
-          showAdminNotify(
-            "không được chọn những ngày sau ngày bắt đầu",
-            "warning",
-          );
-          return false;
-        }
-        return true;
-      }
-
       function applyPickedDate(textId, isoDate) {
         if (!isoDate) return;
         const [y, m, d] = isoDate.split("-");
         const el = document.getElementById(textId);
 
+        // Ngày kết thúc không được trước ngày bắt đầu
         if (textId === "voucherValidTo") {
           const fromIso = dmyToIsoDate(
             document.getElementById("voucherValidFrom").value,
           );
-          if (fromIso && isoDate > fromIso) {
+          if (fromIso && isoDate < fromIso) {
             return showAdminNotify(
-              "không được chọn những ngày sau ngày bắt đầu",
+              "Ngày kết thúc không được trước ngày bắt đầu!",
               "warning",
             );
           }
         }
         if (el) el.value = `${d}/${m}/${y}`;
 
+        // Đổi ngày bắt đầu sau ngày kết thúc đang chọn -> xóa ngày kết thúc để chọn lại
         if (textId === "voucherValidFrom") {
           const toEl = document.getElementById("voucherValidTo");
           const toIso = dmyToIsoDate(toEl ? toEl.value : "");
-          if (toIso && toIso > isoDate) {
+          if (toIso && toIso < isoDate) {
             toEl.value = "";
             showAdminNotify(
-              "không được chọn những ngày sau ngày bắt đầu",
+              "Ngày kết thúc đang trước ngày bắt đầu mới nên đã được xóa, vui lòng chọn lại.",
               "warning",
             );
           }
@@ -4958,14 +4868,8 @@
           .map((v) => {
             const active =
               v.is_active === undefined ? true : Boolean(v.is_active);
-            const fromDate = formatVoucherDate(v.valid_from);
-            const toDate = formatVoucherDate(v.valid_to);
-            const fromTxt = fromDate
-              ? `${fromDate} ${formatVoucherTime(v.valid_from, "00:00:00")}`
-              : "-";
-            const toTxt = toDate
-              ? `${toDate} ${formatVoucherTime(v.valid_to, "23:59:59")}`
-              : "-";
+            const fromTxt = formatVoucherDate(v.valid_from) || "-";
+            const toTxt = formatVoucherDate(v.valid_to) || "-";
             const expired = isVoucherExpired(v);
             const pct = Math.round(Number(v.discount_percent ?? 0));
             return `
@@ -5014,13 +4918,9 @@
           document.getElementById("voucherValidFrom").value = formatVoucherDate(
             v.valid_from,
           );
-          document.getElementById("voucherValidFromTime").value =
-            formatVoucherTime(v.valid_from, "00:00:00");
           document.getElementById("voucherValidTo").value = formatVoucherDate(
             v.valid_to,
           );
-          document.getElementById("voucherValidToTime").value =
-            formatVoucherTime(v.valid_to, "23:59:59");
           document.getElementById("voucherActive").value =
             v.is_active === false || v.is_active === 0 ? "0" : "1";
         } else {
@@ -5032,9 +4932,7 @@
           document.getElementById("voucherMaxDiscount").value = "30000";
           document.getElementById("voucherMinBill").value = "50000";
           document.getElementById("voucherValidFrom").value = "01/01/2026";
-          document.getElementById("voucherValidFromTime").value = "00:00:00";
           document.getElementById("voucherValidTo").value = "31/12/2026";
-          document.getElementById("voucherValidToTime").value = "23:59:59";
           document.getElementById("voucherActive").value = "1";
         }
         document.getElementById("voucherModal").style.display = "flex";
@@ -5063,12 +4961,10 @@
           valid_from: dmyToSqlDateTime(
             document.getElementById("voucherValidFrom").value,
             false,
-            document.getElementById("voucherValidFromTime")?.value,
           ),
           valid_to: dmyToSqlDateTime(
             document.getElementById("voucherValidTo").value,
             true,
-            document.getElementById("voucherValidToTime")?.value,
           ),
           is_active: document.getElementById("voucherActive").value === "1",
         };
@@ -5082,13 +4978,13 @@
             "warning",
           );
         }
-        const fromIsoOnly = payload.valid_from
-          ? payload.valid_from.slice(0, 10)
-          : "";
-        const toIsoOnly = payload.valid_to ? payload.valid_to.slice(0, 10) : "";
-        if (fromIsoOnly && toIsoOnly && toIsoOnly > fromIsoOnly) {
+        if (
+          payload.valid_from &&
+          payload.valid_to &&
+          payload.valid_from > payload.valid_to
+        ) {
           return showAdminNotify(
-            "không được chọn những ngày sau ngày bắt đầu",
+            "Ngày bắt đầu không được sau ngày kết thúc",
             "warning",
           );
         }
