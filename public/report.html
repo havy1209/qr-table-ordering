@@ -421,6 +421,18 @@
         color: var(--text-muted);
         padding: 22px 12px;
       }
+
+      /* Ghim bộ lọc + thẻ tổng khi cuộn (chỉ màn hình đủ lớn) */
+      @media (min-width: 901px) and (min-height: 600px) {
+        .pinned-head {
+          position: sticky;
+          top: var(--topbar-h, 60px);
+          z-index: 15;
+          background: var(--bg-body);
+          padding-top: 12px;
+          margin-top: -12px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -448,121 +460,127 @@
         </button>
       </div>
 
-      <!-- Bộ lọc -->
-      <div class="filter-card">
-        <div class="form-group">
-          <label for="filterFromText">Từ ngày</label>
-          <div class="date-input-wrap">
-            <input
-              type="text"
-              inputmode="numeric"
-              id="filterFromText"
-              class="date-text-input"
-              placeholder="dd/mm/yyyy"
-              maxlength="10"
-            />
-            <button
-              type="button"
-              class="date-picker-btn"
-              aria-label="Chọn từ ngày"
-              onclick="
-                openNativeDatePicker('filterFromPicker', 'filterFromText')
-              "
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#ffffff"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
+      <div class="pinned-head">
+        <!-- Bộ lọc -->
+        <div class="filter-card">
+          <div class="form-group">
+            <label for="filterFromText">Từ ngày</label>
+            <div class="date-input-wrap">
+              <input
+                type="text"
+                inputmode="numeric"
+                id="filterFromText"
+                class="date-text-input"
+                placeholder="dd/mm/yyyy"
+                maxlength="10"
+              />
+              <button
+                type="button"
+                class="date-picker-btn"
+                aria-label="Chọn từ ngày"
+                onclick="
+                  openNativeDatePicker('filterFromPicker', 'filterFromText')
+                "
               >
-                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                <line x1="16" y1="2" x2="16" y2="6"></line>
-                <line x1="8" y1="2" x2="8" y2="6"></line>
-                <line x1="3" y1="10" x2="21" y2="10"></line>
-              </svg>
-            </button>
-            <input
-              type="date"
-              id="filterFromPicker"
-              class="native-date-hidden"
-            />
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#ffffff"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+              </button>
+              <input
+                type="date"
+                id="filterFromPicker"
+                class="native-date-hidden"
+              />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="filterToText">Đến ngày</label>
+            <div class="date-input-wrap">
+              <input
+                type="text"
+                inputmode="numeric"
+                id="filterToText"
+                class="date-text-input"
+                placeholder="dd/mm/yyyy"
+                maxlength="10"
+              />
+              <button
+                type="button"
+                class="date-picker-btn"
+                aria-label="Chọn đến ngày"
+                onclick="openNativeDatePicker('filterToPicker', 'filterToText')"
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#ffffff"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+              </button>
+              <input
+                type="date"
+                id="filterToPicker"
+                class="native-date-hidden"
+              />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="filterShift">Ca làm việc</label>
+            <select id="filterShift">
+              <option value="ALL">Tất cả các ca</option>
+              <option value="MORNING">Ca Sáng (06h - 14h)</option>
+              <option value="AFTERNOON">Ca Chiều (14h - 22h)</option>
+              <option value="EVENING">Ca Tối (22h - 06h)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="filterMethod">Phương thức thanh toán</label>
+            <select id="filterMethod">
+              <option value="ALL">Tất cả phương thức</option>
+              <option value="CASH">Tiền mặt</option>
+              <option value="BANK_TRANSFER">Chuyển khoản</option>
+            </select>
           </div>
         </div>
 
-        <div class="form-group">
-          <label for="filterToText">Đến ngày</label>
-          <div class="date-input-wrap">
-            <input
-              type="text"
-              inputmode="numeric"
-              id="filterToText"
-              class="date-text-input"
-              placeholder="dd/mm/yyyy"
-              maxlength="10"
-            />
-            <button
-              type="button"
-              class="date-picker-btn"
-              aria-label="Chọn đến ngày"
-              onclick="openNativeDatePicker('filterToPicker', 'filterToText')"
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#ffffff"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                <line x1="16" y1="2" x2="16" y2="6"></line>
-                <line x1="8" y1="2" x2="8" y2="6"></line>
-                <line x1="3" y1="10" x2="21" y2="10"></line>
-              </svg>
-            </button>
-            <input type="date" id="filterToPicker" class="native-date-hidden" />
+        <!-- Thẻ tổng hợp -->
+        <div class="summary-grid">
+          <div class="stat-card">
+            <div class="stat-title">TỔNG DOANH THU THỰC THU</div>
+            <div class="stat-value green" id="statTotalRevenue">0đ</div>
           </div>
-        </div>
-
-        <div class="form-group">
-          <label for="filterShift">Ca làm việc</label>
-          <select id="filterShift">
-            <option value="ALL">Tất cả các ca</option>
-            <option value="MORNING">Ca Sáng (06h - 11h)</option>
-            <option value="AFTERNOON">Ca Chiều (12h - 17h)</option>
-            <option value="EVENING">Ca Tối (18h - 23h)</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label for="filterMethod">Phương thức thanh toán</label>
-          <select id="filterMethod">
-            <option value="ALL">Tất cả phương thức</option>
-            <option value="CASH">Tiền mặt</option>
-            <option value="BANK_TRANSFER">Chuyển khoản</option>
-          </select>
-        </div>
-      </div>
-
-      <!-- Thẻ tổng hợp -->
-      <div class="summary-grid">
-        <div class="stat-card">
-          <div class="stat-title">TỔNG DOANH THU THỰC THU</div>
-          <div class="stat-value green" id="statTotalRevenue">0đ</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-title">TỔNG SỐ HÓA ĐƠN ĐÃ THANH TOÁN</div>
-          <div class="stat-value blue" id="statBillCount">0 đơn</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-title">TỔNG GIẢM GIÁ / KHUYẾN MÃI</div>
-          <div class="stat-value amber" id="statTotalDiscount">0đ</div>
+          <div class="stat-card">
+            <div class="stat-title">TỔNG SỐ HÓA ĐƠN ĐÃ THANH TOÁN</div>
+            <div class="stat-value blue" id="statBillCount">0 đơn</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">TỔNG GIẢM GIÁ / KHUYẾN MÃI</div>
+            <div class="stat-value amber" id="statTotalDiscount">0đ</div>
+          </div>
         </div>
       </div>
 
@@ -946,7 +964,7 @@
         clearTimeout(toastTimer);
         document.getElementById("toastMessage").textContent = message;
         document.getElementById("toast").classList.add("show");
-        toastTimer = setTimeout(hideToast, 2500);
+        toastTimer = setTimeout(hideToast, 4500);
       }
 
       function openNativeDatePicker(pickerId, textId) {
@@ -1296,19 +1314,19 @@
         const today = getTodayIso();
 
         if (fromText && !from) {
-          return "Từ ngày không đúng định dạng dd/mm/yyyy hoặc không tồn tại";
+          return "Ô “Từ ngày” nhập chưa đúng. Hãy nhập ngày/tháng/năm";
         }
         if (toText && !to) {
-          return "Đến ngày không đúng định dạng dd/mm/yyyy hoặc không tồn tại";
+          return "Ô “Đến ngày” nhập chưa đúng. Hãy nhập ngày/tháng/năm";
         }
         if (to && to > today) {
-          return "Đến ngày không được sau ngày hiện tại";
+          return "“Đến ngày” chưa tới. Hãy chọn hôm nay hoặc một ngày trước đó";
         }
         if (from && to && from > to) {
-          return "Từ ngày phải trước hoặc cùng ngày với Đến ngày";
+          return "“Từ ngày” đang sau “Đến ngày”. Hãy chọn lại cho đúng thứ tự";
         }
         if (from && from > today) {
-          return "Từ ngày không được sau ngày hiện tại";
+          return "“Từ ngày” chưa tới. Hãy chọn hôm nay hoặc một ngày trước đó";
         }
         return "";
       }
@@ -1410,6 +1428,19 @@
       }, 15000);
 
       loadRevenueReport();
+    </script>
+    <script>
+      // Khối ghim nằm ngay dưới thanh tiêu đề
+      (function () {
+        const bar = document.querySelector(".topbar");
+        const sync = () =>
+          document.documentElement.style.setProperty(
+            "--topbar-h",
+            bar.offsetHeight + "px",
+          );
+        sync();
+        window.addEventListener("resize", sync);
+      })();
     </script>
   </body>
 </html>

@@ -2,37 +2,38 @@ const express = require("express");
 const router = express.Router();
 const pool = require("../../config/database");
 
+// Giờ Việt Nam (UTC+7), không phụ thuộc múi giờ của máy chủ
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+const SHIFT_START_HOUR = 6;
+
 function getShiftInfo(dateInput) {
   const d = dateInput ? new Date(dateInput) : new Date();
-  const hour = Number.isNaN(d.getTime()) ? 0 : d.getHours();
+  const hour = Number.isNaN(d.getTime())
+    ? 0
+    : new Date(d.getTime() + VN_OFFSET_MS).getUTCHours();
 
-  if (hour >= 6 && hour < 12) {
-    return { code: "MORNING", label: "Ca Sáng (06h - 11h)" };
+  if (hour >= 6 && hour < 14) {
+    return { code: "MORNING", label: "Ca Sáng (06h - 14h)" };
   }
-  if (hour >= 12 && hour < 18) {
-    return { code: "AFTERNOON", label: "Ca Chiều (12h - 17h)" };
+  if (hour >= 14 && hour < 22) {
+    return { code: "AFTERNOON", label: "Ca Chiều (14h - 22h)" };
   }
-  return { code: "EVENING", label: "Ca Tối (18h - 23h)" };
+  return { code: "EVENING", label: "Ca Tối (22h - 06h)" };
 }
 
+// Ngày làm việc: từ 06h đến trước 06h hôm sau (ca tối sau 0h tính cho ngày trước)
 function formatDateKey(dateInput) {
   const d = dateInput ? new Date(dateInput) : new Date();
   if (Number.isNaN(d.getTime())) return "";
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
+  const shifted = d.getTime() + VN_OFFSET_MS - SHIFT_START_HOUR * 3600000;
+  return new Date(shifted).toISOString().slice(0, 10);
 }
 
 function formatDisplayTime(dateInput) {
   const d = dateInput ? new Date(dateInput) : new Date();
   if (Number.isNaN(d.getTime())) return "-";
-  return d.toLocaleString("vi-VN");
+  return d.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 }
-
-// Giờ thanh toán quy về giờ Việt Nam, dù database chạy giờ UTC hay giờ VN
-const VN_PAID_TIME = `DATE_ADD(COALESCE(b.paid_at, b.created_at),
-  INTERVAL TIMESTAMPDIFF(MINUTE, NOW(), DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR)) MINUTE)`;
 
 router.get("/revenue", async (req, res) => {
   try {
@@ -42,11 +43,16 @@ router.get("/revenue", async (req, res) => {
     const params = [];
 
     if (from) {
-      conditions.push(`DATE(${VN_PAID_TIME}) >= ?`);
+      // Lấy dư 1 ngày, lọc chính xác theo ngày làm việc ở bên dưới
+      conditions.push(
+        "DATE(COALESCE(b.paid_at, b.created_at)) >= DATE_SUB(?, INTERVAL 1 DAY)",
+      );
       params.push(from);
     }
     if (to) {
-      conditions.push(`DATE(${VN_PAID_TIME}) <= ?`);
+      conditions.push(
+        "DATE(COALESCE(b.paid_at, b.created_at)) <= DATE_ADD(?, INTERVAL 1 DAY)",
+      );
       params.push(to);
     }
     if (payment_method && String(payment_method).toUpperCase() !== "ALL") {
@@ -70,7 +76,8 @@ router.get("/revenue", async (req, res) => {
          b.discount_amount,
          b.final_amount,
          b.payment_method,
-         DATE_FORMAT(${VN_PAID_TIME}, '%Y-%m-%dT%H:%i:%s') AS vn_time,
+         b.paid_at,
+         b.created_at,
          v.code AS voucher_code
        FROM bills_payments b
        LEFT JOIN tables t ON b.table_id = t.id
@@ -83,7 +90,7 @@ router.get("/revenue", async (req, res) => {
     const targetShift = shift ? String(shift).toUpperCase() : "ALL";
     const enrichedBills = rows
       .map((r) => {
-        const rawTime = r.vn_time;
+        const rawTime = r.paid_at || r.created_at;
         const shiftInfo = getShiftInfo(rawTime);
         const subtotal = Number(r.subtotal || r.final_amount || 0);
         const discount = Number(r.discount_amount || 0);
@@ -103,7 +110,9 @@ router.get("/revenue", async (req, res) => {
           final_amount: finalAmount,
         };
       })
-      .filter((b) => targetShift === "ALL" || b.shift_code === targetShift);
+      .filter((b) => targetShift === "ALL" || b.shift_code === targetShift)
+      .filter((b) => !from || b.date_key >= from)
+      .filter((b) => !to || b.date_key <= to);
 
     const summary = enrichedBills.reduce(
       (acc, b) => {
