@@ -1044,7 +1044,7 @@
         border-left-color: #e74c3c;
       }
       .admin-notify-backdrop.toast-mode .admin-notify-card.warning {
-        border-left-color: #f39c12;
+        border-left-color: #c4b5fd;
       }
       .admin-notify-backdrop.toast-mode .admin-notify-card.info {
         border-left-color: #3498db;
@@ -3250,6 +3250,22 @@
         return true;
       }
 
+      function resetAdminLoginForm() {
+        const userEl = document.getElementById("loginUsername");
+        const pwEl = document.getElementById("loginPassword");
+        const btn = document.getElementById("toggleAdminPwBtn");
+        const iconShow = document.getElementById("adminEyeShow");
+        const iconHide = document.getElementById("adminEyeHide");
+        if (userEl) userEl.value = "";
+        if (pwEl) {
+          pwEl.value = "";
+          pwEl.type = "password";
+        }
+        if (btn) btn.setAttribute("aria-label", "Hiện mật khẩu");
+        if (iconShow) iconShow.style.display = "block";
+        if (iconHide) iconHide.style.display = "none";
+      }
+
       function handleSessionExpired(
         message = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
       ) {
@@ -3272,8 +3288,7 @@
           history.replaceState(null, "", "#login");
         }
 
-        const pwEl = document.getElementById("loginPassword");
-        if (pwEl) pwEl.value = "";
+        resetAdminLoginForm();
 
         const errEl = document.getElementById("loginError");
         if (errEl) {
@@ -3539,8 +3554,7 @@
         localStorage.removeItem("vres_admin_sso_v1");
         localStorage.removeItem(ADMIN_EXPIRES_KEY);
 
-        const pwEl = document.getElementById("loginPassword");
-        if (pwEl) pwEl.value = "";
+        resetAdminLoginForm();
 
         const errEl = document.getElementById("loginError");
         if (errEl) {
@@ -4381,7 +4395,7 @@
       }
 
       // ===== 4. SƠ ĐỒ BÀN 3 KHU VỰC & MÃ QR =====
-      const QR_BASE_ORIGIN = "https://qr-table-ordering-irbg.onrender.com";
+      const QR_BASE_ORIGIN = window.location.origin; // local -> link local, online -> link online
 
       function normalizeTableShortCode(rawVal, fallbackId) {
         const raw = String(rawVal || fallbackId || "").trim();
@@ -4400,7 +4414,7 @@
           ? String(table.qr_token).trim().slice(-8)
           : "";
         const query = shortToken ? `?t=${encodeURIComponent(shortToken)}` : "";
-        return `${QR_BASE_ORIGIN}/diner.html/b/${encodeURIComponent(code)}/menu${query}`;
+        return `${QR_BASE_ORIGIN}/diner.html/b/${encodeURIComponent(code)}${query}`;
       }
 
       // ===== ĐỒNG BỘ TRẠNG THÁI BÀN VỚI CASHIER (cùng luật với cashier.html) =====
@@ -4479,6 +4493,7 @@
       }
       function syncTableStatus(t) {
         if (!t || t.status === "EMPTY") return "EMPTY";
+        if (t.chat_active) return "OCCUPIED"; // đã chat, chưa gọi món
         const unpaid = (t.bills || []).filter((b) => !b.is_paid);
         if (Array.isArray(t.bills) && unpaid.length === 0) return "EMPTY";
         const waiting = unpaid.some(

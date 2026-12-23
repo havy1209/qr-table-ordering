@@ -24,6 +24,74 @@ async function ensureChatTable() {
 
 let io = null;
 
+// Bàn mới chỉ chat, chưa gọi món: table_id -> id tin nhắn đầu tiên của lượt khách
+const chatTables = new Map();
+// Trang diner đang mở: socket id -> { tableId }
+const dinerSockets = new Map();
+// Mất kết nối quá thời gian này thì coi như khách đã rời bàn
+const DISCONNECT_GRACE_MS = 60 * 1000;
+
+async function hasUnpaidBill(tableId) {
+  const [rows] = await pool.query(
+    "SELECT id FROM bills_payments WHERE table_id = ? AND is_paid = FALSE LIMIT 1",
+    [tableId],
+  );
+  return rows.length > 0;
+}
+
+function emitTableChanged(data) {
+  io.to("pos_cashier").to("admin_room").emit("table:updated", data);
+}
+
+// Bắt đầu đếm; đã đếm rồi thì giữ mốc cũ
+function startLeaveTimer(socketId) {
+  const diner = dinerSockets.get(socketId);
+  if (!diner || diner.timer) return;
+  diner.timer = setTimeout(() => {
+    leaveDiner(socketId).catch((err) =>
+      console.error("Lỗi trả bàn:", err.message),
+    );
+  }, DISCONNECT_GRACE_MS);
+  diner.timer.unref();
+}
+
+// Khách thoát / F5: trả bàn về trống nếu chưa gọi món và không còn ai mở trang
+async function leaveDiner(socketId) {
+  const diner = dinerSockets.get(socketId);
+  if (!diner) return;
+  clearTimeout(diner.timer);
+  dinerSockets.delete(socketId);
+
+  const { tableId } = diner;
+  const stillHere = () =>
+    [...dinerSockets.values()].some((d) => d.tableId === tableId);
+  if (!chatTables.has(tableId) || stillHere()) return;
+
+  const ordered = await hasUnpaidBill(tableId);
+  if (!chatTables.has(tableId) || stillHere()) return;
+  const firstSeq = chatTables.get(tableId);
+  chatTables.delete(tableId);
+  if (ordered) return;
+
+  if (firstSeq) {
+    await pool.query(
+      "DELETE FROM chat_messages WHERE table_id = ? AND id >= ?",
+      [tableId, firstSeq],
+    );
+  }
+  emitTableChanged({
+    action: "CHAT_RESET",
+    table_id: tableId,
+    from_seq: firstSeq,
+  });
+}
+
+// Dùng cho API sơ đồ bàn: bàn đã có hóa đơn thì trạng thái do hóa đơn quyết định
+function isChatActive(tableId, hasBills) {
+  if (hasBills) chatTables.delete(String(tableId));
+  return chatTables.has(String(tableId));
+}
+
 function initSocket(server) {
   ensureChatTable();
   io = new Server(server, {
@@ -79,8 +147,16 @@ function initSocket(server) {
       }
     });
 
+    // Trang diner báo đang mở bàn nào (không đổi trạng thái bàn)
+    socket.on("diner:join", (data) => {
+      if (!data?.table_id) return;
+      clearTimeout(dinerSockets.get(socket.id)?.timer);
+      dinerSockets.set(socket.id, { tableId: String(data.table_id) });
+    });
+
     socket.on("disconnect", () => {
-      // disconnected
+      // Tắt ngang / mất mạng: chờ khách kết nối lại
+      startLeaveTimer(socket.id);
     });
 
     // Khách gửi yêu cầu phục vụ / Live Chat tới Thu ngân (UC05 -> UC09)
@@ -119,6 +195,19 @@ function initSocket(server) {
           payload.seq = result.insertId;
         } catch (err) {
           console.error("Lỗi lưu chat:", err.message);
+        }
+
+        // Khách chat ở bàn chưa có hóa đơn -> bàn "đang phục vụ"
+        if (sender === "CUSTOMER" && table_id) {
+          try {
+            const key = String(table_id);
+            if (!(await hasUnpaidBill(key)) && !chatTables.has(key)) {
+              chatTables.set(key, payload.seq || 0);
+              emitTableChanged({ action: "CHAT_ACTIVE", table_id: key });
+            }
+          } catch (err) {
+            console.error("Lỗi cập nhật bàn đang chat:", err.message);
+          }
         }
 
         // Gửi gộp trong 1 lệnh emit duy nhất để Socket.IO tự loại trùng room
@@ -164,4 +253,4 @@ function getIO() {
   return io;
 }
 
-module.exports = { initSocket, getIO };
+module.exports = { initSocket, getIO, leaveDiner, isChatActive };

@@ -875,7 +875,7 @@
         border-left-color: #2ecc71;
       }
       .pos-toast.warning {
-        border-left-color: #f39c12;
+        border-left-color: #f5bb71;
       }
       .pos-toast.error {
         border-left-color: #e74c3c;
@@ -1704,6 +1704,22 @@
         } catch (e) {}
       }
 
+      function resetPosLoginForm() {
+        const userEl = document.getElementById("posUsername");
+        const pwEl = document.getElementById("posPassword");
+        const btn = document.getElementById("btnTogglePosPw");
+        const eyeIcon = document.getElementById("posPwIconEye");
+        const eyeOffIcon = document.getElementById("posPwIconEyeOff");
+        if (userEl) userEl.value = "";
+        if (pwEl) {
+          pwEl.value = "";
+          pwEl.type = "password";
+        }
+        if (btn) btn.title = "Hiện mật khẩu";
+        if (eyeIcon) eyeIcon.style.display = "block";
+        if (eyeOffIcon) eyeOffIcon.style.display = "none";
+      }
+
       function handlePosSessionExpired(
         message = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
       ) {
@@ -1712,6 +1728,7 @@
         );
         sessionStorage.setItem(POS_LOGGED_OUT_KEY, "1");
         selectedTableId = null;
+        resetPosLoginForm();
         applyPosAuthView(null);
         const errEl = document.getElementById("posLoginError");
         if (errEl) {
@@ -2022,6 +2039,7 @@
       }
       function syncTableStatus(t) {
         if (!t || t.status === "EMPTY") return "EMPTY";
+        if (t.chat_active) return "OCCUPIED"; // đã chat, chưa gọi món
         const unpaid = (t.bills || []).filter((b) => !b.is_paid);
         if (Array.isArray(t.bills) && unpaid.length === 0) return "EMPTY";
         const waiting = unpaid.some(
@@ -2251,6 +2269,7 @@
           POS_SESSION_KEY,
         );
         sessionStorage.setItem(POS_LOGGED_OUT_KEY, "1");
+        resetPosLoginForm();
         applyPosAuthView(null);
       }
 
@@ -2438,6 +2457,21 @@
         if (posSession) loadTables();
       };
       socket.on("table:updated", refreshPosRealtime);
+      // Khách rời bàn khi chưa gọi món -> xóa chat của lượt đó
+      socket.on("table:updated", (data) => {
+        if (data?.action !== "CHAT_RESET") return;
+        const saved = JSON.parse(
+          localStorage.getItem(POS_CHAT_STORAGE_KEY) || "[]",
+        );
+        const kept = saved.filter(
+          (m) =>
+            String(m.table_id) !== String(data.table_id) ||
+            Number(m.seq) < Number(data.from_seq),
+        );
+        localStorage.setItem(POS_CHAT_STORAGE_KEY, JSON.stringify(kept));
+        restorePosChatHistory();
+        dismissStaffCallBanner();
+      });
       socket.on("table:order_synced", refreshPosRealtime);
       socket.on("kds:new_order", refreshPosRealtime);
       socket.on("kds:table_changed", refreshPosRealtime);
@@ -2843,7 +2877,9 @@
         const bills = table.bills || [];
         const allItems = bills.flatMap((b) => b.items || []);
         if (allItems.length === 0 && bills.length === 0) {
-          listEl.innerHTML = "Bàn đang trống, chưa có món gọi.";
+          listEl.innerHTML = table.chat_active
+            ? "Khách đang chat, chưa gọi món."
+            : "Bàn đang trống, chưa có món gọi.";
           btnSplit.style.display = "none";
           btnMergeBills.style.display = "none";
           if (billActionBar) billActionBar.style.display = "none";

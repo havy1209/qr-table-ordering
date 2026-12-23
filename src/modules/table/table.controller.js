@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const pool = require("../../config/database");
-const { getIO } = require("../../config/socket");
+const { getIO, leaveDiner, isChatActive } = require("../../config/socket");
 const crypto = require("crypto");
 const {
   ensureSnapshotColumn,
@@ -70,10 +70,27 @@ router.get("/", async (req, res) => {
       );
       // Trạng thái bàn suy ra từ hóa đơn (Đỏ -> BILLING), không dùng cột tables.status cũ
       const displayStatus = deriveTableStatus(t, tableBills);
-      return { ...t, status: displayStatus, bills: tableBills, totalAmount };
+      const chatActive = isChatActive(t.id, tableBills.length > 0);
+      return {
+        ...t,
+        status: chatActive ? "OCCUPIED" : displayStatus,
+        chat_active: chatActive,
+        bills: tableBills,
+        totalAmount,
+      };
     });
 
     res.json({ success: true, tables: data });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// Diner báo khách thoát / F5 (navigator.sendBeacon)
+router.post("/chat-leave", async (req, res) => {
+  try {
+    await leaveDiner(String(req.query.sid || ""));
+    res.status(204).end();
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

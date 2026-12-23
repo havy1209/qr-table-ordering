@@ -8093,6 +8093,7 @@
         }
 
         if (matched.status === "EMPTY") {
+          clearDinerChatStorage();
           resetSessionReviewStateForNewCustomerSession(qrToken);
         } else {
           loadSessionReviewState();
@@ -8116,14 +8117,65 @@
         }
 
         socket.emit("join:room", `table_${tableId}`);
+        notifyDinerJoin();
         loadMenu();
         restoreTableSession();
         startDinerAutoSync();
       }
 
+      // Báo server khách đang mở trang của bàn này
+      let dinerSocketId = "";
+      function notifyDinerJoin() {
+        if (socket.id) dinerSocketId = socket.id;
+        if (!hasScannedTable || !tableId) return;
+        socket.emit("diner:join", { table_id: tableId });
+      }
+
+      // Rời trang: server sẽ trả bàn về trống nếu chưa gọi món
+      function notifyDinerLeave() {
+        if (!hasScannedTable || !tableId) return;
+        // sendBeacon vẫn gửi được khi trang đang đóng
+        if (dinerSocketId) {
+          navigator.sendBeacon(
+            `/api/table/chat-leave?sid=${encodeURIComponent(dinerSocketId)}`,
+          );
+        }
+        if (placedOrders.length === 0) clearDinerChatStorage();
+      }
+
+      // Thoát / đóng tab / F5
+      window.addEventListener("pagehide", notifyDinerLeave);
+
+      // Mất kết nối quá 1 phút mới tính là rời bàn
+      let awaySince = 0;
+      function markDinerAway() {
+        if (!awaySince) awaySince = Date.now();
+      }
+      function markDinerBack() {
+        if (!socket.connected) return;
+        // Đã vắng quá lâu -> server đã trả bàn, xóa chat cũ trên máy khách
+        if (
+          awaySince &&
+          Date.now() - awaySince > 60000 &&
+          placedOrders.length === 0
+        ) {
+          clearDinerChatStorage();
+        }
+        awaySince = 0;
+        notifyDinerJoin();
+      }
+      socket.on("disconnect", markDinerAway);
+      socket.on("connect", markDinerBack);
+
+      // Trang được mở lại từ bộ nhớ đệm (nút Back)
+      window.addEventListener("pageshow", (e) => {
+        if (e.persisted) notifyDinerJoin();
+      });
+
       socket.on("connect", () => {
         if (hasScannedTable && tableId) {
           socket.emit("join:room", `table_${tableId}`);
+          notifyDinerJoin();
           restoreTableSession();
         }
         if (currentViewMode === "picker") {

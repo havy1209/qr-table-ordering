@@ -668,7 +668,7 @@
         background: #232a34;
         color: #ffffff;
         border: 1px solid #353f4d;
-        border-left: 5px solid #f39c12;
+        border-left: 5px solid #96efa9;
         border-radius: 12px;
         padding: 13px 18px;
         box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
@@ -1052,6 +1052,22 @@
         if (duration > 0) setTimeout(dismiss, duration);
       }
 
+      function resetKdsLoginForm() {
+        const userEl = document.getElementById("kdsUsername");
+        const pwEl = document.getElementById("kdsPassword");
+        const btn = document.getElementById("btnToggleKdsPw");
+        const eyeIcon = document.getElementById("kdsPwIconEye");
+        const eyeOffIcon = document.getElementById("kdsPwIconEyeOff");
+        if (userEl) userEl.value = "";
+        if (pwEl) {
+          pwEl.value = "";
+          pwEl.type = "password";
+        }
+        if (btn) btn.title = "Hiện mật khẩu";
+        if (eyeIcon) eyeIcon.style.display = "block";
+        if (eyeOffIcon) eyeOffIcon.style.display = "none";
+      }
+
       function handleKdsSessionExpired(
         message = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
       ) {
@@ -1059,6 +1075,7 @@
           KDS_SESSION_KEY,
         );
         sessionStorage.setItem(KDS_LOGGED_OUT_KEY, "1");
+        resetKdsLoginForm();
         applyKdsAuthView(null);
         const errEl = document.getElementById("kdsLoginError");
         if (errEl) {
@@ -1343,6 +1360,7 @@
           KDS_SESSION_KEY,
         );
         sessionStorage.setItem(KDS_LOGGED_OUT_KEY, "1");
+        resetKdsLoginForm();
         applyKdsAuthView(null);
       }
 

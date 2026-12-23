@@ -313,7 +313,7 @@
     </div>
 
     <script>
-      const QR_BASE_ORIGIN = "https://qr-table-ordering-irbg.onrender.com";
+      const QR_BASE_ORIGIN = window.location.origin; // local -> link local, online -> link online
       const ZONE_ORDER = ["Tầng trệt", "Ngoài trời", "Tầng thượng"];
       let tables = [];
       let activeZone = "ALL";

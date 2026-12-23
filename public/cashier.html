@@ -839,7 +839,7 @@
         border-left-color: #e74c3c;
       }
       .toast-banner.warn {
-        border-left-color: #f39c12;
+        border-left-color: #f8e786;
       }
       .toast-banner.info {
         border-left-color: #5dade2;
@@ -2660,6 +2660,25 @@
         } catch (e) {}
       }
 
+      function resetCashierLoginForm() {
+        const userEl = document.getElementById("cashierUsername");
+        const pwEl = document.getElementById("cashierPassword");
+        const btn = document.getElementById("toggleCashierPwBtn");
+        const iconShow = document.getElementById("eyeIconShow");
+        const iconHide = document.getElementById("eyeIconHide");
+        if (userEl) userEl.value = "";
+        if (pwEl) {
+          pwEl.value = "";
+          pwEl.type = "password";
+        }
+        if (btn) {
+          btn.setAttribute("aria-label", "Hiện mật khẩu");
+          btn.title = "Hiện mật khẩu";
+        }
+        if (iconShow) iconShow.style.display = "block";
+        if (iconHide) iconHide.style.display = "none";
+      }
+
       function handleCashierSessionExpired(
         message = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
       ) {
@@ -2668,6 +2687,7 @@
           : localStorage
         ).removeItem(CASHIER_SESSION_KEY);
         sessionStorage.setItem(CASHIER_LOGGED_OUT_KEY, "1");
+        resetCashierLoginForm();
         applyCashierAuth(null);
         const errEl = document.getElementById("cashierLoginError");
         if (errEl) {
@@ -2933,6 +2953,7 @@
           : localStorage
         ).removeItem(CASHIER_SESSION_KEY);
         sessionStorage.setItem(CASHIER_LOGGED_OUT_KEY, "1");
+        resetCashierLoginForm();
         applyCashierAuth(null);
       }
 
@@ -3121,7 +3142,7 @@
             );
             let st = t.status || "EMPTY";
             if (unpaidBills.length === 0) {
-              st = "EMPTY";
+              st = t.chat_active ? "OCCUPIED" : "EMPTY"; // đã chat, chưa gọi món
             } else if (hasReadyBillingBill) {
               st = "BILLING";
             } else {
