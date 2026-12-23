@@ -696,6 +696,129 @@
         margin: 10px 0;
       }
 
+      /* Giữ cột thực đơn đứng yên khi lọc (kể cả lúc không có món nào) */
+      .menu-table {
+        width: 100%;
+      }
+      .menu-table th:nth-child(1) {
+        width: 43%;
+      }
+      .menu-table th:nth-child(2) {
+        width: 17%;
+      }
+      .menu-table th:nth-child(3) {
+        width: 11%;
+      }
+      .menu-table th:nth-child(4) {
+        width: 13%;
+      }
+      .menu-table th:nth-child(5) {
+        width: 16%;
+      }
+      /* Canh giữa tiêu đề và giá trị, trừ cột Món ăn */
+      .menu-table th:nth-child(n + 2),
+      .menu-table td:nth-child(n + 2) {
+        text-align: center !important;
+      }
+      /* Chấm lọc không đẩy chữ "Trạng thái" lệch khỏi giữa cột */
+      .menu-table th:nth-child(4) {
+        white-space: nowrap;
+      }
+      /* Che khe hở 1px giữa các ô tiêu đề (hiện thành vạch kẻ) */
+      .panel > .table-wrap .menu-table thead th {
+        box-shadow:
+          inset 0 -1px 0 var(--border),
+          1px 0 0 #17212b;
+      }
+
+      /* Nút lọc cạnh tiêu đề cột Trạng thái */
+      .status-filter {
+        display: inline-block;
+        margin-left: 6px;
+        vertical-align: middle;
+      }
+      .status-filter-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        padding: 0;
+        background: transparent;
+        border: 0;
+        border-radius: 50%;
+        cursor: pointer;
+      }
+      .status-filter-btn:hover {
+        background: rgba(255, 255, 255, 0.1);
+      }
+      .status-filter-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #95a5a6;
+      }
+      .status-filter[data-status="1"] .status-filter-dot {
+        background: #2ecc71;
+      }
+      .status-filter[data-status="0"] .status-filter-dot {
+        background: #e74c3c;
+      }
+      .status-filter-menu {
+        position: fixed;
+        z-index: 40;
+        width: 160px;
+        padding: 6px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+        text-transform: none;
+        letter-spacing: 0;
+      }
+      .status-filter-menu[hidden] {
+        display: none;
+      }
+      .status-filter-menu button {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        padding: 8px 10px;
+        background: transparent;
+        border: 0;
+        border-radius: 7px;
+        color: #ecf0f1;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+      }
+      .status-filter-menu button:hover {
+        background: rgba(255, 255, 255, 0.07);
+      }
+      .status-filter-menu button.selected {
+        background: rgba(230, 126, 34, 0.18);
+      }
+      .status-filter-menu button.selected::after {
+        content: "✓";
+        margin-left: auto;
+        color: #e67e22;
+      }
+      .status-filter-menu i {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #95a5a6;
+      }
+      .status-filter-menu i.on {
+        background: #2ecc71;
+      }
+      .status-filter-menu i.off {
+        background: #e74c3c;
+      }
+
       /* ===== QUẢN LÝ ĐÁNH GIÁ ===== */
       .rev-dish-extra[hidden] {
         display: none;
@@ -2177,13 +2300,62 @@
                 </div>
               </div>
               <div class="table-wrap">
-                <table>
+                <table class="menu-table">
                   <thead>
                     <tr>
                       <th>Món ăn</th>
                       <th>Danh mục</th>
                       <th>Giá gốc</th>
-                      <th>Trạng thái</th>
+                      <th>
+                        Trạng thái
+                        <span class="status-filter" id="statusFilterWrap">
+                          <button
+                            type="button"
+                            class="status-filter-btn"
+                            title="Lọc trạng thái"
+                            aria-label="Lọc trạng thái"
+                            onclick="toggleStatusMenu(event)"
+                          >
+                            <span
+                              class="status-filter-dot"
+                              aria-hidden="true"
+                            ></span>
+                          </button>
+                          <input
+                            type="hidden"
+                            id="filterStatusSelect"
+                            value=""
+                          />
+                          <div
+                            class="status-filter-menu"
+                            id="statusFilterMenu"
+                            hidden
+                          >
+                            <button
+                              type="button"
+                              class="selected"
+                              data-value=""
+                              onclick="pickStatus(this)"
+                            >
+                              <i></i>Tất cả
+                            </button>
+                            <button
+                              type="button"
+                              data-value="1"
+                              onclick="pickStatus(this)"
+                            >
+                              <i class="on"></i>Đang bán
+                            </button>
+                            <button
+                              type="button"
+                              data-value="0"
+                              onclick="pickStatus(this)"
+                            >
+                              <i class="off"></i>Hết hàng
+                            </button>
+                          </div>
+                        </span>
+                      </th>
                       <th class="col-actions" style="text-align: center">
                         Thao tác
                       </th>
@@ -2562,7 +2734,7 @@
             <label>Trạng thái phục vụ</label>
             <select id="itemAvailable">
               <option value="1">Đang bán (Còn hàng)</option>
-              <option value="0">Tạm hết hàng</option>
+              <option value="0">Hết hàng</option>
             </select>
           </div>
         </div>
@@ -4012,7 +4184,7 @@
       async function restoreMenuItem(id) {
         if (
           !(await showAdminConfirm(
-            "Khôi phục món này về thực đơn chính? Món sẽ ở trạng thái 'Tạm hết hàng' cho tới khi bạn mở bán lại.",
+            "Khôi phục món này về thực đơn chính? Món sẽ ở trạng thái 'Hết hàng' cho tới khi bạn mở bán lại.",
             "Xác nhận khôi phục món",
           ))
         )
@@ -4028,12 +4200,50 @@
         }
       }
 
+      function toggleStatusMenu(event) {
+        event.stopPropagation();
+        const menu = document.getElementById("statusFilterMenu");
+        const rect = event.currentTarget.getBoundingClientRect();
+        menu.hidden = !menu.hidden;
+        menu.style.top = `${rect.bottom + 6}px`;
+        menu.style.left = `${Math.max(8, Math.min(rect.left - 60, window.innerWidth - 168))}px`;
+      }
+
+      function closeStatusMenu() {
+        const menu = document.getElementById("statusFilterMenu");
+        if (menu) menu.hidden = true;
+      }
+
+      function pickStatus(btn) {
+        document.getElementById("filterStatusSelect").value = btn.dataset.value;
+        btn.parentElement
+          .querySelectorAll("button")
+          .forEach((b) => b.classList.toggle("selected", b === btn));
+        const wrap = document.getElementById("statusFilterWrap");
+        wrap.dataset.status = btn.dataset.value;
+        closeStatusMenu();
+        renderMenuTable();
+      }
+
+      // Bấm ra ngoài, nhấn Esc hoặc cuộn trang thì đóng menu lọc
+      document.addEventListener("click", closeStatusMenu);
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeStatusMenu();
+      });
+      window.addEventListener("scroll", closeStatusMenu, true);
+      window.addEventListener("resize", closeStatusMenu);
+
       function renderMenuTable() {
         const keywordNorm = removeVietnameseDiacritics(
           document.getElementById("searchMenuInput").value,
         );
         const catId = document.getElementById("filterCatSelect").value;
         const isArchiveView = menuViewMode === "archive";
+        // Mục Lưu trữ không có trạng thái bán nên ẩn bộ lọc này
+        const statusSelect = document.getElementById("filterStatusSelect");
+        const statusWrap = document.getElementById("statusFilterWrap");
+        statusWrap.style.display = isArchiveView ? "none" : "";
+        const status = isArchiveView ? "" : statusSelect.value;
         const sourceItems = isArchiveView ? archivedMenuItems : allMenuItems;
 
         const filtered = sourceItems.filter((item) => {
@@ -4044,7 +4254,9 @@
             nameNorm.includes(keywordNorm) ||
             descNorm.includes(keywordNorm);
           const matchCat = !catId || String(item.category_id) === String(catId);
-          return matchName && matchCat;
+          const matchStatus =
+            !status || (item.is_available ? "1" : "0") === status;
+          return matchName && matchCat && matchStatus;
         });
 
         const tbody = document.getElementById("menuItemsBody");
