@@ -70,7 +70,6 @@ async function createOrderHandler(req, res) {
   const { table_id, items, dining_type } = req.body;
 
   try {
-    // Kiểm tra toàn bộ giỏ trước, để không lưu dở đơn khi có món bị chặn
     for (const item of items) {
       const [rows] = await pool.query(
         "SELECT name, is_available, is_archived FROM menu_items WHERE id = ?",
@@ -96,17 +95,22 @@ async function createOrderHandler(req, res) {
       }
     }
 
-    // Khách chọn hóa đơn nào thì ghi đúng hóa đơn đó; không chọn thì như cũ
-    const chosenBillId = Number(req.body.bill_id) || null;
-    const [existingBills] = chosenBillId
-      ? await pool.query(
-          "SELECT id FROM bills_payments WHERE id = ? AND table_id = ? AND is_paid = FALSE",
-          [chosenBillId, table_id],
-        )
-      : await pool.query(
-          "SELECT id FROM bills_payments WHERE table_id = ? AND is_paid = FALSE ORDER BY merge_rank ASC, id ASC LIMIT 1",
-          [table_id],
-        );
+    const wantNewBill =
+      req.body.create_new_bill === true ||
+      req.body.createNewBill === true ||
+      req.body.new_bill === true;
+    const chosenBillId = wantNewBill ? null : Number(req.body.bill_id) || null;
+    const [existingBills] = wantNewBill
+      ? [[]]
+      : chosenBillId
+        ? await pool.query(
+            "SELECT id FROM bills_payments WHERE id = ? AND table_id = ? AND is_paid = FALSE",
+            [chosenBillId, table_id],
+          )
+        : await pool.query(
+            "SELECT id FROM bills_payments WHERE table_id = ? AND is_paid = FALSE ORDER BY merge_rank ASC, id ASC LIMIT 1",
+            [table_id],
+          );
 
     if (chosenBillId && existingBills.length === 0) {
       const msg = `Hóa đơn #${chosenBillId} không còn mở, vui lòng gửi lại và chọn hóa đơn khác!`;
@@ -257,20 +261,12 @@ router.post(
   createOrderHandler,
 );
 
-// ===================================================================
-// HỦY / XÓA MÓN (chỉ khi món còn ở trạng thái PENDING)
-//  - Khách: "Chờ bếp nhận" -> hủy 1 phần hoặc toàn bộ số lượng
-//  - Bếp:   "Chờ nấu"      -> xóa cả vé (POST /kitchen-cancel, cần đăng nhập Bếp)
-// Món đã COOKING / READY thì KHÔNG được hủy/xóa nữa.
-// ===================================================================
 function cancelError(status, message) {
   const e = new Error(message);
   e.status = status;
   return e;
 }
 
-// requested = { cancel: số lượng cần hủy | null, remaining: số lượng còn lại | null }
-// guard     = { actor: "CUSTOMER" | "KITCHEN", token, tableId }
 async function cancelPendingItem(conn, orderId, requested, guard) {
   const [itemRows] = await conn.query(
     "SELECT id, table_id, bill_id, menu_item_id, quantity, status FROM orders_order_items WHERE id = ? FOR UPDATE",
@@ -349,7 +345,6 @@ async function cancelPendingItem(conn, orderId, requested, guard) {
     );
   }
 
-  // Tính lại tiền hóa đơn theo các món còn lại
   let billDeleted = false;
   if (billId) {
     const [sumRows] = await conn.query(
@@ -361,7 +356,6 @@ async function cancelPendingItem(conn, orderId, requested, guard) {
     );
     const subtotal = Number(sumRows[0].subtotal);
     if (Number(sumRows[0].cnt) === 0) {
-      // Hóa đơn không còn món nào -> xóa luôn hóa đơn rỗng
       await conn.query("DELETE FROM bills_payments WHERE id = ?", [billId]);
       billDeleted = true;
     } else {
@@ -425,8 +419,6 @@ function notifyItemCancelled(result, by) {
   }
 }
 
-// Khách hủy món (nhận nhiều kiểu request để khớp với diner.html:
-// DELETE/PATCH/PUT /item/:id, POST /item/:id/cancel, POST /cancel-item ...)
 async function customerCancelItemHandler(req, res) {
   const body = req.body || {};
   const orderId = Number(req.params.id || body.order_id || body.id);
@@ -484,7 +476,6 @@ router.post("/item/:id/cancel", customerCancelItemHandler);
 router.post("/cancel-item", customerCancelItemHandler);
 router.delete("/:id", customerCancelItemHandler);
 
-// Bếp xóa món ở trạng thái "Chờ nấu" (xóa toàn bộ các dòng của vé)
 router.post(
   "/kitchen-cancel",
   verifyJWT,

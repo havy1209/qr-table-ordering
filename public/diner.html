@@ -679,19 +679,22 @@
 
       .grab-feed-list {
         display: grid;
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         gap: 12px;
         margin-top: 12px;
         overflow-y: auto;
+        overflow-x: hidden;
         overscroll-behavior: contain;
         padding-right: 4px;
         scrollbar-width: thin;
         scrollbar-color: #cbd5e1 transparent;
+        min-width: 0;
       }
 
       @media (min-width: 860px) {
         .grab-feed-list {
-          grid-template-columns: repeat(2, 1fr);
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          overflow-x: hidden;
         }
       }
 
@@ -703,6 +706,8 @@
         display: flex;
         flex-direction: column;
         gap: 8px;
+        min-width: 0;
+        overflow-wrap: break-word;
       }
 
       .reviewer-top {
@@ -4017,11 +4022,13 @@
       .grab-feed-list {
         gap: 8px;
         margin-top: 8px;
+        align-items: start;
       }
       .grab-review-item {
-        padding: 10px 12px;
-        gap: 6px;
+        padding: 8px 10px;
+        gap: 4px;
         border-radius: 12px;
+        align-self: start;
       }
       .reviewer-top {
         gap: 8px;
@@ -4053,14 +4060,20 @@
         border: none;
         border-top: 1px dashed #e2e8f0;
         border-radius: 0;
-        padding: 6px 0 0;
-        gap: 3px;
+        padding: 4px 0 0;
+        gap: 2px;
       }
       .grab-section-row {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
+        min-width: 0;
+      }
+      .grab-section-row .review-stars-mini,
+      .grab-review-item .reviewer-time {
+        flex-shrink: 0;
+        white-space: nowrap;
       }
       .grab-section-label {
         font-size: 11.5px;
@@ -4073,7 +4086,7 @@
         line-height: 1.4;
       }
       .grab-dish-list-clean {
-        gap: 4px;
+        gap: 2px;
       }
       .grab-dish-entry {
         background: transparent;
@@ -4097,6 +4110,43 @@
         padding: 6px 8px;
         font-size: 11.5px;
         border-radius: 8px;
+      }
+
+      /* Danh sách đánh giá 2 cột xếp so le: thẻ sau tự lấp vào khoảng trống */
+      .grab-feed-list.is-masonry {
+        grid-auto-rows: 1px;
+        row-gap: 0;
+        align-content: start;
+      }
+
+      .grab-comment-text.is-clamped,
+      .grab-dish-entry-cmt.is-clamped {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .grab-dish-entry.is-extra-hidden {
+        display: none;
+      }
+
+      .btn-review-toggle {
+        align-self: flex-start;
+        background: transparent;
+        border: none;
+        padding: 2px 0;
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #ea580c;
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .btn-review-toggle:hover {
+        color: #c2410c;
+        text-decoration: underline;
       }
 
       /* ===== Mobile S (<= 360px) gọn gàng, không tràn ===== */
@@ -6373,6 +6423,7 @@
               reviewCategoryFilter !== "DISH" &&
               (Boolean(orderCmt) || hasVenueRating || itemArr.length === 0);
 
+            const isOrderCmtLong = orderCmt.length > 90;
             const venueSectionHtml = showVenueBlock
               ? `
                 <div class="grab-section-block">
@@ -6380,13 +6431,26 @@
                     <span class="grab-section-label">Không gian & Dịch vụ</span>
                     ${hasVenueRating ? `<span class="review-stars-mini">${renderStarsText(ratingVal)}</span>` : ""}
                   </div>
-                  ${orderCmt ? `<div class="grab-comment-text">${orderCmt}</div>` : ""}
+                  ${
+                    orderCmt
+                      ? `<div class="grab-comment-text ${isOrderCmtLong ? "is-clamped" : ""}">${orderCmt}</div>${
+                          isOrderCmtLong
+                            ? `<button type="button" class="btn-review-toggle" onclick="toggleReviewTextClamp(this)">Xem thêm</button>`
+                            : ""
+                        }`
+                      : ""
+                  }
                 </div>
               `
               : "";
 
             const showDishBlock =
               reviewCategoryFilter !== "VENUE" && itemArr.length > 0;
+            const maxVisibleDishes = 2;
+            const hiddenDishCount = Math.max(
+              0,
+              itemArr.length - maxVisibleDishes,
+            );
 
             const dishSectionHtml = showDishBlock
               ? `
@@ -6394,7 +6458,7 @@
                   <div class="grab-section-label">Món ăn (${itemArr.length})</div>
                   <div class="grab-dish-list-clean">
                     ${itemArr
-                      .map((d) => {
+                      .map((d, dIdx) => {
                         const dName = d.item_name || d.name || "Món ăn";
                         const dRate = Math.max(
                           1,
@@ -6404,21 +6468,36 @@
                           ),
                         );
                         const dCmt = String(d.comment || "").trim();
+                        const isDishCmtLong = dCmt.length > 90;
+                        const isExtraDish = dIdx >= maxVisibleDishes;
                         const dTime = formatDateTimeVN(
                           d.created_at || r.created_at,
                         );
                         return `
-                          <div class="grab-dish-entry">
+                          <div class="grab-dish-entry ${isExtraDish ? "is-extra-hidden" : ""}">
                             <div class="grab-section-row">
                               <span class="grab-dish-entry-name">${dName}</span>
                               <span class="review-stars-mini">${renderStarsText(dRate)}</span>
                             </div>
                             ${dTime !== dateTimeLabel ? `<div class="grab-dish-entry-time">${dTime}</div>` : ""}
-                            ${dCmt ? `<div class="grab-dish-entry-cmt">${dCmt}</div>` : ""}
+                            ${
+                              dCmt
+                                ? `<div class="grab-dish-entry-cmt ${isDishCmtLong ? "is-clamped" : ""}">${dCmt}</div>${
+                                    isDishCmtLong
+                                      ? `<button type="button" class="btn-review-toggle" onclick="toggleReviewTextClamp(this)">Xem thêm</button>`
+                                      : ""
+                                  }`
+                                : ""
+                            }
                           </div>
                         `;
                       })
                       .join("")}
+                    ${
+                      hiddenDishCount > 0
+                        ? `<button type="button" class="btn-review-toggle" data-more-count="${hiddenDishCount}" onclick="toggleExtraReviewDishes(this)">Xem thêm ${hiddenDishCount} món</button>`
+                        : ""
+                    }
                   </div>
                 </div>
               `
@@ -6446,6 +6525,59 @@
         limitPublicFeedToOneRow();
       }
 
+      const reviewCardObserver =
+        "ResizeObserver" in window
+          ? new ResizeObserver(() => layoutReviewMasonry())
+          : null;
+
+      function toggleReviewTextClamp(btn) {
+        const textEl = btn.previousElementSibling;
+        if (!textEl) return;
+        const isClamped = textEl.classList.toggle("is-clamped");
+        btn.innerText = isClamped ? "Xem thêm" : "Thu gọn";
+        layoutReviewMasonry();
+      }
+
+      function toggleExtraReviewDishes(btn) {
+        const listEl = btn.closest(".grab-dish-list-clean");
+        if (!listEl) return;
+        const extraItems = listEl.querySelectorAll(
+          ".grab-dish-entry.is-extra-hidden, .grab-dish-entry[data-was-extra='1']",
+        );
+        const isExpanding = btn.dataset.expanded !== "1";
+        extraItems.forEach((el) => {
+          el.dataset.wasExtra = "1";
+          el.classList.toggle("is-extra-hidden", !isExpanding);
+        });
+        btn.dataset.expanded = isExpanding ? "1" : "0";
+        const count = btn.dataset.moreCount || extraItems.length;
+        btn.innerText = isExpanding ? "Thu gọn" : `Xem thêm ${count} món`;
+        layoutReviewMasonry();
+      }
+
+      // Đặt chiều cao chiếm chỗ cho từng thẻ để 2 cột nối tiếp liền nhau
+      function layoutReviewMasonry() {
+        const feedEl = document.getElementById("publicReviewsFeed");
+        if (!feedEl) return;
+        const cards = feedEl.querySelectorAll(":scope > .grab-review-item");
+        const useMasonry =
+          cards.length > 0 &&
+          window.matchMedia &&
+          window.matchMedia("(min-width: 860px)").matches;
+        feedEl.classList.toggle("is-masonry", Boolean(useMasonry));
+        const spacing = parseFloat(getComputedStyle(feedEl).columnGap) || 8;
+        cards.forEach((card) => {
+          if (!useMasonry) {
+            card.style.gridRowEnd = "";
+            return;
+          }
+          const height = card.offsetHeight;
+          if (height) {
+            card.style.gridRowEnd = `span ${Math.ceil(height + spacing)}`;
+          }
+        });
+      }
+
       function limitPublicFeedToOneRow() {
         const feedEl = document.getElementById("publicReviewsFeed");
         if (!feedEl) return;
@@ -6455,6 +6587,11 @@
         const cards = Array.from(
           feedEl.querySelectorAll(":scope > .grab-review-item"),
         );
+        layoutReviewMasonry();
+        if (reviewCardObserver) {
+          reviewCardObserver.disconnect();
+          cards.forEach((c) => reviewCardObserver.observe(c));
+        }
         if (cards.length === 0) return;
 
         const isLaptop =
@@ -6469,22 +6606,31 @@
         const gap = parseFloat(getComputedStyle(feedEl).rowGap) || 8;
 
         if (isLaptop) {
-          const firstRowHeight =
-            rowTops.length > 1
-              ? rowTops[1] - feedTop - gap
-              : Math.round(cards[0].getBoundingClientRect().height);
+          // Lấy đáy thấp nhất của N thẻ đầu (mỗi "hàng" gồm 2 thẻ)
+          const bottomOf = (count) =>
+            Math.ceil(
+              Math.max(
+                ...cards
+                  .slice(0, count)
+                  .map(
+                    (c) => c.offsetTop + c.offsetHeight - cards[0].offsetTop,
+                  ),
+              ),
+            );
+          const firstRowHeight = bottomOf(2);
           const isFirstRowLong = firstRowHeight >= 145;
-          const targetRows = isFirstRowLong ? 1 : Math.min(2, rowTops.length);
+          const targetCards = isFirstRowLong ? 2 : 4;
 
-          if (rowTops.length <= targetRows) {
-            feedEl.style.maxHeight =
-              isFirstRowLong && firstRowHeight > 148 ? "148px" : "none";
+          if (cards.length <= targetCards) {
+            feedEl.style.maxHeight = isFirstRowLong
+              ? Math.min(firstRowHeight, 260) + "px"
+              : "none";
             return;
           }
-          const computedMax = rowTops[targetRows] - feedTop - gap;
+          const computedMax = bottomOf(targetCards);
           feedEl.style.maxHeight =
             (isFirstRowLong
-              ? Math.min(computedMax, 148)
+              ? Math.max(148, Math.min(computedMax, 260))
               : Math.max(96, computedMax)) + "px";
           return;
         }
@@ -9824,59 +9970,93 @@
       function chooseOrderBill() {
         const bills = (tableBills || []).filter((b) => !b.is_paid);
         if (bills.length === 0) return Promise.resolve({ billId: null });
-        const esc = (v) =>
-          String(v ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
         const money = (v) => `${Number(v || 0).toLocaleString("vi-VN")}đ`;
         const waiting = (b) => isBillCashRequested(b);
-        const btnStyle = `${PAID_BTN}width:100%;`;
-        const cancel = `<button type="button" data-act="cancel" style="${btnStyle}background:#e2e8f0;color:#0f172a">Hủy</button>`;
+        const btnBase = `${PAID_BTN}width:100%;transition:all 0.16s ease;font-family:inherit;`;
+        const cancel = `<button type="button" data-act="cancel" style="${btnBase}background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;" onmouseover="this.style.background='#e2e8f0';this.style.color='#0f172a';" onmouseout="this.style.background='#f1f5f9';this.style.color='#475569';">Hủy</button>`;
+        const createNewBtn = `<button type="button" data-act="new" style="${btnBase}background:#ffffff;color:#c2410c;border:1.5px dashed #fdba74;display:flex;align-items:center;justify-content:center;gap:6px;" onmouseover="this.style.background='#fff7ed';this.style.borderColor='#ea580c';this.style.transform='translateY(-1px)';" onmouseout="this.style.background='#ffffff';this.style.borderColor='#fdba74';this.style.transform='none';"><span>+ Thêm hóa đơn mới</span></button>`;
+
+        if (bills.length === 1 && !waiting(bills[0])) {
+          return Promise.resolve({ billId: null });
+        }
 
         return new Promise((resolve) => {
           const box = buildPaidPopup("orderBillModal", "");
           const panel = box.firstElementChild;
+          panel.style.maxWidth = "390px";
+          panel.style.border = "1px solid #e2e8f0";
+          panel.style.boxShadow = "0 18px 40px rgba(15, 23, 42, 0.2)";
           let target = null;
           const done = (value) => {
             box.remove();
             resolve(value);
           };
+
           const askConfirm = () => {
-            const list = draftCart
-              .map((i) => `<li>${esc(i.name)} × ${Number(i.quantity)}</li>`)
-              .join("");
-            panel.innerHTML = `<b style="font-size:17px">Hóa đơn đang chờ thu tiền mặt</b>
-              <div style="font-size:13.5px">Giỏ hàng → <b>Hóa đơn #${Number(target.id)}</b></div>
-              <ul style="text-align:left;margin:0;font-size:13.5px">${list}</ul>
-              <div style="font-size:12.5px;color:#475569">Sau khi thêm món, bạn cần báo thu tiền lại.</div>
-              <button type="button" data-act="ok" style="${btnStyle}background:#ea580c;color:#fff">Xác nhận thêm món</button>
+            const isWait = waiting(target);
+            panel.innerHTML = `
+              <div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding-bottom:8px;border-bottom:1px solid #f1f5f9;">
+                <b style="font-size:17px;color:#0f172a;">${isWait ? "Hóa đơn đang chờ thu tiền mặt" : "Xác nhận thêm món"}</b>
+                <div style="font-size:13px;color:#475569;">Thêm món vào <b style="color:#0f172a;">Hóa đơn #${Number(target.id)}</b></div>
+              </div>
+              ${
+                isWait
+                  ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;font-size:12.5px;font-weight:600;color:#b45309;">
+                      Sau khi thêm món, bạn cần báo thu tiền lại.
+                    </div>`
+                  : ""
+              }
+              <button type="button" data-act="ok" style="${btnBase}background:#ea580c;color:#fff;box-shadow:0 4px 12px rgba(234,88,12,0.28);" onmouseover="this.style.background='#c2410c';this.style.transform='translateY(-1px)';" onmouseout="this.style.background='#ea580c';this.style.transform='none';">Xác nhận thêm món</button>
               ${cancel}`;
           };
-          if (bills.length === 1) {
-            target = bills[0];
-            if (!waiting(target)) return done({ billId: null });
-            askConfirm();
-          } else {
-            panel.innerHTML =
-              `<b style="font-size:17px">Thêm món vào hóa đơn nào?</b>` +
-              bills
-                .map(
-                  (b) =>
-                    `<button type="button" data-bill="${Number(b.id)}" style="${btnStyle}background:#fff7ed;color:#0f172a;border:1px solid #fdba74">Hóa đơn #${Number(b.id)} • ${money(b.final_amount)}${waiting(b) ? " • Chờ thu tiền mặt" : ""}</button>`,
-                )
-                .join("") +
-              cancel;
-          }
+
+          panel.innerHTML =
+            `<div style="padding-bottom:6px;border-bottom:1px solid #f1f5f9;">
+              <b style="font-size:17.5px;color:#0f172a;">Thêm món vào hóa đơn nào?</b>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto;padding:2px 0;">` +
+            bills
+              .map((b) => {
+                const isWait = waiting(b);
+                const borderCol = isWait ? "#10b981" : "#f59e0b";
+                const bgCol = isWait ? "#ecfdf5" : "#fffbeb";
+                const hoverBg = isWait ? "#d1fae5" : "#fef3c7";
+                return `<button type="button" data-bill="${Number(b.id)}"
+                  style="${btnBase}background:${bgCol};color:#0f172a;border:1.5px solid ${borderCol};display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;text-align:left;"
+                  onmouseover="this.style.background='${hoverBg}';this.style.transform='translateY(-1px)';this.style.boxShadow='0 4px 12px rgba(15,23,42,0.08)';"
+                  onmouseout="this.style.background='${bgCol}';this.style.transform='none';this.style.boxShadow='none';">
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                    ${isWait ? '<span class="bill-cash-dot" aria-hidden="true"></span>' : ""}
+                    <div>
+                      <div style="font-size:14px;font-weight:800;color:#0f172a;">Hóa đơn #${Number(b.id)}</div>
+                      ${isWait ? '<div style="font-size:11.5px;font-weight:700;color:#047857;margin-top:2px;">Chờ thu tiền mặt</div>' : ""}
+                    </div>
+                  </div>
+                  <div style="font-size:14px;font-weight:800;color:${isWait ? "#065f46" : "#c2410c"};white-space:nowrap;">${money(b.final_amount)}</div>
+                </button>`;
+              })
+              .join("") +
+            `</div>` +
+            createNewBtn +
+            cancel;
+
           box.onclick = (e) => {
             const btn = e.target.closest("button");
             if (!btn) return;
             if (btn.dataset.act === "cancel") return done(null);
+            if (btn.dataset.act === "new") {
+              return done({ billId: null, createNewBill: true });
+            }
             if (btn.dataset.act === "ok") {
-              return done({ billId: Number(target.id), confirmCash: true });
+              return done({
+                billId: Number(target.id),
+                confirmCash: waiting(target),
+              });
             }
             target = bills.find(
               (b) => Number(b.id) === Number(btn.dataset.bill),
             );
-            if (waiting(target)) askConfirm();
-            else done({ billId: Number(target.id) });
+            if (target) askConfirm();
           };
         });
       }
@@ -9925,6 +10105,7 @@
               table_id: tableId,
               qr_token: qrToken,
               bill_id: billChoice.billId,
+              create_new_bill: billChoice.createNewBill === true,
               confirm_cash: billChoice.confirmCash === true,
               dining_type: diningType,
               customer_name: customGuestName || "Quý khách",

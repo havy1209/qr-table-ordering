@@ -638,6 +638,77 @@ async function recalculateAllMenuRatings() {
   }
 }
 
+// Thay các món được gửi lại bằng bản mới, món khác giữ nguyên
+function mergeItemReviews(oldItems, newItems, addMissing) {
+  const keyOf = (ir) =>
+    Number(ir.menu_item_id || 0) ||
+    String(ir.item_name || ir.name || "")
+      .trim()
+      .toLowerCase();
+  const group = (list) => {
+    const map = new Map();
+    for (const ir of list) {
+      const key = keyOf(ir);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(ir);
+    }
+    return map;
+  };
+  const merged = group(oldItems);
+  for (const [key, items] of group(newItems)) {
+    if (addMissing || merged.has(key)) merged.set(key, items);
+  }
+  return [...merged.values()].flat();
+}
+
+// Nếu đơn (HĐ) + bàn + khách đã có đánh giá thì cập nhật, trả về id; chưa có thì trả về null
+async function updateExistingReview({
+  tableId,
+  billId,
+  name,
+  rating,
+  comment,
+  items,
+}) {
+  if (!billId) return null;
+  const [rows] = await pool.query(
+    `SELECT id, order_rating, order_comment, item_reviews_json FROM customer_reviews
+     WHERE bill_id = ? AND table_id <=> ? AND reviewer_name <=> ?
+     ORDER BY id ASC`,
+    [billId, tableId, name],
+  );
+  if (!rows.length) return null;
+
+  const parsed = rows.map((row) => {
+    try {
+      const arr = JSON.parse(row.item_reviews_json || "[]");
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  });
+  // Món chưa từng được đánh giá sẽ thêm vào bản ghi đầu tiên
+  const known = parsed.flat();
+  const added = items.filter(
+    (ir) => mergeItemReviews(known, [ir], false).includes(ir) === false,
+  );
+
+  for (let i = 0; i < rows.length; i++) {
+    let next = mergeItemReviews(parsed[i], items, false);
+    if (i === 0) next = mergeItemReviews(next, added, true);
+    await pool.query(
+      "UPDATE customer_reviews SET order_rating = ?, order_comment = ?, item_reviews_json = ? WHERE id = ?",
+      [
+        rating ?? rows[i].order_rating,
+        comment ?? rows[i].order_comment,
+        JSON.stringify(next),
+        rows[i].id,
+      ],
+    );
+  }
+  return rows[0].id;
+}
+
 router.post("/reviews", async (req, res) => {
   try {
     await ensureReviewsTable();
@@ -656,6 +727,34 @@ router.post("/reviews", async (req, res) => {
         ? null
         : Math.min(5, Math.max(1, Number(order_rating) || 5));
     const safeItems = Array.isArray(item_reviews) ? item_reviews : [];
+
+    // Khách sửa đánh giá: cập nhật bản cũ, không tạo dòng mới
+    const rawBody = req.body || {};
+    const hasVenue = rawBody.order_rating != null;
+    const existingId = await updateExistingReview({
+      tableId: table_id ? String(table_id) : null,
+      billId: bill_id ? Number(bill_id) : null,
+      name:
+        String(reviewer_name || "")
+          .trim()
+          .slice(0, 100) || null,
+      rating: hasVenue ? cleanOrderRating : null,
+      comment:
+        hasVenue && rawBody.order_comment != null
+          ? String(rawBody.order_comment).trim()
+          : null,
+      items: safeItems,
+    });
+    if (existingId) {
+      await recalculateAllMenuRatings();
+      const io = req.app.get("io");
+      if (io) io.emit("review:updated", { action: "updated", id: existingId });
+      return res.status(201).json({
+        success: true,
+        id: existingId,
+        message: "Đã cập nhật đánh giá thành công!",
+      });
+    }
 
     const [ins] = await pool.query(
       `INSERT INTO customer_reviews (table_id, bill_id, order_rating, order_comment, item_reviews_json, reviewer_name)

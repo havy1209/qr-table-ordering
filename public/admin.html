@@ -697,6 +697,25 @@
       }
 
       /* ===== QUẢN LÝ ĐÁNH GIÁ ===== */
+      .rev-dish-extra[hidden] {
+        display: none;
+      }
+      .rev-dish-toggle {
+        width: 100%;
+        background: transparent;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        padding: 5px 10px;
+        color: #9fb3c8;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .rev-dish-toggle:hover {
+        border-color: #4f677f;
+        color: #fff;
+      }
+
       #tab-reviews table th {
         font-size: 12px;
         text-transform: uppercase;
@@ -1672,6 +1691,28 @@
         .batch-qr-grid {
           grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 10px;
+        }
+      }
+
+      /* Cố định thanh tiêu đề khung mã QR toàn quán khi cuộn */
+      @media screen {
+        #batchQrModal .modal-box {
+          padding-top: 0;
+        }
+        #batchQrModal .modal-header {
+          position: sticky;
+          top: 0;
+          z-index: 2;
+          gap: 12px;
+          margin: 0 -22px 16px;
+          padding: 16px 22px 12px;
+          background: var(--surface);
+        }
+      }
+      @media screen and (max-width: 768px) {
+        #batchQrModal .modal-header {
+          margin: 0 -14px 12px;
+          padding: 12px 14px 10px;
         }
       }
     </style>
@@ -5631,6 +5672,29 @@
         return `<span class="rev-stars">${"★".repeat(s)}${"☆".repeat(5 - s)}</span>`;
       }
 
+      const openReviewDishes = new Set();
+
+      function toggleReviewDishes(btn, reviewId) {
+        const open = !openReviewDishes.has(reviewId);
+        if (open) openReviewDishes.add(reviewId);
+        else openReviewDishes.delete(reviewId);
+        btn.previousElementSibling.hidden = !open;
+        btn.textContent = open
+          ? "Thu gọn ▴"
+          : `+${btn.dataset.count} món nữa ▾`;
+      }
+
+      function collapseDishPills(pills, reviewId) {
+        const limit = 2;
+        if (pills.length <= limit) return pills.join("");
+        const id = String(reviewId);
+        const open = openReviewDishes.has(id);
+        const count = pills.length - limit;
+        return `${pills.slice(0, limit).join("")}
+          <div class="rev-dish-list rev-dish-extra" ${open ? "" : "hidden"}>${pills.slice(limit).join("")}</div>
+          <button type="button" class="rev-dish-toggle" data-count="${count}" onclick="toggleReviewDishes(this, '${id}')">${open ? "Thu gọn ▴" : `+${count} món nữa ▾`}</button>`;
+      }
+
       function groupDishReviewsForDisplay(items) {
         if (!Array.isArray(items) || !items.length) return [];
         const grouped = [];
@@ -5654,12 +5718,26 @@
         return grouped;
       }
 
-      function resolveTableLabel(tableIdVal) {
-        if (!tableIdVal) return "Khách lẻ / QR";
+      function resolveTableLabel(reviewOrTableId) {
+        const rev =
+          reviewOrTableId && typeof reviewOrTableId === "object"
+            ? reviewOrTableId
+            : null;
+        const directLabel = String(
+          rev?.table_number || rev?.table_name || rev?.table_label || "",
+        ).trim();
+        if (directLabel) {
+          return /^Bàn\s+/i.test(directLabel)
+            ? directLabel
+            : `Bàn ${directLabel}`;
+        }
+
+        const tableIdVal = rev ? rev.table_id : reviewOrTableId;
+        if (!tableIdVal) return "Khách QR";
         const rawStr = String(tableIdVal).trim();
         const cleanedRaw = rawStr.replace(/^Bàn\s*/i, "").trim();
 
-        const found = allTables.find((t) => {
+        const found = (allTables || []).find((t) => {
           const idMatch =
             String(t.id ?? "").trim() === rawStr ||
             String(t.id ?? "").trim() === cleanedRaw;
@@ -5703,11 +5781,81 @@
         return `Bàn ${cleanedRaw || rawStr}`;
       }
 
+      // Gộp các lần gửi/sửa đánh giá của cùng 1 đơn (HĐ) + bàn + khách thành 1 dòng
+      function mergeReviewsByOrder(list) {
+        const time = (r) => new Date(r.created_at || 0).getTime() || 0;
+        const keyOf = (r) =>
+          r.bill_id
+            ? `${r.bill_id}||${r.table_id || ""}||${String(
+                r.reviewer_name || "",
+              )
+                .trim()
+                .toLowerCase()}`
+            : `id:${r.id}`;
+        const groups = new Map();
+        list.forEach((r) => {
+          const key = keyOf(r);
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(r);
+        });
+
+        const result = [...groups.values()].map((group) => {
+          // Cũ trước, mới sau => bản sửa mới nhất ghi đè bản cũ
+          group.sort((a, b) => time(a) - time(b));
+          const merged = { ...group[0], _ids: group.map((r) => r.id) };
+          const dishes = new Map();
+          group.forEach((r) => {
+            const own = new Map();
+            (Array.isArray(r.item_reviews) ? r.item_reviews : []).forEach(
+              (ir) => {
+                const name = String(ir.item_name || ir.name || "Món ăn")
+                  .trim()
+                  .toLowerCase();
+                if (!own.has(name)) own.set(name, []);
+                own.get(name).push(ir);
+              },
+            );
+            own.forEach((items, name) => dishes.set(name, items));
+
+            if (Number(r.order_rating) > 0) {
+              merged.order_rating = r.order_rating;
+              merged.order_comment = r.order_comment;
+            }
+            if (String(r.shop_reply || "").trim())
+              merged.shop_reply = r.shop_reply;
+          });
+          merged.item_reviews = [...dishes.values()].flat();
+          return merged;
+        });
+        // Giữ dòng ở đúng vị trí theo thời gian đánh giá lần đầu
+        return result.sort(
+          (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0),
+        );
+      }
+
+      // Lưu phản hồi cho tất cả bản ghi nằm trong dòng đã gộp
+      async function sendReviewReply(rev, replyText) {
+        for (const id of rev._ids || [rev.id]) {
+          await apiFetch(`/api/admin/reviews/${id}/reply`, {
+            method: "PUT",
+            body: JSON.stringify({ shop_reply: replyText }),
+          });
+        }
+      }
+
       async function loadReviews() {
         const tbody = document.getElementById("reviewsBody");
         try {
+          if (!allTables.length) {
+            try {
+              const tRes = await apiFetch("/api/table");
+              allTables = Array.isArray(tRes) ? tRes : tRes.tables || [];
+            } catch (_) {}
+          }
           const res = await apiFetch("/api/admin/reviews");
-          allReviews = Array.isArray(res) ? res : res.reviews || res.data || [];
+          allReviews = mergeReviewsByOrder(
+            Array.isArray(res) ? res : res.reviews || res.data || [],
+          );
           updateReviewStats();
           renderReviewsTable();
         } catch (err) {
@@ -5857,7 +6005,7 @@
               )
               .join(" ");
             const hay = removeVietnameseDiacritics(
-              `${r.reviewer_name || ""} ${r.order_comment || ""} ${r.shop_reply || ""} ${dishText} ${resolveTableLabel(r.table_id)}`,
+              `${r.reviewer_name || ""} ${r.order_comment || ""} ${r.shop_reply || ""} ${dishText} ${resolveTableLabel(r)}`,
             );
             if (!hay.includes(qNorm)) return false;
           }
@@ -5879,7 +6027,7 @@
             const items = Array.isArray(r.item_reviews) ? r.item_reviews : [];
             const groupedItems = groupDishReviewsForDisplay(items);
             const replyText = String(r.shop_reply || "").trim();
-            const tableTxt = resolveTableLabel(r.table_id);
+            const tableTxt = resolveTableLabel(r);
             const customerName = String(r.reviewer_name || "Quý khách").trim();
             const avatarChar = customerName.charAt(0) || "K";
 
@@ -5903,8 +6051,8 @@
 
             const dishesHtml =
               groupedItems.length > 0
-                ? `<div class="rev-dish-list">${groupedItems
-                    .map((ir) => {
+                ? `<div class="rev-dish-list">${collapseDishPills(
+                    groupedItems.map((ir) => {
                       return `
                         <div class="review-dish-pill">
                           <div class="rev-dish-top">
@@ -5917,8 +6065,9 @@
                           ${ir.comment ? `<div class="rev-dish-comment">"${escapeHtml(ir.comment)}"</div>` : ""}
                         </div>
                       `;
-                    })
-                    .join("")}</div>`
+                    }),
+                    r.id,
+                  )}</div>`
                 : `<div class="rev-empty-center">—</div>`;
 
             const isAutoReply =
@@ -5976,10 +6125,7 @@
         if (!rev) return;
         const shop_reply = buildAutoShopReply(rev);
         try {
-          await apiFetch(`/api/admin/reviews/${rev.id}/reply`, {
-            method: "PUT",
-            body: JSON.stringify({ shop_reply }),
-          });
+          await sendReviewReply(rev, shop_reply);
           await loadReviews();
           showAdminNotify("Đã tự động gửi phản hồi cho khách hàng!", "success");
         } catch (err) {
@@ -5997,7 +6143,7 @@
           .join(", ");
 
         document.getElementById("replyReviewSummary").innerHTML = `
-          <div><strong>Khách hàng:</strong> ${escapeHtml(rev.reviewer_name || "Quý khách")} (${escapeHtml(resolveTableLabel(rev.table_id))})</div>
+          <div><strong>Khách hàng:</strong> ${escapeHtml(rev.reviewer_name || "Quý khách")} (${escapeHtml(resolveTableLabel(rev))})</div>
           ${rev.order_rating ? `<div><strong>Đánh giá quán:</strong> ${rev.order_rating}★ ${rev.order_comment ? `- "${escapeHtml(rev.order_comment)}"` : ""}</div>` : ""}
           ${dishNames ? `<div><strong>Món đã đánh giá:</strong> ${escapeHtml(dishNames)}</div>` : ""}
         `;
@@ -6015,10 +6161,8 @@
           .getElementById("replyReviewText")
           .value.trim();
         try {
-          await apiFetch(`/api/admin/reviews/${id}/reply`, {
-            method: "PUT",
-            body: JSON.stringify({ shop_reply }),
-          });
+          const rev = allReviews.find((r) => String(r.id) === String(id));
+          await sendReviewReply(rev || { id }, shop_reply);
           closeReviewReplyModal();
           loadReviews();
           showAdminNotify("Đã lưu phản hồi đánh giá!", "success");
@@ -6111,10 +6255,7 @@
           let successCount = 0;
           for (const rev of unreplied) {
             const shop_reply = buildAutoShopReply(rev);
-            await apiFetch(`/api/admin/reviews/${rev.id}/reply`, {
-              method: "PUT",
-              body: JSON.stringify({ shop_reply }),
-            });
+            await sendReviewReply(rev, shop_reply);
             successCount += 1;
           }
           await loadReviews();
@@ -6144,7 +6285,10 @@
         )
           return;
         try {
-          await apiFetch(`/api/admin/reviews/${id}`, { method: "DELETE" });
+          const rev = allReviews.find((r) => String(r.id) === String(id));
+          for (const rid of rev?._ids || [id]) {
+            await apiFetch(`/api/admin/reviews/${rid}`, { method: "DELETE" });
+          }
           loadReviews();
           showAdminNotify("Đã xóa đánh giá!", "success");
         } catch (err) {

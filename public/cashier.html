@@ -2118,10 +2118,13 @@
       let lastAppliedVoucherByBill = readSavedVoucherMap();
       let syncedVoucherBillId = null;
       const CASH_REQ_BILLS_KEY = "vres_cash_requested_bills_v1";
+      const CASH_CLEARED_BILLS_KEY = "vres_cash_cleared_bills_v1";
       const SPLIT_PARENT_MAP_KEY = "vres_split_parent_map_v1";
       let cashRequestedBillIds = readIdSet(CASH_REQ_BILLS_KEY);
+      let cashClearedBillIds = readIdSet(CASH_CLEARED_BILLS_KEY);
       let splitChildToParentMap = readObjMap(SPLIT_PARENT_MAP_KEY);
       let prevOpenBillIdsByTable = {};
+      let prevBillStateMap = {};
 
       function readIdSet(key) {
         try {
@@ -2164,7 +2167,9 @@
         const idNum = Number(billId);
         if (!idNum) return;
         cashRequestedBillIds.add(idNum);
+        cashClearedBillIds.delete(idNum);
         saveIdSet(CASH_REQ_BILLS_KEY, cashRequestedBillIds);
+        saveIdSet(CASH_CLEARED_BILLS_KEY, cashClearedBillIds);
       }
 
       function unmarkBillCashRequested(billId) {
@@ -2172,6 +2177,15 @@
         if (!idNum) return;
         cashRequestedBillIds.delete(idNum);
         saveIdSet(CASH_REQ_BILLS_KEY, cashRequestedBillIds);
+      }
+
+      function clearBillCashRequestPermanently(billId) {
+        const idNum = Number(billId);
+        if (!idNum) return;
+        cashRequestedBillIds.delete(idNum);
+        cashClearedBillIds.add(idNum);
+        saveIdSet(CASH_REQ_BILLS_KEY, cashRequestedBillIds);
+        saveIdSet(CASH_CLEARED_BILLS_KEY, cashClearedBillIds);
       }
 
       function trackSplitBillsFromTables(tables) {
@@ -2198,6 +2212,44 @@
               }
             });
           }
+        });
+
+        (tables || []).forEach((t) => {
+          const openBills = (t.bills || []).filter((b) => !b.is_paid);
+          openBills.forEach((b) => {
+            const idNum = Number(b.id || 0);
+            if (!idNum) return;
+            const key = String(idNum);
+            const itemCount = (b.items || []).reduce(
+              (s, it) => s + Math.max(1, Number(it.quantity || it.qty || 1)),
+              0,
+            );
+            const unreadyCount = countUnreadyItems(b.items);
+            const serverBilling = Boolean(
+              b.is_billing ||
+              String(b.status || "").toUpperCase() === "BILLING" ||
+              b.request_payment ||
+              b.payment_requested,
+            );
+            const prev = prevBillStateMap[key];
+            if (prev) {
+              const wasRed =
+                (prev.wasBilling || cashRequestedBillIds.has(idNum)) &&
+                prev.unreadyCount === 0 &&
+                !cashClearedBillIds.has(idNum);
+              const addedYellow = unreadyCount > 0;
+              const mergedOrAddedReady =
+                wasRed && itemCount > prev.itemCount && unreadyCount === 0;
+              if (wasRed && (addedYellow || mergedOrAddedReady)) {
+                clearBillCashRequestPermanently(idNum);
+              }
+            }
+            prevBillStateMap[key] = {
+              itemCount,
+              unreadyCount,
+              wasBilling: serverBilling,
+            };
+          });
         });
 
         prevOpenBillIdsByTable = nextByTable;
@@ -2290,6 +2342,10 @@
       }
 
       function isWaitingForBilling(table, bill) {
+        const billIdCheck = Number(bill?.id || 0);
+        if (billIdCheck && cashClearedBillIds.has(billIdCheck)) {
+          return false;
+        }
         // Server đã tính sẵn dựa trên snapshot món lúc báo thu tiền -> tin server tuyệt đối
         if (typeof bill?.is_billing === "boolean") return bill.is_billing;
         const billStatus = String(bill?.status || "").toUpperCase();
@@ -3146,6 +3202,8 @@
               countUnreadyItems(b.items) > 0
             ) {
               cashRequestedBillIds.delete(idNum);
+              cashClearedBillIds.add(idNum);
+              saveIdSet(CASH_CLEARED_BILLS_KEY, cashClearedBillIds);
               changed = true;
             }
           });
