@@ -2552,7 +2552,12 @@
       }
 
       .qty-val {
-        width: 24px;
+        width: 30px;
+        border: 0;
+        padding: 0;
+        background: transparent;
+        color: inherit;
+        font-family: inherit;
         text-align: center;
         font-size: 13px;
         font-weight: 700;
@@ -5201,6 +5206,8 @@
           <input
             type="text"
             id="cancelQtyInput"
+            onpaste="blockNonDigitPaste(event)"
+            ondrop="event.preventDefault()"
             inputmode="numeric"
             autocomplete="off"
             onbeforeinput="
@@ -8101,6 +8108,7 @@
         }
 
         if (matched.status === "EMPTY") {
+          forgetPaidBills();
           clearDinerChatStorage();
           resetSessionReviewStateForNewCustomerSession(qrToken);
         } else {
@@ -8433,6 +8441,7 @@
         if (String(data.table_id) === String(tableId)) {
           if (data.action === "SESSION_RESET") {
             dinerPaidHold = false;
+            forgetPaidBills();
             closeModal("paidBillModal");
             closeModal("paidResetModal");
             try {
@@ -8789,8 +8798,29 @@
         wrap.id = id;
         wrap.style.cssText =
           "position:fixed;inset:0;z-index:99990;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,23,42,.6)";
-        wrap.innerHTML = `<div style="width:100%;max-width:360px;background:#fff;color:#0f172a;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:10px;text-align:center">${html}</div>`;
+        wrap.innerHTML = `<div style="width:100%;max-width:360px;background:#fff;color:#0f172a;border-radius:16px;position:relative;padding:20px;display:flex;flex-direction:column;gap:10px;text-align:center;max-height:92vh;overflow-y:auto">${html}</div>`;
         document.body.appendChild(wrap);
+        if (!document.getElementById("paidPrintStyle")) {
+          const style = document.createElement("style");
+          style.id = "paidPrintStyle";
+          style.textContent = `@media screen and (max-height: 760px) {
+            #paidBillModal > div { padding: 12px !important; gap: 6px !important; }
+            #paidBillModal > div > button, #paidBillModal > div > div > button[data-act] { padding-top: 8px !important; padding-bottom: 8px !important; }
+            #paidBillModal > div > button[aria-label] { padding: 0 !important; top: 20px !important; right: 20px !important; }
+            #paidBillModal [data-compact] { margin-top: 4px !important; }
+            #paidBillModal [data-role="receipt"] > div > div:first-child { padding: 8px !important; }
+            #paidBillModal [data-role="rows"] { max-height: max(80px, calc(100vh - 530px)) !important; }
+          }
+          @media print {
+            #paidBillModal [data-role="rows"] { max-height: none !important; overflow: visible !important; }
+            body:has(#paidBillModal) > *:not(#paidBillModal) { display: none !important; }
+            #paidBillModal { position: static !important; background: none !important; }
+            #paidBillModal > div { max-height: none !important; overflow: visible !important; }
+            #paidBillModal > div > :not([data-role="receipt"]), #paidBillModal [data-noprint] { display: none !important; }
+            #paidBillModal * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          }`;
+          document.head.appendChild(style);
+        }
         return wrap;
       }
 
@@ -8798,23 +8828,33 @@
         "border:0;border-radius:10px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;";
 
       function openPaidBillModal(billId, items) {
+        rememberPaidBill(billId);
+        const secondary =
+          "border:1px solid var(--border);border-radius:12px;padding:11px 8px;font-weight:700;font-size:13.5px;font-family:inherit;cursor:pointer;background:var(--surface);color:var(--text-main);";
         const box = buildPaidPopup(
           "paidBillModal",
-          `<b style="font-size:17px">✅ Thanh toán thành công${billId ? ` - Hóa đơn #${Number(billId)}` : ""}</b>
-           <button type="button" data-act="review" style="${PAID_BTN}background:#ea580c;color:#fff">Đánh giá bữa ăn</button>
-           <button type="button" data-act="email" style="${PAID_BTN}background:#0f172a;color:#fff">Gửi E-Receipt</button>
-           <div data-role="emailBox" style="display:none;gap:8px">
-             <input type="email" placeholder="Email của bạn" style="flex:1;min-width:0;border:1px solid #cbd5e1;border-radius:8px;padding:10px;font-size:16px" />
-             <button type="button" data-act="send" style="${PAID_BTN}background:#16a34a;color:#fff">Gửi</button>
+          `<button type="button" data-act="close" data-noprint aria-label="Đóng" style="position:absolute;top:28px;right:28px;width:30px;height:30px;border:0;border-radius:50%;background:var(--surface);color:var(--text-muted);font-size:14px;font-weight:700;cursor:pointer">✕</button>
+           <div data-role="receipt"></div>
+           <button type="button" data-act="review" style="${PAID_BTN}background:var(--primary);color:#fff;border-radius:12px">⭐ Đánh giá bữa ăn</button>
+           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+             <button type="button" data-act="email" style="${secondary}">✉️ Gửi E-Receipt</button>
+             <button type="button" data-act="print" style="${secondary}">🖨️ In hóa đơn</button>
            </div>
-           <div data-role="msg" style="font-size:12.5px;color:#475569"></div>
-           <button type="button" data-act="close" style="${PAID_BTN}background:#e2e8f0;color:#0f172a">Đóng</button>`,
+           <div data-role="emailBox" style="display:none;gap:8px">
+             <input type="email" placeholder="Email của bạn" style="flex:1;min-width:0;border:1px solid var(--border);border-radius:10px;padding:10px;font-size:16px;font-family:inherit" />
+             <button type="button" data-act="send" style="${PAID_BTN}background:var(--success);color:#fff">Gửi</button>
+           </div>
+           <div data-role="msg" style="font-size:12.5px;color:var(--text-muted)"></div>
+           <button type="button" data-act="close" style="${PAID_BTN}background:var(--bg-body);color:var(--text-muted)">Đóng</button>`,
         );
+        renderPaidReceipt(box.querySelector('[data-role="receipt"]'), billId);
         const emailBox = box.querySelector('[data-role="emailBox"]');
         const msg = box.querySelector('[data-role="msg"]');
         box.onclick = async (e) => {
-          const act = e.target.dataset.act;
+          const btn = e.target.closest("[data-act]");
+          const act = btn?.dataset.act;
           if (act === "close") box.remove();
+          if (act === "print") window.print();
           if (act === "review") {
             box.remove();
             openCheckoutDishReviewModal(billId, items);
@@ -8831,7 +8871,7 @@
                 : "Không xác định được mã hóa đơn.";
               return;
             }
-            e.target.disabled = true;
+            btn.disabled = true;
             try {
               const res = await fetch("/api/payment/ereceipt/resend", {
                 method: "POST",
@@ -8846,9 +8886,138 @@
             } catch (err) {
               msg.textContent = "Lỗi kết nối, vui lòng thử lại.";
             }
-            e.target.disabled = false;
+            btn.disabled = false;
           }
         };
+      }
+
+      // Danh sách hóa đơn đã trả của phiên này (để xem lại)
+      function paidBillsKey() {
+        return `vres_session_paid_bills_${tableId}`;
+      }
+
+      function readPaidBills() {
+        try {
+          return JSON.parse(localStorage.getItem(paidBillsKey()) || "[]");
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function rememberPaidBill(billId) {
+        const id = Number(billId);
+        if (!id) return;
+        try {
+          localStorage.setItem(
+            paidBillsKey(),
+            JSON.stringify([...new Set([...readPaidBills(), id])]),
+          );
+        } catch (e) {}
+      }
+
+      function forgetPaidBills() {
+        try {
+          localStorage.removeItem(paidBillsKey());
+        } catch (e) {}
+      }
+
+      function renderPaidBillHistory() {
+        const footer = document.querySelector("#tableOrderModal .sheet-footer");
+        if (!footer) return;
+        document.getElementById("paidBillHistory")?.remove();
+        const ids = readPaidBills();
+        if (ids.length === 0) return;
+        const wrap = document.createElement("div");
+        wrap.id = "paidBillHistory";
+        wrap.style.cssText =
+          "display:flex;flex-direction:column;gap:6px;margin-bottom:10px;max-height:150px;overflow-y:auto";
+        wrap.innerHTML = ids
+          .map(
+            (id) =>
+              `<button type="button" data-bill="${Number(id)}" style="display:flex;justify-content:space-between;align-items:center;border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:var(--primary-light);font-family:inherit;font-size:13.5px;font-weight:700;color:var(--text-main);cursor:pointer"><span>🧾 Hóa đơn #${Number(id)} đã thanh toán</span><span style="color:var(--primary)">Xem lại ›</span></button>`,
+          )
+          .join("");
+        wrap.onclick = (e) => {
+          const id = Number(e.target.closest("[data-bill]")?.dataset.bill);
+          if (!id) return;
+          closeModal("tableOrderModal");
+          openPaidBillModal(id, getPaidBillDishes(id));
+        };
+        footer.prepend(wrap);
+      }
+
+      // Chi tiết hóa đơn lấy từ server
+      async function renderPaidReceipt(el, billId) {
+        if (!el || !billId) return;
+        const esc = (v) =>
+          String(v ?? "").replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+        const money = (v) => `${Number(v || 0).toLocaleString("vi-VN")}đ`;
+        el.textContent = "Đang tải hóa đơn...";
+        try {
+          const res = await fetch(`/api/payment/ereceipt/${Number(billId)}`, {
+            headers: { "ngrok-skip-browser-warning": "true" },
+          });
+          const data = await res.json();
+          if (!data.success) throw new Error(data.message);
+          const { bill, items } = data;
+          const rows = items
+            .map((i) => {
+              const away = /^\s*\[\s*mang\s*v[eề]\s*\]/i.test(
+                i.custom_notes || "",
+              );
+              return `<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0">
+                <div><div style="font-weight:700">${esc(i.name)}</div>
+                <div style="font-size:11.5px;color:var(--text-muted)">${Number(i.quantity)} × ${money(i.price)} · ${away ? "Mang về" : "Tại chỗ"}</div></div>
+                <b style="white-space:nowrap">${money(i.price * i.quantity)}</b></div>`;
+            })
+            .join("");
+          const line = (label, value) =>
+            `<div style="display:flex;justify-content:space-between;padding:2px 0;color:var(--text-muted)"><span>${label}</span><span>${value}</span></div>`;
+          const tableName = String(bill.table_number || "").replace(
+            /^bàn\s*/i,
+            "",
+          );
+          const method =
+            String(bill.payment_method).toUpperCase() === "CASH"
+              ? "Tiền mặt"
+              : "VietQR";
+          const paidDate = bill.paid_ts
+            ? new Date(Number(bill.paid_ts) * 1000)
+            : bill.paid_at
+              ? new Date(bill.paid_at)
+              : null;
+          const paidAt = paidDate
+            ? paidDate.toLocaleString("vi-VN", {
+                timeZone: "Asia/Ho_Chi_Minh",
+                hour12: false,
+              })
+            : "";
+          const logo = document.querySelector(".brand-logo")?.innerHTML || "";
+          const dash = "border-top:1.5px dashed var(--border);margin:8px 0";
+          el.innerHTML = `<div style="border:1px solid var(--border);border-radius:14px;overflow:hidden;text-align:left;font-size:13.5px;background:var(--surface);color:var(--text-main)">
+            <div style="background:var(--primary-light);padding:14px;text-align:center">
+              <div data-compact style="width:44px;height:44px;margin:0 auto;border-radius:13px;background:linear-gradient(135deg,#ea580c,#f97316);display:flex;align-items:center;justify-content:center">${logo}</div>
+              <div style="font-size:19px;font-weight:800;margin-top:6px">V<span style="color:var(--primary)">Res</span></div>
+              <div style="font-size:11.5px;color:var(--text-muted)">Hóa đơn điện tử</div>
+            </div>
+            <div style="padding:12px 14px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <b style="font-size:16px">Hóa đơn #${Number(bill.id)}</b>
+                <span style="background:#dcfce7;color:var(--success);border-radius:20px;padding:4px 10px;font-weight:700;font-size:11.5px;white-space:nowrap">Đã thanh toán</span>
+              </div>
+              <div style="font-size:12px;color:var(--text-muted);margin-top:2px">Bàn ${esc(tableName)} · ${method}${paidAt ? ` · ${paidAt}` : ""}</div>
+              <div style="${dash}"></div>
+              <div data-role="rows" style="max-height:max(110px, calc(100vh - 500px));overflow-y:auto;padding-right:4px">${rows}</div>
+              <div style="${dash}"></div>
+              ${line("Tạm tính", money(bill.subtotal || bill.final_amount))}
+              ${line("Giảm giá", `-${money(bill.discount_amount)}`)}
+              <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;font-weight:800"><span>Tổng cộng</span><span style="font-size:21px;color:var(--primary)">${money(bill.final_amount)}</span></div>
+              <div data-compact style="text-align:center;font-size:12px;color:var(--text-muted);margin-top:12px">Cảm ơn quý khách, hẹn gặp lại!</div>
+            </div>
+          </div>`;
+        } catch (err) {
+          el.textContent = "Không tải được chi tiết hóa đơn.";
+        }
       }
 
       function openPaidResetModal() {
@@ -8969,6 +9138,21 @@
         };
       }
 
+      function removeDiscontinuedFromCart() {
+        const onMenu = new Set(allMenuItems.map((m) => Number(m.id)));
+        const gone = draftCart.filter(
+          (c) => !onMenu.has(Number(c.menu_item_id)),
+        );
+        if (gone.length === 0) return;
+        draftCart = draftCart.filter((c) => onMenu.has(Number(c.menu_item_id)));
+        updateCartBarUI();
+        if (document.getElementById("cartModal").style.display === "flex") {
+          openCartModal();
+        }
+        const names = [...new Set(gone.map((c) => c.name))].join(", ");
+        showToast(`⚠️ Món ${names} đã ngưng bán nên được gỡ khỏi giỏ!`);
+      }
+
       async function loadMenu() {
         try {
           const res = await fetch("/api/menu", {
@@ -8986,6 +9170,7 @@
           }));
           allCategories = data.categories || [];
           menuLoaded = true;
+          if (res.ok && Array.isArray(data.menu)) removeDiscontinuedFromCart();
           indexReviewsByDish(publicReviewsList);
           renderSideMenuAndDishes();
         } catch (err) {
@@ -9335,7 +9520,7 @@
         const savedScrollTop = dishesBox ? dishesBox.scrollTop : 0;
         const activeEl = document.activeElement;
         const focusedId =
-          activeEl && activeEl.id && activeEl.id.startsWith("note_")
+          activeEl && activeEl.id && /^(note|qty)_/.test(activeEl.id)
             ? activeEl.id
             : "";
         const selStart =
@@ -9353,7 +9538,7 @@
           if (inp.id && inp.value) savedNotes.set(inp.id, inp.value);
         });
         container.querySelectorAll(".qty-val").forEach((sp) => {
-          if (sp.id && sp.innerText !== "1") savedQtys.set(sp.id, sp.innerText);
+          if (sp.id && sp.value !== "1") savedQtys.set(sp.id, sp.value);
         });
         if (!items || items.length === 0) {
           const emptyHint =
@@ -9439,7 +9624,7 @@
                   <input type="text" class="note-input" id="note_${item.id}" placeholder="Ghi chú (ít đá, không hành...)" ${isOut ? "disabled" : ""} />
                   <div class="qty-control">
                     <button type="button" class="btn-qty" onclick="changeQty(${item.id}, -1)" ${isOut ? "disabled" : ""}>-</button>
-                    <span class="qty-val" id="qty_${item.id}">1</span>
+                    <input type="text" class="qty-val" id="qty_${item.id}" value="1" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="Số lượng" ${isOut ? "disabled" : ""} onfocus="this.select()" onbeforeinput="blockNonDigit(event)" onpaste="blockNonDigitPaste(event)" ondrop="event.preventDefault()" oninput="this.value = this.value.replace(/\D/g, '')" onblur="normalizeQtyInput(this)" onkeydown="if (event.key === 'Enter') { event.preventDefault(); this.blur(); }">
                     <button type="button" class="btn-qty" onclick="changeQty(${item.id}, 1)" ${isOut ? "disabled" : ""}>+</button>
                   </div>
                   <button type="button" class="btn-add" onclick="addToCart(${item.id}, '${item.name.replace(/'/g, "\\'")}', ${item.price})" ${isOut ? "disabled" : ""}>
@@ -9457,7 +9642,7 @@
         });
         savedQtys.forEach((val, id) => {
           const sp = document.getElementById(id);
-          if (sp) sp.innerText = val;
+          if (sp) sp.value = val;
         });
         if (dishesBox && savedScrollTop > 0) {
           dishesBox.scrollTop = savedScrollTop;
@@ -9494,10 +9679,22 @@
 
       function changeQty(id, delta) {
         const el = document.getElementById(`qty_${id}`);
-        let current = parseInt(el.innerText, 10) || 1;
-        current += delta;
-        if (current < 1) current = 1;
-        el.innerText = current;
+        el.value = clampQty((parseInt(el.value, 10) || 1) + delta);
+      }
+
+      const MAX_ITEM_QTY = 99;
+      function clampQty(n) {
+        return Math.max(1, Math.min(MAX_ITEM_QTY, n || 1));
+      }
+      function normalizeQtyInput(input) {
+        input.value = clampQty(parseInt(input.value, 10));
+      }
+      function blockNonDigit(event) {
+        if (event.data && /\D/.test(event.data)) event.preventDefault();
+      }
+      function blockNonDigitPaste(event) {
+        if (/\D/.test(event.clipboardData.getData("text")))
+          event.preventDefault();
       }
 
       function addToCart(menuItemId, name, price) {
@@ -9509,10 +9706,9 @@
           return;
         }
 
-        const qty = parseInt(
-          document.getElementById(`qty_${menuItemId}`).innerText,
-          10,
-        );
+        const qtyInput = document.getElementById(`qty_${menuItemId}`);
+        normalizeQtyInput(qtyInput);
+        const qty = Number(qtyInput.value);
         const noteInput = document.getElementById(`note_${menuItemId}`);
         const note = noteInput.value.trim();
         const itemDiningType =
@@ -9540,7 +9736,7 @@
         }
 
         noteInput.value = "";
-        document.getElementById(`qty_${menuItemId}`).innerText = "1";
+        document.getElementById(`qty_${menuItemId}`).value = "1";
         updateCartBarUI();
         showToast(`✅ Đã thêm ${qty}x ${name} (${modeLabel})`);
       }
@@ -9624,6 +9820,67 @@
         }
       }
 
+      // Chọn hóa đơn nhận món mới. Trả về null nếu khách hủy.
+      function chooseOrderBill() {
+        const bills = (tableBills || []).filter((b) => !b.is_paid);
+        if (bills.length === 0) return Promise.resolve({ billId: null });
+        const esc = (v) =>
+          String(v ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+        const money = (v) => `${Number(v || 0).toLocaleString("vi-VN")}đ`;
+        const waiting = (b) => isBillCashRequested(b);
+        const btnStyle = `${PAID_BTN}width:100%;`;
+        const cancel = `<button type="button" data-act="cancel" style="${btnStyle}background:#e2e8f0;color:#0f172a">Hủy</button>`;
+
+        return new Promise((resolve) => {
+          const box = buildPaidPopup("orderBillModal", "");
+          const panel = box.firstElementChild;
+          let target = null;
+          const done = (value) => {
+            box.remove();
+            resolve(value);
+          };
+          const askConfirm = () => {
+            const list = draftCart
+              .map((i) => `<li>${esc(i.name)} × ${Number(i.quantity)}</li>`)
+              .join("");
+            panel.innerHTML = `<b style="font-size:17px">Hóa đơn đang chờ thu tiền mặt</b>
+              <div style="font-size:13.5px">Giỏ hàng → <b>Hóa đơn #${Number(target.id)}</b></div>
+              <ul style="text-align:left;margin:0;font-size:13.5px">${list}</ul>
+              <div style="font-size:12.5px;color:#475569">Sau khi thêm món, bạn cần báo thu tiền lại.</div>
+              <button type="button" data-act="ok" style="${btnStyle}background:#ea580c;color:#fff">Xác nhận thêm món</button>
+              ${cancel}`;
+          };
+          if (bills.length === 1) {
+            target = bills[0];
+            if (!waiting(target)) return done({ billId: null });
+            askConfirm();
+          } else {
+            panel.innerHTML =
+              `<b style="font-size:17px">Thêm món vào hóa đơn nào?</b>` +
+              bills
+                .map(
+                  (b) =>
+                    `<button type="button" data-bill="${Number(b.id)}" style="${btnStyle}background:#fff7ed;color:#0f172a;border:1px solid #fdba74">Hóa đơn #${Number(b.id)} • ${money(b.final_amount)}${waiting(b) ? " • Chờ thu tiền mặt" : ""}</button>`,
+                )
+                .join("") +
+              cancel;
+          }
+          box.onclick = (e) => {
+            const btn = e.target.closest("button");
+            if (!btn) return;
+            if (btn.dataset.act === "cancel") return done(null);
+            if (btn.dataset.act === "ok") {
+              return done({ billId: Number(target.id), confirmCash: true });
+            }
+            target = bills.find(
+              (b) => Number(b.id) === Number(btn.dataset.bill),
+            );
+            if (waiting(target)) askConfirm();
+            else done({ billId: Number(target.id) });
+          };
+        });
+      }
+
       async function submitCartToKitchen() {
         if (!hasScannedTable) {
           showToast("📷 Vui lòng quét mã QR tại bàn trước khi gọi món!");
@@ -9635,6 +9892,12 @@
         }
         const btn = document.getElementById("btnSubmitOrder");
         btn.disabled = true;
+        await restoreTableSession(); // lấy danh sách hóa đơn mới nhất
+        const billChoice = await chooseOrderBill();
+        if (!billChoice) {
+          btn.disabled = false;
+          return;
+        }
         btn.innerText = "⏳ Đang gửi đơn xuống bếp...";
 
         const formattedItems = draftCart.map((c) => {
@@ -9661,6 +9924,8 @@
             body: JSON.stringify({
               table_id: tableId,
               qr_token: qrToken,
+              bill_id: billChoice.billId,
+              confirm_cash: billChoice.confirmCash === true,
               dining_type: diningType,
               customer_name: customGuestName || "Quý khách",
               items: formattedItems,
@@ -10758,6 +11023,7 @@
 
       function openTableOrderModal() {
         renderTableOrderList();
+        renderPaidBillHistory();
         document.getElementById("tableOrderModal").style.display = "flex";
       }
 

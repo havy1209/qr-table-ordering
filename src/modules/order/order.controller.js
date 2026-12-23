@@ -41,8 +41,7 @@ router.get("/active", async (req, res) => {
     const [rows] = await pool.query(`
       SELECT o.id, o.table_id, t.table_number, o.bill_id, o.menu_item_id,
              m.name, o.quantity, o.custom_notes, o.status,
-             DATE_FORMAT(o.created_at, '%H:%i:%s') AS created_at,
-             o.cooking_started_at, o.cooking_batch
+             DATE_FORMAT(o.created_at, '%H:%i:%s') AS created_at
       FROM orders_order_items o
       JOIN menu_items m ON o.menu_item_id = m.id
       LEFT JOIN tables t ON o.table_id = t.id
@@ -50,26 +49,13 @@ router.get("/active", async (req, res) => {
       ORDER BY o.created_at ASC
     `);
 
-    // Món đang nấu từ trước khi có cột mốc giờ: bắt đầu tính từ bây giờ
-    const now = Date.now();
-    const missing = rows.filter(
-      (r) => r.status === "COOKING" && !r.cooking_started_at,
-    );
-    if (missing.length > 0) {
-      await pool.query(
-        "UPDATE orders_order_items SET cooking_started_at = ? WHERE id IN (?)",
-        [now, missing.map((r) => r.id)],
-      );
-      missing.forEach((r) => (r.cooking_started_at = now));
-    }
-
     const items = rows.map((row) => ({
       ...row,
       quantity: Number(row.quantity),
       dining_type: normalizeDiningType(null, row.custom_notes),
     }));
 
-    res.json({ success: true, items, server_now: Date.now() });
+    res.json({ success: true, items });
   } catch (error) {
     res.status(500).json({
       success: false,
@@ -84,10 +70,48 @@ async function createOrderHandler(req, res) {
   const { table_id, items, dining_type } = req.body;
 
   try {
-    const [existingBills] = await pool.query(
-      "SELECT id FROM bills_payments WHERE table_id = ? AND is_paid = FALSE ORDER BY merge_rank ASC, id ASC LIMIT 1",
-      [table_id],
-    );
+    // Kiểm tra toàn bộ giỏ trước, để không lưu dở đơn khi có món bị chặn
+    for (const item of items) {
+      const [rows] = await pool.query(
+        "SELECT name, is_available, is_archived FROM menu_items WHERE id = ?",
+        [item.menu_item_id],
+      );
+      const found = rows[0];
+      let status = 0;
+      let msg = "";
+      if (!found) {
+        status = 404;
+        msg = `Món ID ${item.menu_item_id} không tồn tại!`;
+      } else if (found.is_archived) {
+        status = 400;
+        msg = `Món "${found.name}" đã ngưng bán, vui lòng bỏ khỏi giỏ!`;
+      } else if (!found.is_available) {
+        status = 400;
+        msg = `Món "${found.name}" vừa hết hàng, vui lòng chọn món khác!`;
+      }
+      if (status) {
+        return res
+          .status(status)
+          .json({ success: false, error: msg, message: msg });
+      }
+    }
+
+    // Khách chọn hóa đơn nào thì ghi đúng hóa đơn đó; không chọn thì như cũ
+    const chosenBillId = Number(req.body.bill_id) || null;
+    const [existingBills] = chosenBillId
+      ? await pool.query(
+          "SELECT id FROM bills_payments WHERE id = ? AND table_id = ? AND is_paid = FALSE",
+          [chosenBillId, table_id],
+        )
+      : await pool.query(
+          "SELECT id FROM bills_payments WHERE table_id = ? AND is_paid = FALSE ORDER BY merge_rank ASC, id ASC LIMIT 1",
+          [table_id],
+        );
+
+    if (chosenBillId && existingBills.length === 0) {
+      const msg = `Hóa đơn #${chosenBillId} không còn mở, vui lòng gửi lại và chọn hóa đơn khác!`;
+      return res.status(409).json({ success: false, error: msg, message: msg });
+    }
 
     let billId;
     if (existingBills.length > 0) {

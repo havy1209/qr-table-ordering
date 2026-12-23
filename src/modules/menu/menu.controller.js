@@ -38,6 +38,16 @@ async function ensureMenuSchema() {
       );
     }
 
+    // Cột đánh dấu món đã chuyển vào Lưu trữ
+    const [archCols] = await pool.query(
+      "SHOW COLUMNS FROM menu_items LIKE 'is_archived'",
+    );
+    if (archCols.length === 0) {
+      await pool.query(
+        "ALTER TABLE menu_items ADD COLUMN is_archived TINYINT(1) NOT NULL DEFAULT 0",
+      );
+    }
+
     // Cột lưu thứ tự danh mục
     const [sortCols] = await pool.query(
       "SHOW COLUMNS FROM categories LIKE 'sort_order'",
@@ -103,8 +113,8 @@ router.get("/", async (req, res) => {
       .query(
         `SELECT o.menu_item_id, COALESCE(SUM(o.quantity), 0) AS sold_count
          FROM orders_order_items o
-         INNER JOIN bills_payments b ON o.bill_id = b.id
-         WHERE o.status != 'CANCELLED' AND b.is_paid = TRUE
+         LEFT JOIN bills_payments b ON o.bill_id = b.id
+         WHERE o.status != 'CANCELLED' AND (b.id IS NULL OR b.is_paid = TRUE)
          GROUP BY o.menu_item_id`,
       )
       .catch(() => [[]]);
@@ -134,7 +144,7 @@ router.get("/", async (req, res) => {
       SELECT m.*, c.name AS category_name
       FROM menu_items m
       LEFT JOIN categories c ON m.category_id = c.id
-      WHERE 1=1
+      WHERE COALESCE(m.is_archived, 0) = 0
     `;
     const params = [];
 
@@ -203,6 +213,29 @@ router.get("/", async (req, res) => {
     res.status(500).json({ success: false, message: error.message, menu: [] });
   }
 });
+
+// Danh sách món trong mục Lưu trữ
+router.get(
+  "/archived",
+  verifyJWT,
+  authorizeRoles("ADMIN"),
+  async (req, res) => {
+    try {
+      const [menu] = await pool.query(
+        `SELECT m.*, c.name AS category_name
+       FROM menu_items m
+       LEFT JOIN categories c ON m.category_id = c.id
+       WHERE m.is_archived = 1
+       ORDER BY m.id DESC`,
+      );
+      res.json({ success: true, menu });
+    } catch (error) {
+      res
+        .status(500)
+        .json({ success: false, message: error.message, menu: [] });
+    }
+  },
+);
 
 // ================= QUẢN LÝ DANH MỤC (CRUD - UC14) =================
 
@@ -445,29 +478,98 @@ router.put("/:id", verifyJWT, authorizeRoles("ADMIN"), async (req, res) => {
   }
 });
 
+// Xóa món: đã có khách đặt -> chuyển vào Lưu trữ, chưa ai đặt -> xóa hẳn
+// Cho admin biết trước món đã có khách đặt chưa (cùng điều kiện với route xóa)
+router.get(
+  "/:id/ordered",
+  verifyJWT,
+  authorizeRoles("ADMIN"),
+  async (req, res) => {
+    try {
+      const [rows] = await pool.query(
+        "SELECT id FROM orders_order_items WHERE menu_item_id = ? LIMIT 1",
+        [req.params.id],
+      );
+      const [unpaid] = await pool.query(
+        `SELECT COUNT(DISTINCT o.bill_id) AS total
+       FROM orders_order_items o
+       JOIN bills_payments b ON o.bill_id = b.id
+       WHERE o.menu_item_id = ? AND b.is_paid = FALSE`,
+        [req.params.id],
+      );
+      res.json({
+        success: true,
+        ordered: rows.length > 0,
+        unpaidBills: Number(unpaid[0].total),
+      });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  },
+);
+
 router.delete("/:id", verifyJWT, authorizeRoles("ADMIN"), async (req, res) => {
+  const { id } = req.params;
   try {
-    await pool.query("DELETE FROM menu_items WHERE id = ?", [req.params.id]);
-    getIO().emit("menu:updated", { action: "DELETE", id: req.params.id });
-    res.json({ success: true, message: "Đã xóa món ăn!" });
-  } catch (err) {
-    res.status(400).json({
-      success: false,
-      message:
-        "Không thể xóa món đã có trong lịch sử hóa đơn! Hãy tắt trạng thái 'Đang bán' thay vì xóa.",
+    const [ordered] = await pool.query(
+      "SELECT id FROM orders_order_items WHERE menu_item_id = ? LIMIT 1",
+      [id],
+    );
+    const archived = ordered.length > 0;
+    await pool.query(
+      archived
+        ? "UPDATE menu_items SET is_archived = 1, is_available = 0 WHERE id = ?"
+        : "DELETE FROM menu_items WHERE id = ?",
+      [id],
+    );
+    getIO().emit("menu:updated", { action: "DELETE", id });
+    res.json({
+      success: true,
+      archived,
+      message: archived
+        ? "Món đã có khách đặt nên được chuyển vào mục Lưu trữ!"
+        : "Đã xóa món ăn!",
     });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
   }
 });
+
+// Khôi phục món từ Lưu trữ (để ở trạng thái hết hàng cho tới khi mở bán lại)
+router.patch(
+  "/:id/restore",
+  verifyJWT,
+  authorizeRoles("ADMIN"),
+  async (req, res) => {
+    const { id } = req.params;
+    try {
+      const [result] = await pool.query(
+        "UPDATE menu_items SET is_archived = 0, is_available = 0 WHERE id = ? AND is_archived = 1",
+        [id],
+      );
+      if (result.affectedRows === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Không tìm thấy món trong mục Lưu trữ!",
+        });
+      }
+      getIO().emit("menu:updated", { action: "RESTORE", id });
+      res.json({ success: true, message: "Đã khôi phục món ăn!" });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  },
+);
 
 // Bếp báo hết hàng / mở bán lại tức thì (UC08 / REQ-04)
 router.patch("/:id/availability", async (req, res) => {
   const { id } = req.params;
   const { is_available } = req.body;
   try {
-    await pool.query("UPDATE menu_items SET is_available = ? WHERE id = ?", [
-      is_available,
-      id,
-    ]);
+    await pool.query(
+      "UPDATE menu_items SET is_available = ? WHERE id = ? AND is_archived = 0",
+      [is_available, id],
+    );
     const [rows] = await pool.query(
       "SELECT id, name, is_available FROM menu_items WHERE id = ?",
       [id],

@@ -784,6 +784,98 @@
       .bill-overlay-actions .btn {
         min-width: 180px;
       }
+      /* Xem hóa đơn: cùng kiểu với hóa đơn điện tử ở diner */
+      #billOverlayBackdrop .bill-overlay-card {
+        background: #ffffff;
+        color: #0f172a;
+        border: 0;
+        border-radius: 16px;
+        max-height: 92vh;
+        overflow-y: auto;
+      }
+      #billOverlayBackdrop .bill-overlay-card {
+        max-width: 360px;
+        padding: 20px;
+      }
+      .rc-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .rc-btn {
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 11px 8px;
+        background: #ffffff;
+        color: #0f172a;
+        font-family: inherit;
+        font-size: 13.5px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .rc-btn-close {
+        border: 0;
+        background: #f1f5f9;
+        color: #64748b;
+      }
+      .rc-x {
+        position: absolute;
+        top: 28px;
+        right: 28px;
+        width: 30px;
+        height: 30px;
+        border: 0;
+        border-radius: 50%;
+        background: #ffffff;
+        color: #64748b;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      #overlayReceipt {
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        overflow: hidden;
+        font-size: 13.5px;
+      }
+      .rc-top {
+        background: #fff7ed;
+        padding: 14px;
+        text-align: center;
+      }
+      .rc-logo {
+        width: 44px;
+        height: 44px;
+        margin: 0 auto;
+        border-radius: 13px;
+        background: linear-gradient(135deg, #ea580c, #f97316);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .rc-body {
+        padding: 12px 14px;
+      }
+      .rc-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+      }
+      .rc-muted {
+        color: #64748b;
+        font-size: 12px;
+      }
+      .rc-dash {
+        border-top: 1.5px dashed #e2e8f0;
+        margin: 8px 0;
+      }
+      .rc-items {
+        max-height: max(110px, calc(100vh - 450px));
+        overflow-y: auto;
+        padding-right: 4px;
+      }
 
       .qr-overlay-sheet {
         background: #ffffff;
@@ -1000,12 +1092,21 @@
         #printOnlySheet {
           display: block !important;
           background: #ffffff;
-          color: #111827;
-          width: 100%;
-          max-width: 80mm;
+          color: #0f172a;
+          max-width: 320px;
           margin: 0 auto;
-          font-size: 12px;
-          line-height: 1.45;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        .rc-print {
+          border: 1px solid #e2e8f0;
+          border-radius: 14px;
+          overflow: hidden;
+          font-size: 13.5px;
+        }
+        #printOnlySheet .rc-items {
+          max-height: none;
+          overflow: visible;
         }
       }
       /* ===== Nút thanh toán cố định dưới cùng ===== */
@@ -1801,49 +1902,24 @@
       <div class="bill-overlay-card">
         <button
           type="button"
-          class="bill-close-x"
+          class="rc-x"
           aria-label="Đóng hóa đơn"
           onclick="closeBillOverlay()"
         >
           ✕
         </button>
+        <div id="overlayReceipt"></div>
 
-        <div class="bill-overlay-head">
-          <div>
-            <div id="overlayBillTitle" class="bill-overlay-title">HÓA ĐƠN</div>
-            <div id="overlayBillMeta" class="bill-overlay-meta"></div>
-          </div>
-          <span class="bill-paid-tag">Đã thanh toán</span>
-        </div>
-
-        <div
-          id="overlayBillItems"
-          class="items-box"
-          style="margin-bottom: 12px"
-        ></div>
-
-        <div class="summary-box" style="margin-bottom: 0">
-          <div class="sum-row">
-            <span>Tạm tính</span>
-            <strong id="overlayBillSub">0đ</strong>
-          </div>
-          <div class="sum-row">
-            <span>Giảm giá (<span id="overlayBillVoucher">-</span>)</span>
-            <strong id="overlayBillDisc" style="color: #52be80">-0đ</strong>
-          </div>
-          <div class="sum-total">
-            <span>Tổng cộng</span>
-            <span id="overlayBillTotal">0đ</span>
-          </div>
-        </div>
-
-        <div class="bill-overlay-actions">
+        <div class="rc-actions">
+          <button type="button" class="rc-btn" onclick="printOverlayBill()">
+            🖨️ In hóa đơn
+          </button>
           <button
             type="button"
-            class="btn btn-primary"
-            onclick="printOverlayBill()"
+            class="rc-btn rc-btn-close"
+            onclick="closeBillOverlay()"
           >
-            🖨️ In hóa đơn
+            Đóng
           </button>
         </div>
       </div>
@@ -3681,6 +3757,22 @@
         return normalized;
       }
 
+      // Giờ thanh toán theo giờ Việt Nam
+      function formatPaidTime(bill) {
+        const ts = Number(bill?.paid_ts);
+        const d = ts
+          ? new Date(ts * 1000)
+          : bill?.paid_at
+            ? new Date(bill.paid_at)
+            : null;
+        return d && !Number.isNaN(d.getTime())
+          ? d.toLocaleString("vi-VN", {
+              timeZone: "Asia/Ho_Chi_Minh",
+              hour12: false,
+            })
+          : "";
+      }
+
       function openBillOverlay(receipt, fallbackBill, fallbackItems) {
         const normalized = normalizeReceiptPayload(
           receipt,
@@ -3696,38 +3788,57 @@
         const disc = Number(b.discount_amount || 0);
         const tableText = formatTableLabel(b.table_number || b.table_id);
 
-        document.getElementById("overlayBillTitle").innerText =
-          `HÓA ĐƠN #${b.id}`;
-        document.getElementById("overlayBillMeta").innerText =
-          `${tableText} • ${b.payment_method || "-"}${b.customer_email ? " • " + b.customer_email : ""}`;
-        document.getElementById("overlayBillItems").innerHTML =
+        const esc = (v) =>
+          String(v ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+        const rows =
           items.length > 0
             ? items
                 .map(
                   (i) => `
-                    <div class="item-line">
-                      <div style="min-width:0; flex:1;">
-                        <div class="item-main-row">
-                          <strong>${i.name}</strong>
-                          <span class="item-qty">x${i.quantity}</span>
-                          <span class="mode-tag ${i.diningCss}">${i.diningLabel}</span>
-                        </div>
-                        ${i.custom_notes ? `<div class="item-note-line">Ghi chú: ${i.custom_notes}</div>` : ""}
+                    <div class="rc-row" style="padding:8px 0; align-items:flex-start;">
+                      <div style="min-width:0;">
+                        <div style="font-weight:700;">${esc(i.name)}</div>
+                        <div class="rc-muted">${Number(i.quantity)} × ${fmtMoney(Number(i.price))} · ${i.diningLabel}${i.custom_notes ? ` · Ghi chú: ${esc(i.custom_notes)}` : ""}</div>
                       </div>
-                      <div class="item-price">${fmtMoney(Number(i.price) * Number(i.quantity))}</div>
-                    </div>
-                  `,
+                      <b style="white-space:nowrap;">${fmtMoney(Number(i.price) * Number(i.quantity))}</b>
+                    </div>`,
                 )
                 .join("")
-            : `<div style="color:#95a5a6; font-size:12.5px;">Không có chi tiết món lưu kèm.</div>`;
-        document.getElementById("overlayBillSub").innerText = fmtMoney(sub);
-        document.getElementById("overlayBillVoucher").innerText =
-          b.voucher_code || "-";
-        document.getElementById("overlayBillDisc").innerText =
-          `-${fmtMoney(disc)}`;
-        document.getElementById("overlayBillTotal").innerText = fmtMoney(
-          b.final_amount,
-        );
+            : `<div class="rc-muted">Không có chi tiết món lưu kèm.</div>`;
+        const method = String(b.payment_method || "").toUpperCase();
+        const meta = [
+          tableText,
+          method === "CASH" ? "Tiền mặt" : method === "VIETQR" ? "VietQR" : "-",
+          formatPaidTime(b),
+        ]
+          .filter(Boolean)
+          .map(esc)
+          .join(" · ");
+        document.getElementById("overlayReceipt").innerHTML = `
+          <div class="rc-top">
+            <div class="rc-logo">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 13a8 8 0 0 1 16 0" /><path d="M2 13h20" />
+                <circle cx="12" cy="4" r="1.3" fill="#fff" stroke="none" /><path d="M7.5 16.5L12 21l4.5-4.5" />
+              </svg>
+            </div>
+            <div style="font-size:19px; font-weight:800; margin-top:6px;">V<span style="color:#ea580c;">Res</span></div>
+            <div class="rc-muted">Hóa đơn điện tử</div>
+          </div>
+          <div class="rc-body">
+            <div class="rc-row">
+              <b style="font-size:16px;">Hóa đơn #${Number(b.id)}</b>
+              <span style="background:#dcfce7; color:#16a34a; border-radius:20px; padding:4px 10px; font-weight:700; font-size:11.5px; white-space:nowrap;">Đã thanh toán</span>
+            </div>
+            <div class="rc-muted" style="margin-top:2px;">${meta}</div>
+            <div class="rc-dash"></div>
+            <div class="rc-items">${rows}</div>
+            <div class="rc-dash"></div>
+            <div class="rc-row" style="color:#64748b;"><span>Tạm tính</span><span>${fmtMoney(sub)}</span></div>
+            <div class="rc-row" style="color:#64748b;"><span>Giảm giá${b.voucher_code ? ` (${esc(b.voucher_code)})` : ""}</span><span>-${fmtMoney(disc)}</span></div>
+            <div class="rc-row" style="margin-top:6px; font-weight:800;"><span>Tổng cộng</span><span style="font-size:21px; color:#ea580c;">${fmtMoney(b.final_amount)}</span></div>
+            <div class="rc-muted rc-thanks" style="text-align:center; margin-top:12px;">Cảm ơn quý khách, hẹn gặp lại!</div>
+          </div>`;
         document.getElementById("billOverlayBackdrop").classList.add("show");
       }
 
@@ -3743,38 +3854,8 @@
 
       function printOverlayBill() {
         if (!currentOverlayBill || !currentOverlayBill.bill) return;
-        const b = currentOverlayBill.bill;
-        const items = currentOverlayBill.items || [];
-        const sub = Number(b.subtotal || b.final_amount || 0);
-        const disc = Number(b.discount_amount || 0);
-        const tableText = formatTableLabel(b.table_number || b.table_id);
-
-        const rowsHtml =
-          items.length > 0
-            ? items
-                .map((i) => {
-                  const extras = [
-                    i.diningLabel,
-                    i.custom_notes ? `Ghi chú: ${i.custom_notes}` : "",
-                  ].filter(Boolean);
-                  return `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed #cbd5e1;"><span>${i.name} x${i.quantity}${extras.length ? ` (${extras.join(" - ")})` : ""}</span><strong>${fmtMoney(Number(i.price) * Number(i.quantity))}</strong></div>`;
-                })
-                .join("")
-            : `<div style="color:#64748b;padding:6px 0;">Không có chi tiết món lưu kèm.</div>`;
-
-        document.getElementById("printOnlySheet").innerHTML = `
-          <div style="border:1px solid #334155;border-radius:8px;padding:12px;">
-            <div style="text-align:center;font-weight:800;font-size:13px;letter-spacing:0.5px;">${STORE_NAME}</div>
-            <div style="text-align:center;font-weight:800;font-size:15px;margin-top:2px;">HÓA ĐƠN #${b.id}</div>
-            <div style="text-align:center;font-size:11.5px;color:#475569;margin-top:3px;">${tableText} • ${b.payment_method || "-"}${b.customer_email ? " • " + b.customer_email : ""}</div>
-            <hr style="border:none;border-top:1px dashed #94a3b8;margin:8px 0;"/>
-            <div>${rowsHtml}</div>
-            <hr style="border:none;border-top:1px dashed #94a3b8;margin:8px 0;"/>
-            <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Tạm tính:</span><span>${fmtMoney(sub)}</span></div>
-            <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>Giảm giá:</span><span>-${fmtMoney(disc)}</span></div>
-            <div style="display:flex;justify-content:space-between;font-weight:800;font-size:14px;border-top:1px solid #334155;padding-top:6px;"><span>Tổng cộng:</span><span>${fmtMoney(b.final_amount)}</span></div>
-          </div>
-        `;
+        document.getElementById("printOnlySheet").innerHTML =
+          `<div class="rc-print">${document.getElementById("overlayReceipt").innerHTML}</div>`;
         window.print();
       }
 

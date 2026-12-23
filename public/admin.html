@@ -3250,22 +3250,6 @@
         return true;
       }
 
-      function resetAdminLoginForm() {
-        const userEl = document.getElementById("loginUsername");
-        const pwEl = document.getElementById("loginPassword");
-        const btn = document.getElementById("toggleAdminPwBtn");
-        const iconShow = document.getElementById("adminEyeShow");
-        const iconHide = document.getElementById("adminEyeHide");
-        if (userEl) userEl.value = "";
-        if (pwEl) {
-          pwEl.value = "";
-          pwEl.type = "password";
-        }
-        if (btn) btn.setAttribute("aria-label", "Hiện mật khẩu");
-        if (iconShow) iconShow.style.display = "block";
-        if (iconHide) iconHide.style.display = "none";
-      }
-
       function handleSessionExpired(
         message = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
       ) {
@@ -3288,7 +3272,8 @@
           history.replaceState(null, "", "#login");
         }
 
-        resetAdminLoginForm();
+        const pwEl = document.getElementById("loginPassword");
+        if (pwEl) pwEl.value = "";
 
         const errEl = document.getElementById("loginError");
         if (errEl) {
@@ -3554,7 +3539,8 @@
         localStorage.removeItem("vres_admin_sso_v1");
         localStorage.removeItem(ADMIN_EXPIRES_KEY);
 
-        resetAdminLoginForm();
+        const pwEl = document.getElementById("loginPassword");
+        if (pwEl) pwEl.value = "";
 
         const errEl = document.getElementById("loginError");
         if (errEl) {
@@ -4369,9 +4355,27 @@
       }
 
       async function deleteMenuItem(id) {
+        let ordered;
+        let unpaidBills = 0;
+        try {
+          const check = await apiFetch("/api/menu/" + id + "/ordered");
+          if (typeof check.ordered !== "boolean") {
+            throw new Error(check.message || "Không kiểm tra được món ăn!");
+          }
+          ordered = check.ordered;
+          unpaidBills = Number(check.unpaidBills) || 0;
+        } catch (err) {
+          showAdminNotify(err.message, "error");
+          return;
+        }
+        const note = unpaidBills
+          ? `Món này đang có trong ${unpaidBills} hóa đơn chưa thanh toán. Khách đã gọi vẫn được phục vụ và tính tiền, khách khác sẽ không gọi thêm được. Món sẽ được chuyển vào mục Lưu trữ.`
+          : ordered
+            ? "(Món này đã có khách đặt sẽ được chuyển vào mục Lưu trữ để giữ nguyên hóa đơn và doanh thu.)"
+            : "Món chưa có khách đặt nên sẽ bị xóa vĩnh viễn và không thể khôi phục.";
         if (
           !(await showAdminConfirm(
-            "Bạn chắc chắn muốn xóa món ăn này khỏi thực đơn? (Món đã có khách đặt sẽ được chuyển vào mục Lưu trữ để giữ nguyên hóa đơn và doanh thu.)",
+            `Bạn chắc chắn muốn xóa món ăn này khỏi thực đơn? ${note}`,
             "Xác nhận xóa món",
           ))
         )
@@ -4494,7 +4498,6 @@
       function syncTableStatus(t) {
         if (!t || t.status === "EMPTY") return "EMPTY";
         if (t.chat_active) return "OCCUPIED"; // đã chat, chưa gọi món
-        if (t.paid_hold) return "OCCUPIED"; // đã trả hết, chờ reset
         const unpaid = (t.bills || []).filter((b) => !b.is_paid);
         if (Array.isArray(t.bills) && unpaid.length === 0) return "EMPTY";
         const waiting = unpaid.some(

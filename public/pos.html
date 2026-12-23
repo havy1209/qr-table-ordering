@@ -319,6 +319,25 @@
         justify-content: center;
       }
 
+      @media (min-width: 1440px) {
+        .toolbar {
+          padding: 12px 18px;
+        }
+        .toolbar-selects select {
+          max-width: 320px;
+        }
+        .toolbar-actions-col {
+          flex-direction: row;
+          width: auto;
+          gap: 10px;
+        }
+        .toolbar-actions-col button {
+          width: 132px;
+          height: 44px;
+          border-radius: 12px;
+        }
+      }
+
       .zone-tabs {
         display: flex;
         gap: 10px;
@@ -2040,7 +2059,6 @@
       function syncTableStatus(t) {
         if (!t || t.status === "EMPTY") return "EMPTY";
         if (t.chat_active) return "OCCUPIED"; // đã chat, chưa gọi món
-        if (t.paid_hold) return "OCCUPIED"; // đã trả hết, chờ reset
         const unpaid = (t.bills || []).filter((b) => !b.is_paid);
         if (Array.isArray(t.bills) && unpaid.length === 0) return "EMPTY";
         const waiting = unpaid.some(
@@ -3386,78 +3404,46 @@
           return;
         }
 
-        const doMergeBills = async () => {
+        try {
+          const res = await fetch("/api/table/merge-bills", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "ngrok-skip-browser-warning": "true",
+            },
+            body: JSON.stringify({
+              table_id: selectedTableId,
+              bill_ids: checkedBills,
+            }),
+          });
+          if (res.status === 401) {
+            handlePosSessionExpired();
+            return;
+          }
+          let data = null;
           try {
-            const res = await fetch("/api/table/merge-bills", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "ngrok-skip-browser-warning": "true",
-              },
-              body: JSON.stringify({
-                table_id: selectedTableId,
-                bill_ids: checkedBills,
-              }),
-            });
-            if (res.status === 401) {
-              handlePosSessionExpired();
-              return;
-            }
-            let data = null;
-            try {
-              data = await res.json();
-            } catch (_) {
-              data = null;
-            }
-            if (!res.ok) {
-              showPosToast(
-                (data && data.message) ||
-                  `Gộp hóa đơn thất bại (HTTP ${res.status}).`,
-                "error",
-              );
-              return;
-            }
+            data = await res.json();
+          } catch (_) {
+            data = null;
+          }
+          if (!res.ok) {
             showPosToast(
-              (data && data.message) || "Đã gộp hóa đơn thành công!",
-              "success",
-            );
-            await loadTables();
-          } catch (err) {
-            showPosToast(
-              `Lỗi kết nối máy chủ khi gộp hóa đơn: ${err && err.message ? err.message : "Vui lòng kiểm tra server."}`,
+              (data && data.message) ||
+                `Gộp hóa đơn thất bại (HTTP ${res.status}).`,
               "error",
             );
+            return;
           }
-        };
-
-        const table = tablesData.find(
-          (t) => String(t.id) === String(selectedTableId),
-        );
-        const chosen = (table?.bills || []).filter((b) =>
-          checkedBills.map(Number).includes(Number(b.id)),
-        );
-        if (!chosen.some((b) => syncIsWaitingBilling(b))) {
-          await doMergeBills();
-          return;
-        }
-        const [target, ...sources] = chosen;
-        const lines = sources.flatMap((b) =>
-          (b.items || []).map(
-            (i) => `• ${i.name} x${i.quantity}: HĐ #${b.id} → HĐ #${target.id}`,
-          ),
-        );
-        openPosConfirmModal({
-          title: "Xác nhận chuyển món (có hóa đơn chờ thu tiền mặt)",
-          srcLabel: sources.map((b) => `HĐ #${b.id}`).join(", "),
-          tgtLabel: `HĐ #${target.id}`,
-          desc: lines.join("\n"),
-          onConfirm: doMergeBills,
-        });
-        const descEl = document.getElementById("posModalDesc");
-        if (descEl) {
-          descEl.style.whiteSpace = "pre-line";
-          descEl.style.maxHeight = "40vh";
-          descEl.style.overflowY = "auto";
+          showPosToast(
+            (data && data.message) || "Đã gộp hóa đơn thành công!",
+            "success",
+          );
+          await loadTables();
+        } catch (err) {
+          showPosToast(
+            `Lỗi kết nối máy chủ khi gộp hóa đơn: ${err && err.message ? err.message : "Vui lòng kiểm tra server."}`,
+            "error",
+          );
         }
       }
 

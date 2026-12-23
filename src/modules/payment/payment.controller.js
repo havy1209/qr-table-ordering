@@ -650,7 +650,8 @@ router.get("/ereceipt/history", async (req, res) => {
         ? Math.min(Math.floor(requestedLimit), 1000)
         : 500;
     const [rows] = await pool.query(
-      `SELECT b.*, t.table_number, v.code AS voucher_code
+      `SELECT b.*, t.table_number, v.code AS voucher_code,
+              UNIX_TIMESTAMP(COALESCE(b.paid_at, b.created_at)) AS paid_ts
        FROM bills_payments b
        LEFT JOIN tables t ON b.table_id = t.id
        LEFT JOIN vouchers v ON b.voucher_id = v.id
@@ -677,7 +678,8 @@ router.get("/ereceipt/:billId", async (req, res) => {
 
   try {
     const [bills] = await pool.query(
-      `SELECT b.*, t.table_number, v.code AS voucher_code
+      `SELECT b.*, t.table_number, v.code AS voucher_code,
+              UNIX_TIMESTAMP(COALESCE(b.paid_at, b.created_at)) AS paid_ts
        FROM bills_payments b
        LEFT JOIN tables t ON b.table_id = t.id
        LEFT JOIN vouchers v ON b.voucher_id = v.id
@@ -693,7 +695,7 @@ router.get("/ereceipt/:billId", async (req, res) => {
     }
 
     const [items] = await pool.query(
-      `SELECT oi.id, oi.quantity, m.name, m.price
+      `SELECT oi.id, oi.quantity, oi.custom_notes, m.name, m.price
        FROM orders_order_items oi
        JOIN menu_items m ON oi.menu_item_id = m.id
        WHERE oi.bill_id = ?
@@ -721,7 +723,8 @@ router.post("/ereceipt/resend", async (req, res) => {
 
   try {
     const [bills] = await pool.query(
-      `SELECT b.*, t.table_number, v.code AS voucher_code
+      `SELECT b.*, t.table_number, v.code AS voucher_code,
+              UNIX_TIMESTAMP(COALESCE(b.paid_at, b.created_at)) AS paid_ts
        FROM bills_payments b
        LEFT JOIN tables t ON b.table_id = t.id
        LEFT JOIN vouchers v ON b.voucher_id = v.id
