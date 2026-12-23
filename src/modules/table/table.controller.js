@@ -1,7 +1,12 @@
 const express = require("express");
 const router = express.Router();
 const pool = require("../../config/database");
-const { getIO, leaveDiner, isChatActive } = require("../../config/socket");
+const {
+  getIO,
+  leaveDiner,
+  isChatActive,
+  resetPaidTable,
+} = require("../../config/socket");
 const crypto = require("crypto");
 const {
   ensureSnapshotColumn,
@@ -73,7 +78,11 @@ router.get("/", async (req, res) => {
       const chatActive = isChatActive(t.id, tableBills.length > 0);
       return {
         ...t,
-        status: chatActive ? "OCCUPIED" : displayStatus,
+        status:
+          chatActive || (t.paid_hold_at && tableBills.length === 0)
+            ? "OCCUPIED"
+            : displayStatus,
+        paid_hold: Boolean(t.paid_hold_at) && tableBills.length === 0,
         chat_active: chatActive,
         bills: tableBills,
         totalAmount,
@@ -89,8 +98,39 @@ router.get("/", async (req, res) => {
 // Diner báo khách thoát / F5 (navigator.sendBeacon)
 router.post("/chat-leave", async (req, res) => {
   try {
-    await leaveDiner(String(req.query.sid || ""));
+    await leaveDiner(String(req.query.sid || ""), true);
     res.status(204).end();
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// Khách xác nhận làm mới bàn sau khi đã thanh toán hết
+router.post("/:id/reset-session", async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      "SELECT id, qr_token FROM tables WHERE id = ? LIMIT 1",
+      [req.params.id],
+    );
+    const table = rows[0];
+    if (!table) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy bàn!" });
+    }
+    const token = req.headers["x-table-token"] || req.body?.qr_token || "";
+    if (table.qr_token && token !== table.qr_token) {
+      return res
+        .status(403)
+        .json({ success: false, message: "Mã QR không hợp lệ!" });
+    }
+    if (!(await resetPaidTable(table.id))) {
+      return res.status(409).json({
+        success: false,
+        message: "Bàn còn hóa đơn chưa thanh toán hoặc đã được làm mới!",
+      });
+    }
+    res.json({ success: true });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -616,7 +656,7 @@ router.post("/split-bill", async (req, res) => {
           "UPDATE orders_order_items SET quantity = quantity - ? WHERE id = ?",
           [qtyToMove, dbItem.id],
         );
-        await conn.query(
+        const [copy] = await conn.query(
           `
           INSERT INTO orders_order_items (table_id, bill_id, menu_item_id, quantity, custom_notes, status)
           VALUES (?, ?, ?, ?, ?, ?)
@@ -629,6 +669,15 @@ router.post("/split-bill", async (req, res) => {
             dbItem.custom_notes || "",
             dbItem.status,
           ],
+        );
+        await conn.query(
+          `UPDATE orders_order_items n
+           JOIN orders_order_items o ON o.id = ?
+           SET n.cooking_started_at = o.cooking_started_at,
+               n.cooking_batch = o.cooking_batch,
+               n.cooked_at = o.cooked_at
+           WHERE n.id = ?`,
+          [dbItem.id, copy.insertId],
         );
       }
     }
@@ -693,6 +742,15 @@ router.post("/merge-bills", async (req, res) => {
       "SELECT * FROM bills_payments WHERE table_id = ? AND id IN (?) AND (is_paid = FALSE OR is_paid = 0) ORDER BY merge_rank ASC, id ASC",
       [table_id, uniqueIds],
     );
+
+    if (bills.length !== uniqueIds.length) {
+      await conn.rollback();
+      return res.status(409).json({
+        success: false,
+        message:
+          "Có hóa đơn đã thanh toán hoặc không còn tồn tại, không thể chuyển món!",
+      });
+    }
 
     if (bills.length < 2) {
       await conn.rollback();

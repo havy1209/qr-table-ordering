@@ -22,6 +22,72 @@ async function ensureChatTable() {
   }
 }
 
+// Tự thêm cột mới nếu DB chưa có (mã 1060 = cột đã tồn tại)
+async function ensureSchema() {
+  for (const sql of [
+    "ALTER TABLE orders_order_items ADD COLUMN cooking_started_at BIGINT NULL",
+    "ALTER TABLE orders_order_items ADD COLUMN cooking_batch VARCHAR(80) NULL",
+    "ALTER TABLE orders_order_items ADD COLUMN cooked_at BIGINT NULL",
+    "ALTER TABLE tables ADD COLUMN paid_hold_at DATETIME NULL",
+  ]) {
+    try {
+      await pool.query(sql);
+    } catch (err) {
+      if (err.errno !== 1060) console.warn("Không thêm được cột:", err.message);
+    }
+  }
+}
+
+// Bàn đã trả hết bill: chờ bao lâu sau khi khách rời trang thì trả về Trống
+const HOLD_CLOSE_MS = 15 * 1000; // đóng tab (F5 kịp kết nối lại)
+const HOLD_LOST_MS = 4 * 60 * 1000; // mất mạng: 1 phút chờ sẵn + 4 phút = 5 phút
+const holdTimers = new Map();
+
+function cancelHoldReset(tableId) {
+  clearTimeout(holdTimers.get(tableId));
+  holdTimers.delete(tableId);
+}
+
+function scheduleHoldReset(tableId, delay) {
+  cancelHoldReset(tableId);
+  const timer = setTimeout(() => {
+    holdTimers.delete(tableId);
+    if ([...dinerSockets.values()].some((d) => d.tableId === tableId)) return;
+    resetPaidTable(tableId).catch((err) =>
+      console.error("Lỗi trả bàn:", err.message),
+    );
+  }, delay);
+  timer.unref();
+  holdTimers.set(tableId, timer);
+}
+
+// Chỉ reset khi DB xác nhận: bàn đang giữ sau thanh toán và không còn bill chưa trả
+async function resetPaidTable(tableId) {
+  const [result] = await pool.query(
+    `UPDATE tables SET status = 'EMPTY', paid_hold_at = NULL
+     WHERE id = ? AND paid_hold_at IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM bills_payments b
+                       WHERE b.table_id = ? AND b.is_paid = FALSE)`,
+    [tableId, tableId],
+  );
+  if (!result.affectedRows) return false;
+  cancelHoldReset(String(tableId));
+  chatTables.delete(String(tableId));
+  try {
+    await pool.query("DELETE FROM chat_messages WHERE table_id = ?", [
+      String(tableId),
+    ]);
+  } catch (e) {
+    console.error("Lỗi xóa chat:", e.message);
+  }
+  const data = { action: "SESSION_RESET", table_id: tableId, status: "EMPTY" };
+  io.to("pos_cashier")
+    .to("admin_room")
+    .to(`table_${tableId}`)
+    .emit("table:updated", data);
+  return true;
+}
+
 let io = null;
 
 // Bàn mới chỉ chat, chưa gọi món: table_id -> id tin nhắn đầu tiên của lượt khách
@@ -56,7 +122,7 @@ function startLeaveTimer(socketId) {
 }
 
 // Khách thoát / F5: trả bàn về trống nếu chưa gọi món và không còn ai mở trang
-async function leaveDiner(socketId) {
+async function leaveDiner(socketId, closedTab = false) {
   const diner = dinerSockets.get(socketId);
   if (!diner) return;
   clearTimeout(diner.timer);
@@ -65,7 +131,9 @@ async function leaveDiner(socketId) {
   const { tableId } = diner;
   const stillHere = () =>
     [...dinerSockets.values()].some((d) => d.tableId === tableId);
-  if (!chatTables.has(tableId) || stillHere()) return;
+  if (stillHere()) return;
+  scheduleHoldReset(tableId, closedTab ? HOLD_CLOSE_MS : HOLD_LOST_MS);
+  if (!chatTables.has(tableId)) return;
 
   const ordered = await hasUnpaidBill(tableId);
   if (!chatTables.has(tableId) || stillHere()) return;
@@ -94,6 +162,7 @@ function isChatActive(tableId, hasBills) {
 
 function initSocket(server) {
   ensureChatTable();
+  ensureSchema();
   io = new Server(server, {
     cors: {
       origin: "*",
@@ -109,48 +178,70 @@ function initSocket(server) {
     });
 
     // Bếp cập nhật trạng thái món -> lưu vào MySQL & sync ngược lại khách (UC07 -> UC03)
-    socket.on("kds:update_status", async ({ order_id, table_id, status }) => {
-      try {
-        // 1. Cập nhật trạng thái món trong MySQL
-        await pool.query(
-          "UPDATE orders_order_items SET status = ? WHERE id = ?",
-          [status, order_id],
-        );
+    socket.on(
+      "kds:update_status",
+      async ({ order_id, table_id, status, cooking_batch }) => {
+        try {
+          // 1. Cập nhật trạng thái món trong MySQL
+          await pool.query(
+            "UPDATE orders_order_items SET status = ? WHERE id = ?",
+            [status, order_id],
+          );
 
-        // 2. Lấy tên món ăn để gửi thông báo hiển thị trên màn hình khách
-        const [rows] = await pool.query(
-          `SELECT m.name FROM orders_order_items o 
+          // Mốc thời gian nấu lấy theo giờ server
+          if (status === "COOKING") {
+            await pool.query(
+              `UPDATE orders_order_items
+             SET cooking_started_at = COALESCE(cooking_started_at, ?),
+                 cooking_batch = COALESCE(cooking_batch, ?)
+             WHERE id = ?`,
+              [Date.now(), cooking_batch || null, order_id],
+            );
+          } else if (status === "READY") {
+            await pool.query(
+              "UPDATE orders_order_items SET cooked_at = ? WHERE id = ?",
+              [Date.now(), order_id],
+            );
+          }
+          // Đồng bộ các màn hình bếp khác
+          socket.to("kitchen_room").emit("kds:table_changed", { table_id });
+
+          // 2. Lấy tên món ăn để gửi thông báo hiển thị trên màn hình khách
+          const [rows] = await pool.query(
+            `SELECT m.name FROM orders_order_items o 
                      JOIN menu_items m ON o.menu_item_id = m.id 
                      WHERE o.id = ?`,
-          [order_id],
-        );
+            [order_id],
+          );
 
-        const itemName = rows.length > 0 ? rows[0].name : "Món ăn";
-        console.log(
-          `[Socket] Order ${order_id} (${itemName}) changed to ${status}`,
-        );
+          const itemName = rows.length > 0 ? rows[0].name : "Món ăn";
+          console.log(
+            `[Socket] Order ${order_id} (${itemName}) changed to ${status}`,
+          );
 
-        // 3. Bắn thông báo real-time về đúng bàn của khách & Admin
-        io.to(`table_${table_id}`).emit("order:status_updated", {
-          order_id,
-          name: itemName,
-          status,
-        });
-        io.to("admin_room").emit("order:status_updated", {
-          order_id,
-          table_id,
-          name: itemName,
-          status,
-        });
-      } catch (err) {
-        console.error("❌ Lỗi cập nhật trạng thái KDS:", err.message);
-      }
-    });
+          // 3. Bắn thông báo real-time về đúng bàn của khách & Admin
+          io.to(`table_${table_id}`).emit("order:status_updated", {
+            order_id,
+            name: itemName,
+            status,
+          });
+          io.to("admin_room").emit("order:status_updated", {
+            order_id,
+            table_id,
+            name: itemName,
+            status,
+          });
+        } catch (err) {
+          console.error("❌ Lỗi cập nhật trạng thái KDS:", err.message);
+        }
+      },
+    );
 
     // Trang diner báo đang mở bàn nào (không đổi trạng thái bàn)
     socket.on("diner:join", (data) => {
       if (!data?.table_id) return;
       clearTimeout(dinerSockets.get(socket.id)?.timer);
+      cancelHoldReset(String(data.table_id));
       dinerSockets.set(socket.id, { tableId: String(data.table_id) });
     });
 
@@ -253,4 +344,10 @@ function getIO() {
   return io;
 }
 
-module.exports = { initSocket, getIO, leaveDiner, isChatActive };
+module.exports = {
+  initSocket,
+  getIO,
+  leaveDiner,
+  isChatActive,
+  resetPaidTable,
+};

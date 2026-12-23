@@ -957,7 +957,7 @@
     </div>
 
     <script>
-      const KDS_SESSION_KEY = "vres_kds_session_v1";
+      const KDS_SESSION_KEY = "kds_token";
       const ADMIN_SSO_KEY = "vres_admin_sso_v1";
       const KDS_LOGGED_OUT_KEY = "vres_kds_manual_logout_v1";
       const KDS_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
@@ -1778,13 +1778,8 @@
         const sharedBatchId = `batch_${nowMs}_${Math.random().toString(36).slice(2, 7)}`;
 
         orderIds.forEach((orderId, idx) => {
-          socket.emit("kds:update_status", {
-            order_id: orderId,
-            table_id: tableId,
-            status,
-          });
-
           const existing = activeItemsMap.get(orderId);
+          let cookingBatch = null;
 
           if (status === "COOKING") {
             const alreadyCookingOtherPart = existing
@@ -1794,6 +1789,7 @@
             const itemBatchId = alreadyCookingOtherPart
               ? `late_${nowMs}_${orderId}_${idx}`
               : sharedBatchId;
+            cookingBatch = itemBatchId;
 
             cookingStartTimes.set(`order_${orderId}`, nowMs);
             cookingBatches.set(`order_${orderId}`, itemBatchId);
@@ -1801,6 +1797,13 @@
             cookingStartTimes.delete(`order_${orderId}`);
             cookingBatches.delete(`order_${orderId}`);
           }
+
+          socket.emit("kds:update_status", {
+            order_id: orderId,
+            table_id: tableId,
+            status,
+            cooking_batch: cookingBatch,
+          });
 
           if (existing) {
             if (status === "READY") {
@@ -1848,6 +1851,20 @@
               dining_type: resolveDiningType(item),
             });
           });
+          // Mốc giờ nấu lấy từ server, bù lệch đồng hồ giữa các máy
+          const offset = Number(data.server_now || Date.now()) - Date.now();
+          (data.items || []).forEach((item) => {
+            if (item.status !== "COOKING" || !item.cooking_started_at) return;
+            cookingStartTimes.set(
+              `order_${item.id}`,
+              Number(item.cooking_started_at) - offset,
+            );
+            if (item.cooking_batch) {
+              cookingBatches.set(`order_${item.id}`, item.cooking_batch);
+            }
+          });
+          saveCookingStartMap();
+          saveCookingBatchMap();
           cleanupStaleCookingTimers();
           renderAllTickets();
         } catch (err) {

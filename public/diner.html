@@ -5199,8 +5199,15 @@
             −
           </button>
           <input
-            type="number"
+            type="text"
             id="cancelQtyInput"
+            inputmode="numeric"
+            autocomplete="off"
+            onbeforeinput="
+              if (event.data && /\D/.test(event.data)) event.preventDefault();
+            "
+            oninput="this.value = this.value.replace(/\D/g, '')"
+            onblur="normalizeCancelQtyInput()"
             class="cancel-qty-input"
             min="1"
             max="99"
@@ -5208,6 +5215,7 @@
             onkeydown="
               if (event.key === 'Enter') {
                 event.preventDefault();
+                normalizeCancelQtyInput();
                 confirmCancelQtyBox();
               }
               if (event.key === 'Escape') {
@@ -8121,10 +8129,13 @@
         loadMenu();
         restoreTableSession();
         startDinerAutoSync();
+        dinerPaidHold = Boolean(matched.paid_hold);
+        if (dinerPaidHold) openPaidResetModal();
       }
 
       // Báo server khách đang mở trang của bàn này
       let dinerSocketId = "";
+      let dinerPaidHold = false; // đã trả hết bill, bàn chưa reset
       function notifyDinerJoin() {
         if (socket.id) dinerSocketId = socket.id;
         if (!hasScannedTable || !tableId) return;
@@ -8140,7 +8151,8 @@
             `/api/table/chat-leave?sid=${encodeURIComponent(dinerSocketId)}`,
           );
         }
-        if (placedOrders.length === 0) clearDinerChatStorage();
+        if (placedOrders.length === 0 && !dinerPaidHold)
+          clearDinerChatStorage();
       }
 
       // Thoát / đóng tab / F5
@@ -8157,7 +8169,8 @@
         if (
           awaySince &&
           Date.now() - awaySince > 60000 &&
-          placedOrders.length === 0
+          placedOrders.length === 0 &&
+          !dinerPaidHold
         ) {
           clearDinerChatStorage();
         }
@@ -8299,6 +8312,7 @@
             } catch (e) {}
           }
 
+          dinerPaidHold = Boolean(data.paid_hold);
           const hasOtherUnpaidBills =
             targetBillId != null &&
             tableBills.some((b) => String(b.id) !== String(targetBillId));
@@ -8320,7 +8334,7 @@
             );
             restoreTableSession();
             if (itemsForReview.length > 0) {
-              openCheckoutDishReviewModal(targetBillId, itemsForReview);
+              openPaidBillModal(targetBillId, itemsForReview);
             }
           } else {
             resetSessionAfterPayment(
@@ -8417,6 +8431,17 @@
           return;
         }
         if (String(data.table_id) === String(tableId)) {
+          if (data.action === "SESSION_RESET") {
+            dinerPaidHold = false;
+            closeModal("paidBillModal");
+            closeModal("paidResetModal");
+            try {
+              localStorage.removeItem(`vres_cash_requested_bills_t_${tableId}`);
+            } catch (e) {}
+            resetSessionReviewStateForNewCustomerSession(qrToken);
+            resetSessionAfterPayment("Bàn đã được làm mới!");
+            return;
+          }
           if (data.status === "EMPTY") {
             try {
               localStorage.removeItem(`vres_cash_requested_bills_t_${tableId}`);
@@ -8611,7 +8636,7 @@
         setDiningType("DINE_IN");
         document.getElementById("dinerVoucherInput").value = "";
         setDinerVoucherStatus("", "");
-        clearDinerChatStorage();
+        if (!dinerPaidHold) clearDinerChatStorage();
         updateTableOrderUI();
         renderTableOrderList();
         renderPaymentOrderList();
@@ -8619,7 +8644,7 @@
         if (menuLoaded) loadMenu(); // Tải lại lượt bán mới từ server
         showToast("🎉 " + (msg || "Thanh toán thành công!"));
         if (itemsForReview && itemsForReview.length > 0) {
-          openCheckoutDishReviewModal(paidBillId, itemsForReview);
+          openPaidBillModal(paidBillId, itemsForReview);
         }
       }
 
@@ -8755,6 +8780,108 @@
         liveAlertTimer = setTimeout(() => {
           dismissToast(true);
         }, 2500);
+      }
+
+      // Popup tạo bằng JS để không đụng giao diện sẵn có
+      function buildPaidPopup(id, html) {
+        document.getElementById(id)?.remove();
+        const wrap = document.createElement("div");
+        wrap.id = id;
+        wrap.style.cssText =
+          "position:fixed;inset:0;z-index:99990;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,23,42,.6)";
+        wrap.innerHTML = `<div style="width:100%;max-width:360px;background:#fff;color:#0f172a;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:10px;text-align:center">${html}</div>`;
+        document.body.appendChild(wrap);
+        return wrap;
+      }
+
+      const PAID_BTN =
+        "border:0;border-radius:10px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;";
+
+      function openPaidBillModal(billId, items) {
+        const box = buildPaidPopup(
+          "paidBillModal",
+          `<b style="font-size:17px">✅ Thanh toán thành công${billId ? ` - Hóa đơn #${Number(billId)}` : ""}</b>
+           <button type="button" data-act="review" style="${PAID_BTN}background:#ea580c;color:#fff">Đánh giá bữa ăn</button>
+           <button type="button" data-act="email" style="${PAID_BTN}background:#0f172a;color:#fff">Gửi E-Receipt</button>
+           <div data-role="emailBox" style="display:none;gap:8px">
+             <input type="email" placeholder="Email của bạn" style="flex:1;min-width:0;border:1px solid #cbd5e1;border-radius:8px;padding:10px;font-size:16px" />
+             <button type="button" data-act="send" style="${PAID_BTN}background:#16a34a;color:#fff">Gửi</button>
+           </div>
+           <div data-role="msg" style="font-size:12.5px;color:#475569"></div>
+           <button type="button" data-act="close" style="${PAID_BTN}background:#e2e8f0;color:#0f172a">Đóng</button>`,
+        );
+        const emailBox = box.querySelector('[data-role="emailBox"]');
+        const msg = box.querySelector('[data-role="msg"]');
+        box.onclick = async (e) => {
+          const act = e.target.dataset.act;
+          if (act === "close") box.remove();
+          if (act === "review") {
+            box.remove();
+            openCheckoutDishReviewModal(billId, items);
+          }
+          if (act === "email") {
+            emailBox.style.display = "flex";
+            emailBox.querySelector("input").focus();
+          }
+          if (act === "send") {
+            const email = emailBox.querySelector("input").value.trim();
+            if (!billId || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              msg.textContent = billId
+                ? "Vui lòng nhập email hợp lệ."
+                : "Không xác định được mã hóa đơn.";
+              return;
+            }
+            e.target.disabled = true;
+            try {
+              const res = await fetch("/api/payment/ereceipt/resend", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "ngrok-skip-browser-warning": "true",
+                },
+                body: JSON.stringify({ bill_id: billId, email }),
+              });
+              const data = await res.json();
+              msg.textContent = data.message || "Không gửi được E-Receipt.";
+            } catch (err) {
+              msg.textContent = "Lỗi kết nối, vui lòng thử lại.";
+            }
+            e.target.disabled = false;
+          }
+        };
+      }
+
+      function openPaidResetModal() {
+        const box = buildPaidPopup(
+          "paidResetModal",
+          `<b style="font-size:17px">Bàn đã thanh toán xong</b>
+           <div style="font-size:13.5px;color:#475569">Bạn có muốn làm mới thành bàn trống không?</div>
+           <button type="button" data-act="ok" style="${PAID_BTN}background:#ea580c;color:#fff">Xác nhận làm mới</button>
+           <button type="button" data-act="cancel" style="${PAID_BTN}background:#e2e8f0;color:#0f172a">Hủy</button>`,
+        );
+        box.onclick = async (e) => {
+          const act = e.target.dataset.act;
+          if (act === "cancel") box.remove();
+          if (act !== "ok") return;
+          box.remove();
+          try {
+            const res = await fetch(
+              `/api/table/${encodeURIComponent(tableId)}/reset-session`,
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "ngrok-skip-browser-warning": "true",
+                  "x-table-token": qrToken || "",
+                },
+              },
+            );
+            const data = await res.json();
+            if (!data.success) showToast(`⚠️ ${data.message}`);
+          } catch (err) {
+            showToast("❌ Lỗi kết nối, vui lòng thử lại!");
+          }
+        };
       }
 
       function closeModal(id) {
@@ -9914,6 +10041,13 @@
         });
       }
 
+      function normalizeCancelQtyInput() {
+        const inputEl = document.getElementById("cancelQtyInput");
+        if (!inputEl) return;
+        const n = parseInt(inputEl.value, 10) || 1;
+        inputEl.value = String(Math.max(1, Math.min(pendingCancelMaxQty, n)));
+      }
+
       function stepCancelQtyInput(delta) {
         const inputEl = document.getElementById("cancelQtyInput");
         if (!inputEl) return;
@@ -11050,7 +11184,7 @@
               "Thanh toán hoàn tất",
               3500,
             );
-            openCheckoutDishReviewModal(paidBillId, itemsSnapshot);
+            openPaidBillModal(paidBillId, itemsSnapshot);
           } else {
             resetSessionAfterPayment(
               confirmedData.message || "Thanh toán chuyển khoản thành công!",

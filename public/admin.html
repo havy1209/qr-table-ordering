@@ -4494,6 +4494,7 @@
       function syncTableStatus(t) {
         if (!t || t.status === "EMPTY") return "EMPTY";
         if (t.chat_active) return "OCCUPIED"; // đã chat, chưa gọi món
+        if (t.paid_hold) return "OCCUPIED"; // đã trả hết, chờ reset
         const unpaid = (t.bills || []).filter((b) => !b.is_paid);
         if (Array.isArray(t.bills) && unpaid.length === 0) return "EMPTY";
         const waiting = unpaid.some(

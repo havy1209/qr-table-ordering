@@ -41,7 +41,8 @@ router.get("/active", async (req, res) => {
     const [rows] = await pool.query(`
       SELECT o.id, o.table_id, t.table_number, o.bill_id, o.menu_item_id,
              m.name, o.quantity, o.custom_notes, o.status,
-             DATE_FORMAT(o.created_at, '%H:%i:%s') AS created_at
+             DATE_FORMAT(o.created_at, '%H:%i:%s') AS created_at,
+             o.cooking_started_at, o.cooking_batch
       FROM orders_order_items o
       JOIN menu_items m ON o.menu_item_id = m.id
       LEFT JOIN tables t ON o.table_id = t.id
@@ -49,13 +50,26 @@ router.get("/active", async (req, res) => {
       ORDER BY o.created_at ASC
     `);
 
+    // Món đang nấu từ trước khi có cột mốc giờ: bắt đầu tính từ bây giờ
+    const now = Date.now();
+    const missing = rows.filter(
+      (r) => r.status === "COOKING" && !r.cooking_started_at,
+    );
+    if (missing.length > 0) {
+      await pool.query(
+        "UPDATE orders_order_items SET cooking_started_at = ? WHERE id IN (?)",
+        [now, missing.map((r) => r.id)],
+      );
+      missing.forEach((r) => (r.cooking_started_at = now));
+    }
+
     const items = rows.map((row) => ({
       ...row,
       quantity: Number(row.quantity),
       dining_type: normalizeDiningType(null, row.custom_notes),
     }));
 
-    res.json({ success: true, items });
+    res.json({ success: true, items, server_now: Date.now() });
   } catch (error) {
     res.status(500).json({
       success: false,

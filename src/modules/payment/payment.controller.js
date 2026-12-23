@@ -171,24 +171,32 @@ async function settleBillAndNotify(
   const pendingCashCount = Number(
     remainingBills[0] ? remainingBills[0].pending_cash_count : 0,
   );
+  // Trả hết bill: giữ bàn "đang phục vụ" đến khi khách reset hoặc rời trang
+  let paidHold = false;
+  if (unpaidCount <= 0) {
+    if (!bill.is_paid) {
+      await pool.query("UPDATE tables SET paid_hold_at = NOW() WHERE id = ?", [
+        bill.table_id,
+      ]);
+    }
+    const [holdRows] = await pool.query(
+      "SELECT paid_hold_at FROM tables WHERE id = ?",
+      [bill.table_id],
+    );
+    paidHold = Boolean(holdRows[0]?.paid_hold_at);
+  }
   const newTableStatus =
-    unpaidCount <= 0 ? "EMPTY" : pendingCashCount > 0 ? "BILLING" : "OCCUPIED";
+    unpaidCount <= 0
+      ? paidHold
+        ? "OCCUPIED"
+        : "EMPTY"
+      : pendingCashCount > 0
+        ? "BILLING"
+        : "OCCUPIED";
   await pool.query("UPDATE tables SET status = ? WHERE id = ?", [
     newTableStatus,
     bill.table_id,
   ]);
-
-  // Cả bàn đã trả hết -> xóa live chat để khách sau không lẫn
-  if (!bill.is_paid && newTableStatus === "EMPTY") {
-    try {
-      await pool.query("DELETE FROM chat_messages WHERE table_id = ?", [
-        String(bill.table_id),
-      ]);
-    } catch (e) {
-      console.error("Lỗi xóa chat:", e.message);
-    }
-  }
-
   const [items] = await pool.query(
     `SELECT oi.id, oi.quantity, m.name, m.price
      FROM orders_order_items oi
@@ -232,6 +240,7 @@ async function settleBillAndNotify(
         bill_id: Number(billId),
         table_id: bill.table_id,
         status: newTableStatus,
+        paid_hold: paidHold,
         message: customMessage
           ? customMessage
           : "Thanh toán thành công! Cảm ơn quý khách.",
@@ -475,7 +484,7 @@ async function handleCounterCheckout(req, res) {
     );
     res.json({
       success: true,
-      message: `Đã thu tiền mặt & giải phóng bàn ${result.bill.table_number}!`,
+      message: `Đã thu tiền mặt bàn ${result.bill.table_number}!`,
       receipt_k80: { bill: result.bill, items: result.items },
     });
   } catch (error) {
@@ -625,7 +634,7 @@ router.post("/force-confirm", async (req, res) => {
     );
     res.json({
       success: true,
-      message: `Đã xác nhận chuyển khoản & giải phóng bàn ${result.bill.table_number}!`,
+      message: `Đã xác nhận chuyển khoản bàn ${result.bill.table_number}!`,
       receipt_k80: { bill: result.bill, items: result.items },
     });
   } catch (error) {

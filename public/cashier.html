@@ -2021,7 +2021,7 @@
       }
 
       const STORE_NAME = "VRES";
-      const CASHIER_SESSION_KEY = "vres_cashier_session_v1";
+      const CASHIER_SESSION_KEY = "cashier_token";
       const ADMIN_SSO_KEY = "vres_admin_sso_v1";
       const CASHIER_LOGGED_OUT_KEY = "vres_cashier_manual_logout_v1";
       const CASHIER_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
@@ -3142,7 +3142,7 @@
             );
             let st = t.status || "EMPTY";
             if (unpaidBills.length === 0) {
-              st = t.chat_active ? "OCCUPIED" : "EMPTY"; // đã chat, chưa gọi món
+              st = t.chat_active || t.paid_hold ? "OCCUPIED" : "EMPTY"; // đã chat hoặc đã trả hết
             } else if (hasReadyBillingBill) {
               st = "BILLING";
             } else {
