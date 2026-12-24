@@ -2391,6 +2391,19 @@
         if (banner) banner.classList.remove("show");
       }
 
+      function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, (char) => {
+          const entities = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          };
+          return entities[char];
+        });
+      }
+
       function renderSinglePosChatBubble(data) {
         const box = document.getElementById("chatMessages");
         if (!box) return;
@@ -2409,7 +2422,9 @@
 
         const bubble = document.createElement("div");
         bubble.className = `msg ${isStaff ? "STAFF" : "CUSTOMER"}`;
-        bubble.innerHTML = `<b>[${tableLabel} • ${timeStr}]:</b> `;
+        const label = document.createElement("b");
+        label.textContent = `[${tableLabel} • ${timeStr}]: `;
+        bubble.appendChild(label);
         bubble.appendChild(document.createTextNode(data.message));
 
         box.appendChild(bubble);
@@ -2960,12 +2975,12 @@
                             <label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer; flex:1; min-width:0;">
                                 <input type="checkbox" class="split-chk" value="${item.id}" data-bill-id="${safeBillId}" onchange="handleSplitItemCheckboxChange(this, '${safeBillId}')" style="margin-top:3px; flex-shrink:0;">
                                 <div style="min-width:0; flex:1;">
-                                  <div style="line-height:1.35; word-break:break-word;">${item.name} <b style="white-space:nowrap;">x${item.quantity}</b></div>
+                                  <div style="line-height:1.35; word-break:break-word;">${escapeHtml(item.name)} <b style="white-space:nowrap;">x${item.quantity}</b></div>
                                   <div class="pos-item-meta">
                                     ${dBadge}
                                     ${stBadge}
                                   </div>
-                                  ${cleanNote ? `<div class="pos-item-note">Ghi chú: ${cleanNote}</div>` : ""}
+                                  ${cleanNote ? `<div class="pos-item-note">Ghi chú: ${escapeHtml(cleanNote)}</div>` : ""}
                                 </div>
                             </label>
                             <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">

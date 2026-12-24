@@ -1176,6 +1176,19 @@
           .trim();
       }
 
+      function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, (char) => {
+          const entities = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          };
+          return entities[char];
+        });
+      }
+
       function getSavedKdsSession() {
         try {
           const params = new URLSearchParams(window.location.search);
@@ -1710,10 +1723,10 @@
             </div>
             <div class="ticket-body">
               <div class="item-row">
-                <b class="item-name-col">${ticket.name}</b>
+                <b class="item-name-col">${escapeHtml(ticket.name)}</b>
                 <span class="qty-badge">x${ticket.total_qty}</span>
               </div>
-              ${ticket.custom_notes ? `<div class="item-note">Ghi chú: ${ticket.custom_notes}</div>` : ""}
+              ${ticket.custom_notes ? `<div class="item-note">Ghi chú: ${escapeHtml(ticket.custom_notes)}</div>` : ""}
             </div>
             <div class="action-group">
               <button type="button" class="btn-act btn-cook" ${isCooking ? "disabled" : ""} onclick='changeStatus(${orderIdsJson}, "${ticket.table_id}", "COOKING")'>Đang Nấu</button>

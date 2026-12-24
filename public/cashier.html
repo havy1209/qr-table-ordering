@@ -2381,6 +2381,19 @@
         return Number(v || 0).toLocaleString("vi-VN") + "đ";
       }
 
+      function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, (char) => {
+          const entities = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          };
+          return entities[char];
+        });
+      }
+
       function formatTableLabel(rawLabel) {
         const clean = String(rawLabel || "").trim();
         if (!clean) return "Bàn";
@@ -3532,12 +3545,12 @@
                 <div class="item-line">
                   <div style="min-width:0; flex:1;">
                     <div class="item-main-row">
-                      <strong>${it.name}</strong>
+                      <strong>${escapeHtml(it.name)}</strong>
                       <span class="item-qty">x${it.quantity}</span>
                       <span class="mode-tag ${it.diningCss}">${it.diningLabel}</span>
                       <span class="st-tag ${it.statusCss}">${it.statusLabel}</span>
                     </div>
-                    ${it.custom_notes ? `<div class="item-note-line">Ghi chú: ${it.custom_notes}</div>` : ""}
+                    ${it.custom_notes ? `<div class="item-note-line">Ghi chú: ${escapeHtml(it.custom_notes)}</div>` : ""}
                   </div>
                   <div class="item-price">${fmtMoney(Number(it.price) * Number(it.quantity))}</div>
                 </div>
