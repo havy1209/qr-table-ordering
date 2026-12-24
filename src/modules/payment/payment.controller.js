@@ -798,4 +798,95 @@ router.post("/ereceipt/resend", async (req, res) => {
   }
 });
 
+// Khách chỉ được gửi E-Receipt cho hóa đơn đã thanh toán thuộc đúng bàn QR.
+router.post("/ereceipt/customer-resend", async (req, res) => {
+  const billId = Number(req.body?.bill_id);
+  const tableId = String(req.body?.table_id || "").trim();
+  const qrToken = String(req.body?.qr_token || "").trim();
+  const email = String(req.body?.email || "").trim();
+  if (
+    !Number.isSafeInteger(billId) ||
+    billId < 1 ||
+    !tableId ||
+    !qrToken ||
+    email.length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Vui lòng kiểm tra mã hóa đơn, mã QR bàn và email.",
+    });
+  }
+
+  try {
+    const [bills] = await pool.query(
+      `SELECT b.*, t.table_number, v.code AS voucher_code
+       FROM bills_payments b
+       JOIN tables t ON t.id = b.table_id
+       LEFT JOIN vouchers v ON v.id = b.voucher_id
+       WHERE b.id = ? AND b.table_id = ? AND t.qr_token = ?
+         AND b.is_paid = TRUE
+       LIMIT 1`,
+      [billId, tableId, qrToken],
+    );
+    if (bills.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Không tìm thấy hóa đơn đã thanh toán của bàn này.",
+      });
+    }
+
+    const bill = bills[0];
+    const [items] = await pool.query(
+      `SELECT oi.id, oi.quantity, m.name, m.price
+       FROM orders_order_items oi
+       JOIN menu_items m ON m.id = oi.menu_item_id
+       WHERE oi.bill_id = ?`,
+      [bill.id],
+    );
+    await pool.query(
+      "UPDATE bills_payments SET customer_email = ? WHERE id = ?",
+      [email, bill.id],
+    );
+
+    try {
+      getIO()
+        .to("pos_cashier")
+        .to("admin_room")
+        .emit("bill:updated", {
+          bill_id: bill.id,
+          table_id: bill.table_id,
+          action: "CUSTOMER_EMAIL_UPDATED",
+        });
+    } catch (err) {
+      console.error("Không phát được cập nhật email hóa đơn:", err.message);
+    }
+
+    let delivery;
+    try {
+      delivery = await sendEReceiptEmail(email, bill, items);
+    } catch (err) {
+      console.error("Lỗi gửi E-Receipt khách hàng:", err.message);
+      return res.status(502).json({
+        success: false,
+        email_saved: true,
+        message: "Email đã lưu cho hóa đơn nhưng gửi E-Receipt thất bại.",
+      });
+    }
+
+    const displayNumber = bill.display_number ?? bill.id;
+    const message = delivery.mocked
+      ? `Đã lưu email cho hóa đơn #${displayNumber}. Chế độ demo chưa gửi thư thật.`
+      : `Đã gửi E-Receipt hóa đơn #${displayNumber} đến ${email}.`;
+    res.json({
+      success: true,
+      email,
+      mocked: Boolean(delivery.mocked),
+      message,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 module.exports = router;

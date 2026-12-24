@@ -9124,20 +9124,32 @@
             }
             btn.disabled = true;
             try {
-              const res = await fetch("/api/payment/ereceipt/resend", {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  "ngrok-skip-browser-warning": "true",
+              const res = await fetch(
+                "/api/payment/ereceipt/customer-resend",
+                {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    "ngrok-skip-browser-warning": "true",
+                  },
+                  body: JSON.stringify({
+                    bill_id: billId,
+                    table_id: tableId,
+                    qr_token: qrToken,
+                    email,
+                  }),
                 },
-                body: JSON.stringify({ bill_id: billId, email }),
-              });
+              );
               const data = await res.json();
-              msg.textContent = data.message || "Không gửi được E-Receipt.";
+              msg.textContent =
+                data.message || "Không gửi được E-Receipt.";
+              msg.style.color = data.success ? "#15803d" : "#b91c1c";
             } catch (err) {
               msg.textContent = "Lỗi kết nối, vui lòng thử lại.";
+              msg.style.color = "#b91c1c";
+            } finally {
+              btn.disabled = false;
             }
-            btn.disabled = false;
           }
         };
       }
