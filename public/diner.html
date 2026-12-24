@@ -4622,6 +4622,8 @@
         </div>
         <button
           type="button"
+          id="pickerHomeBtn"
+          style="display: none"
           class="btn-home-square"
           title="Quay về trang đầu VRES"
           aria-label="Quay về trang đầu VRES"
@@ -7927,9 +7929,16 @@
         const btnStaff = document.getElementById("btnWelcomeStaff");
         const btnMenu = document.getElementById("btnWelcomeMenu");
         const btnBackHome = document.getElementById("btnWelcomeBackHome");
+        // [MỚI] Nút ngôi nhà ở sơ đồ bàn chỉ hiện khi khách đã vào bàn
+        const pickerHome = document.getElementById("pickerHomeBtn");
+        if (pickerHome)
+          pickerHome.style.display =
+            hasScannedTable || cameFromHome() ? "" : "none";
 
         if (!hasScannedTable) {
-          if (btnBackHome) btnBackHome.classList.remove("hidden");
+          // [MỚI] chỉ hiện nút Trang chủ khi mở từ trang chủ hệ thống
+          if (btnBackHome)
+            btnBackHome.classList.toggle("hidden", !cameFromHome());
           if (pillEl) {
             pillEl.innerText = "Chưa quét QR bàn";
             pillEl.classList.add("unassigned");
@@ -8125,6 +8134,24 @@
         } catch (err) {
           document.getElementById("pickerZonesContainer").innerHTML =
             '<p style="text-align:center; color:#dc2626;">Không tải được tình trạng bàn!</p>';
+        }
+      }
+
+      // [MỚI] true nếu tab này được mở từ trang chủ hệ thống ("/")
+      function cameFromHome() {
+        try {
+          if (document.referrer) {
+            const ref = new URL(document.referrer);
+            if (
+              ref.origin === window.location.origin &&
+              (ref.pathname === "/" || ref.pathname === "/index.html")
+            ) {
+              sessionStorage.setItem("vres_from_home", "1");
+            }
+          }
+          return sessionStorage.getItem("vres_from_home") === "1";
+        } catch (e) {
+          return false;
         }
       }
 
