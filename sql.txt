@@ -1,0 +1,358 @@
+-- CHỈ DÙNG CHO DATABASE TEST CÓ THỂ XÓA.
+-- Script này xóa và tạo lại 10 bảng trong database được chọn bên dưới.
+-- Tạo database test vres_db_test trước, hoặc sửa USE thành đúng tên database test.
+-- Không chạy trên production hoặc database có dữ liệu cần giữ.
+
+USE vres_db_test;
+
+DROP TABLE IF EXISTS customer_reviews;
+DROP TABLE IF EXISTS chat_messages;
+DROP TABLE IF EXISTS menu_item_options;
+DROP TABLE IF EXISTS orders_order_items;
+DROP TABLE IF EXISTS bills_payments;
+DROP TABLE IF EXISTS vouchers;
+DROP TABLE IF EXISTS menu_items;
+DROP TABLE IF EXISTS categories;
+DROP TABLE IF EXISTS tables;
+DROP TABLE IF EXISTS users;
+
+CREATE TABLE users (
+  id            VARCHAR(36)  NOT NULL,
+  username      VARCHAR(50)  NOT NULL,
+  full_name     VARCHAR(100) NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  role          VARCHAR(20)  NOT NULL,
+  email         VARCHAR(100) NULL,
+  created_at    TIMESTAMP    NULL DEFAULT CURRENT_TIMESTAMP,
+  is_active     TINYINT(1)   NOT NULL DEFAULT 1,
+  PRIMARY KEY (id),
+  UNIQUE KEY username (username),
+  UNIQUE KEY email (email)
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE tables (
+  id           VARCHAR(36)  NOT NULL,
+  table_number VARCHAR(20)  NOT NULL,
+  zone         VARCHAR(50)  NOT NULL,
+  status       VARCHAR(20)  DEFAULT 'EMPTY',
+  qr_token     VARCHAR(255) NOT NULL,
+  paid_hold_at DATETIME     NULL,
+  updated_at   TIMESTAMP    NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY table_number (table_number)
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE categories (
+  id         INT          NOT NULL AUTO_INCREMENT,
+  name       VARCHAR(100) NOT NULL,
+  sort_order INT          NOT NULL DEFAULT 0,
+  PRIMARY KEY (id)
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE menu_items (
+  id             BIGINT        NOT NULL AUTO_INCREMENT,
+  category_id    INT           NOT NULL,
+  name           VARCHAR(150)  NOT NULL,
+  price          DECIMAL(12,2) NOT NULL,
+  image_url      VARCHAR(500)  DEFAULT NULL,
+  description    TEXT,
+  options_config JSON          DEFAULT NULL,
+  is_available   TINYINT(1)    DEFAULT 1,
+  created_at     TIMESTAMP     NULL DEFAULT CURRENT_TIMESTAMP,
+  menu_tag       VARCHAR(20)   NOT NULL DEFAULT 'NONE',
+  avg_rating     DECIMAL(3,2)  NOT NULL DEFAULT 0,
+  rating_count   INT           NOT NULL DEFAULT 0,
+  is_archived    TINYINT(1)    NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  KEY fk_menu_category (category_id)
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE menu_item_options (
+  id           BIGINT        NOT NULL AUTO_INCREMENT,
+  menu_item_id BIGINT        NOT NULL,
+  option_type  VARCHAR(30)   NOT NULL,
+  option_name  VARCHAR(100)  NOT NULL,
+  extra_price  DECIMAL(12,2) NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  KEY idx_option_item (menu_item_id)
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE vouchers (
+  id                  BIGINT        NOT NULL AUTO_INCREMENT,
+  code                VARCHAR(30)   NOT NULL,
+  discount_percent    INT           DEFAULT 0,
+  max_discount_amount DECIMAL(12,2) DEFAULT 0.00,
+  min_bill_amount     DECIMAL(12,2) DEFAULT 0.00,
+  valid_from          DATETIME      NOT NULL,
+  valid_to            DATETIME      NOT NULL,
+  usage_limit         INT           DEFAULT 100,
+  used_count          INT           DEFAULT 0,
+  is_active           TINYINT(1)    DEFAULT 1,
+  PRIMARY KEY (id),
+  UNIQUE KEY code (code)
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE bills_payments (
+  id                    BIGINT        NOT NULL AUTO_INCREMENT,
+  table_id              VARCHAR(36)   NOT NULL,
+  voucher_id            BIGINT        DEFAULT NULL,
+  subtotal              DECIMAL(12,2) DEFAULT 0.00,
+  discount_amount       DECIMAL(12,2) DEFAULT 0.00,
+  final_amount          DECIMAL(12,2) DEFAULT 0.00,
+  payment_method        VARCHAR(20)   DEFAULT NULL,
+  is_paid               TINYINT(1)    DEFAULT 0,
+  created_at            TIMESTAMP     NULL DEFAULT CURRENT_TIMESTAMP,
+  customer_email        VARCHAR(150)  DEFAULT NULL,
+  paid_at               DATETIME      DEFAULT NULL,
+  merge_rank            INT           NOT NULL DEFAULT 0,
+  cash_request_snapshot TEXT          NULL,
+  PRIMARY KEY (id),
+  KEY fk_bill_table (table_id),
+  KEY fk_bill_voucher (voucher_id),
+  KEY idx_bill_paid (is_paid)
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
+
+CREATE TABLE orders_order_items (
+  id           BIGINT      NOT NULL AUTO_INCREMENT,
+  table_id     VARCHAR(36) NOT NULL,
+  bill_id      BIGINT      NOT NULL,
+  menu_item_id BIGINT      NOT NULL,
+  quantity     INT         NOT NULL,
+  custom_notes TEXT,
+  status       VARCHAR(20) DEFAULT 'PENDING',
+  cooking_started_at BIGINT NULL,
+  cooking_batch VARCHAR(80) NULL,
+  cooked_at BIGINT NULL,
+  created_at   TIMESTAMP   NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY fk_order_table (table_id),
+  KEY fk_order_bill (bill_id),
+  KEY fk_order_item (menu_item_id)
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE chat_messages (
+  id           BIGINT       NOT NULL AUTO_INCREMENT,
+  msg_id       VARCHAR(64)  NOT NULL,
+  table_id     VARCHAR(32)  NOT NULL,
+  table_number VARCHAR(50)  NULL,
+  sender       VARCHAR(20)  NOT NULL,
+  message      TEXT         NOT NULL,
+  sent_time    VARCHAR(10)  NULL,
+  created_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY msg_id (msg_id)
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE customer_reviews (
+  id                INT          NOT NULL AUTO_INCREMENT,
+  table_id          VARCHAR(50)  DEFAULT NULL,
+  bill_id           INT          DEFAULT NULL,
+  order_rating      INT          DEFAULT NULL,
+  order_comment     TEXT,
+  item_reviews_json LONGTEXT,
+  created_at        TIMESTAMP    NULL DEFAULT CURRENT_TIMESTAMP,
+  reviewer_name     VARCHAR(100) DEFAULT NULL,
+  shop_reply        TEXT,
+  replied_at        DATETIME     DEFAULT NULL,
+  PRIMARY KEY (id)
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================================
+--  DỮ LIỆU
+-- =====================================================================
+
+-- Tạo hash bcrypt cho mật khẩu test mới bằng:
+-- node -e "require('bcryptjs').hash('YOUR_TEST_PASSWORD', 10).then(console.log)"
+-- Thay giá trị bên dưới bằng hash vừa tạo trước khi đăng nhập.
+SET @demo_password_hash = 'REPLACE_WITH_BCRYPT_HASH';
+
+INSERT INTO users (id, username, full_name, password_hash, role, email, is_active) VALUES
+  ('usr-admin-01', 'admin', 'Quản trị viên', @demo_password_hash, 'ADMIN', 'admin@vres.vn', 1),
+  ('usr-cashier-01', 'cashier01', 'Thu ngân 01', @demo_password_hash, 'CASHIER', 'cashier01@vres.vn', 1),
+  ('usr-kitchen-01', 'kitchen01', 'Bếp 01', @demo_password_hash, 'KITCHEN', 'kitchen01@vres.vn', 1),
+  ('usr-staff-01', 'staff01', 'Phục vụ 01', @demo_password_hash, 'STAFF', 'staff01@vres.vn', 1);
+
+-- 30 bàn mẫu; mỗi lần chạy sẽ tạo qr_token mới.
+INSERT INTO tables (id, table_number, zone, status, qr_token) VALUES
+  ('a57f036a-ee42-11f1-8b04-005056c00001', 'Bàn T01', 'Tầng trệt', 'EMPTY', UUID()),
+  ('a57f18d6-ee42-11f1-8b04-005056c00001', 'Bàn T02', 'Tầng trệt', 'EMPTY', UUID()),
+  ('a57f1b22-ee42-11f1-8b04-005056c00001', 'Bàn T03', 'Tầng trệt', 'EMPTY', UUID()),
+  ('a57f1cbd-ee42-11f1-8b04-005056c00001', 'Bàn T04', 'Tầng trệt', 'EMPTY', UUID()),
+  ('a57f1e4b-ee42-11f1-8b04-005056c00001', 'Bàn T05', 'Tầng trệt', 'EMPTY', UUID()),
+  ('a57f1fcf-ee42-11f1-8b04-005056c00001', 'Bàn T06', 'Tầng trệt', 'EMPTY', UUID()),
+  ('a58490d2-ee42-11f1-8b04-005056c00001', 'Bàn T07', 'Tầng trệt', 'EMPTY', UUID()),
+  ('a58497f2-ee42-11f1-8b04-005056c00001', 'Bàn T08', 'Tầng trệt', 'EMPTY', UUID()),
+  ('a58499ad-ee42-11f1-8b04-005056c00001', 'Bàn T09', 'Tầng trệt', 'EMPTY', UUID()),
+  ('a5849a5d-ee42-11f1-8b04-005056c00001', 'Bàn T10', 'Tầng trệt', 'EMPTY', UUID()),
+  ('a5849b06-ee42-11f1-8b04-005056c00001', 'Bàn N01', 'Ngoài trời', 'EMPTY', UUID()),
+  ('a5849ba6-ee42-11f1-8b04-005056c00001', 'Bàn N02', 'Ngoài trời', 'EMPTY', UUID()),
+  ('a5849c45-ee42-11f1-8b04-005056c00001', 'Bàn N03', 'Ngoài trời', 'EMPTY', UUID()),
+  ('a5849d0f-ee42-11f1-8b04-005056c00001', 'Bàn N04', 'Ngoài trời', 'EMPTY', UUID()),
+  ('a584a408-ee42-11f1-8b04-005056c00001', 'Bàn N05', 'Ngoài trời', 'EMPTY', UUID()),
+  ('a584a4ea-ee42-11f1-8b04-005056c00001', 'Bàn N06', 'Ngoài trời', 'EMPTY', UUID()),
+  ('a584a5e1-ee42-11f1-8b04-005056c00001', 'Bàn N07', 'Ngoài trời', 'EMPTY', UUID()),
+  ('a584a6c7-ee42-11f1-8b04-005056c00001', 'Bàn N08', 'Ngoài trời', 'EMPTY', UUID()),
+  ('a584a7a9-ee42-11f1-8b04-005056c00001', 'Bàn N09', 'Ngoài trời', 'EMPTY', UUID()),
+  ('a584a88d-ee42-11f1-8b04-005056c00001', 'Bàn N10', 'Ngoài trời', 'EMPTY', UUID()),
+  ('a584aa65-ee42-11f1-8b04-005056c00001', 'Bàn S01', 'Tầng thượng', 'EMPTY', UUID()),
+  ('a584ab63-ee42-11f1-8b04-005056c00001', 'Bàn S02', 'Tầng thượng', 'EMPTY', UUID()),
+  ('a584ac56-ee42-11f1-8b04-005056c00001', 'Bàn S03', 'Tầng thượng', 'EMPTY', UUID()),
+  ('a584ad48-ee42-11f1-8b04-005056c00001', 'Bàn S04', 'Tầng thượng', 'EMPTY', UUID()),
+  ('a584ae47-ee42-11f1-8b04-005056c00001', 'Bàn S05', 'Tầng thượng', 'EMPTY', UUID()),
+  ('a584af41-ee42-11f1-8b04-005056c00001', 'Bàn S06', 'Tầng thượng', 'EMPTY', UUID()),
+  ('a584b040-ee42-11f1-8b04-005056c00001', 'Bàn S07', 'Tầng thượng', 'EMPTY', UUID()),
+  ('a584b4d3-ee42-11f1-8b04-005056c00001', 'Bàn S08', 'Tầng thượng', 'EMPTY', UUID()),
+  ('a584b625-ee42-11f1-8b04-005056c00001', 'Bàn S09', 'Tầng thượng', 'EMPTY', UUID()),
+  ('a584b79b-ee42-11f1-8b04-005056c00001', 'Bàn S10', 'Tầng thượng', 'EMPTY', UUID());
+
+INSERT INTO categories (id, name, sort_order) VALUES
+  (1, 'Cà Phê', 1),
+  (2, 'Trà & Trà Sữa', 2),
+  (3, 'Ăn Vặt', 3),
+  (4, 'Gỏi', 4),
+  (5, 'Lẩu', 5),
+  (6, 'Tráng miệng', 6),
+  (7, 'Hải sản', 7),
+  (8, 'Món Gà & Món Xào', 8),
+  (9, 'Bia & Rượu', 9);
+
+-- Giá là giá tham khảo dựng lại; sửa trong Admin > Món ăn & Danh mục.
+INSERT INTO menu_items (category_id, name, price, image_url, description, is_available) VALUES
+  (1, 'Cà phê trứng muối', 45000, '/uploads/Ca-phe-trung-muoi.jpg', 'Béo của trứng, mặn của muối, thơm vị cà phê đậm.', 1),
+  (1, 'Cà phê Muối Đặc Biệt', 35000, '/uploads/Ca-phe-muoi-dac-biet.jpg', 'Cà phê pha kem muối mặn nhẹ, uống lạnh rất đã.', 1),
+  (1, 'Bạc Xỉu Sữa Tươi Nóng', 32000, '/uploads/Bac-xiu-sua-tuoi-nong.jpg', 'Bạc xỉu sữa tươi nóng, béo dịu, ít đắng.', 1),
+  (2, 'Trà Đào Cam Sả Tươi', 39000, '/uploads/Tra-dao-cam-sa-tuoi.jpg', 'Trà đào thanh mát, cam tươi và sả thơm.', 1),
+  (2, 'Trà chanh', 25000, '/uploads/Tra-chanh.jpg', 'Trà chanh giải khát, chua nhẹ dễ uống.', 1),
+  (2, 'Trà dâu tằm bạc hà', 42000, '/uploads/Tra-dau-tam-bac-ha.jpg', 'Dâu tằm chua ngọt hòa cùng bạc hà mát lạnh.', 1),
+  (2, 'Trà nhãn hạt sen', 42000, '/uploads/Tra-nhan-hat-sen.jpg', 'Nhãn ngọt thanh, hạt sen bùi, thanh nhiệt.', 1),
+  (2, 'Trà sữa Thái xanh', 38000, '/uploads/Tra-sua-thai-xanh.jpg', 'Trà Thái xanh đậm vị, béo ngậy.', 1),
+  (2, 'Trà sữa truyền thống', 35000, '/uploads/Tra-sua-truyen-thong.jpg', 'Vị trà sữa quen thuộc, thêm trân châu tùy chọn.', 1),
+  (2, 'Trà vải', 39000, '/uploads/Tra-vai.jpg', 'Trà thanh mát với vải ngọt nguyên trái.', 1),
+  (2, 'Trà sữa Thái đỏ', 38000, '/uploads/Tra-sua-thai-do.jpg', 'Trà Thái đỏ cam sánh mịn, vị béo thơm.', 1),
+  (3, 'Chân gà sả tắc', 79000, '/uploads/Chan-ga-sa-tac.jpg', 'Chân gà ngâm sả tắc giòn sần sật, chua cay.', 1),
+  (3, 'Chân gà sốt thái', 89000, '/uploads/Chan-ga-sot-thai.jpg', 'Chân gà sốt Thái chua cay đậm đà.', 1),
+  (3, 'Khoai tây lắc phô mai', 59000, '/uploads/Khoai-tay-lac-pho-mai.jpg', 'Khoai chiên giòn lắc bột phô mai.', 1),
+  (3, 'Mẹt viên chiên tổng hợp', 99000, '/uploads/Met-vien-chien-tong-hop.jpg', 'Mẹt viên chiên đủ loại, ăn cùng sốt chua ngọt.', 1),
+  (3, 'Nem chua rán', 55000, '/uploads/Nem-chua-ran.jpg', 'Nem chua rán vàng giòn, chấm tương ớt.', 1),
+  (3, 'Bánh Mì Chảo Thập Cẩm', 45000, '/uploads/Banh-mi-chao-thap-cam.jpg', 'Bánh mì chảo nóng hổi với trứng, pate, xúc xích.', 1),
+  (4, 'Gỏi bò cá phao', 119000, '/uploads/Goi-bo-ca-phao.jpg', 'Gỏi bò trộn cá phao, chua ngọt cay.', 1),
+  (4, 'Gỏi đu đủ ba khía', 99000, '/uploads/Goi-du-du-ba-khia.jpg', 'Đu đủ bào sợi trộn ba khía muối đậm vị.', 1),
+  (4, 'Gỏi gà xé phay', 95000, '/uploads/Goi-ga-xe-phay.jpg', 'Gà xé phay trộn rau răm, hành tây.', 1),
+  (4, 'Gỏi sứa ngũ sắc', 109000, '/uploads/Goi-sua-ngu-sac.jpg', 'Sứa giòn trộn rau củ nhiều màu.', 1),
+  (4, 'Gỏi tiến vua tôm thịt', 115000, '/uploads/Goi-tien-vua-tom-thit.jpg', 'Gỏi tôm thịt kiểu cung đình, ăn kèm bánh phồng.', 1),
+  (4, 'Gỏi xoài khô mực', 99000, '/uploads/Goi-xoai-kho-muc.jpg', 'Xoài xanh chua giòn trộn khô mực.', 1),
+  (5, 'Lẩu bò nhúng giấm', 329000, '/uploads/Lau-bo-nhung-giam.jpg', 'Bò tươi nhúng nước giấm chua thanh.', 1),
+  (5, 'Lẩu cá bớp', 369000, '/uploads/Lau-ca-bop.jpg', 'Cá bớp tươi nấu lẩu nước dùng ngọt thanh.', 1),
+  (5, 'Lẩu ếch măng cay', 349000, '/uploads/Lau-ech-mang-cay.jpg', 'Ếch non nấu măng chua, cay nồng.', 1),
+  (5, 'Lẩu gà ớt hiểm', 339000, '/uploads/Lau-ga-ot-hiem.jpg', 'Gà ta nấu ớt hiểm cay xé lưỡi.', 1),
+  (5, 'Lẩu Tomyum hải sản', 389000, '/uploads/Lau-tomyum-hai-san.jpg', 'Nước lẩu Thái chua cay cùng hải sản tươi.', 1),
+  (6, 'Bánh mây souffle', 65000, '/uploads/Banh-may-souffle.jpg', 'Bánh souffle mềm xốp như mây.', 1),
+  (6, 'Chè khúc bạch', 39000, '/uploads/Che-khuc-bach.jpg', 'Khúc bạch mát lạnh, béo nhẹ vị sữa.', 1),
+  (6, 'Kem dừa', 45000, '/uploads/Kem-dua.jpg', 'Kem dừa mát lạnh dọn trong trái dừa.', 1),
+  (6, 'Mousse chanh dây', 45000, '/uploads/Mousse-chanh-day.jpg', 'Mousse mềm mịn, chua ngọt chanh dây.', 1),
+  (6, 'Panna cotta trái cây', 49000, '/uploads/Panna-cotta-trai-cay.jpg', 'Panna cotta kèm trái cây tươi theo mùa.', 1),
+  (6, 'Sữa chua mít', 39000, '/uploads/Sua-chua-mit.jpg', 'Sữa chua dẻo mịn ăn cùng mít sấy.', 1),
+  (6, 'Tàu hũ trân châu đường đen', 35000, '/uploads/Tau-hu-tran-chau-duong-den.jpg', 'Tàu hũ non mềm, trân châu đường đen dẻo.', 1),
+  (7, 'Ghẹ xanh hấp bia / Hấp sả', 259000, '/uploads/Ghe-xanh-hap-bia-hap-sa.jpg', 'Ghẹ xanh tươi hấp bia hoặc hấp sả, thịt chắc ngọt.', 1),
+  (7, 'Hàu nướng mỡ hành / Phô mai', 99000, '/uploads/Hau-nuong-mo-hanh-pho-mai.jpg', 'Hàu nướng mỡ hành hoặc phô mai béo ngậy.', 1),
+  (7, 'Tôm sú hấp bia', 229000, '/uploads/Tom-su-hap-bia.jpg', 'Tôm sú hấp bia giữ trọn vị ngọt tự nhiên.', 1),
+  (7, 'Tôm nướng muối ớt', 199000, '/uploads/Tom-nuong-muoi-ot.jpg', 'Tôm nướng muối ớt thơm cay.', 1),
+  (7, 'Tôm chiên trứng muối', 189000, '/uploads/Tom-chien-trung-muoi.jpg', 'Tôm chiên giòn áo sốt trứng muối béo mặn.', 1),
+  (7, 'Sò điệp nướng mỡ hành', 129000, '/uploads/So-diep-nuong-mo-hanh.jpg', 'Sò điệp nướng mỡ hành thơm lừng.', 1),
+  (7, 'Nghêu hấp sả', 89000, '/uploads/Ngheu-hap-sa.jpg', 'Nghêu hấp sả ớt, nước ngọt thanh.', 1),
+  (7, 'Mực chiên nước mắm', 149000, '/uploads/Muc-chien-nuoc-mam.jpg', 'Mực chiên giòn tẩm nước mắm tỏi ớt.', 1),
+  (7, 'Mực nhồi thịt hấp gừng', 169000, '/uploads/Muc-nhoi-thit-hap-gung.jpg', 'Mực nhồi thịt hấp gừng, chấm muối tiêu chanh.', 1),
+  (7, 'Bạch tuộc nướng sa tế', 159000, '/uploads/Bach-tuot-nuong-sa-te.jpg', 'Bạch tuộc nướng sa tế cay nồng.', 1),
+  (7, 'Mẹt hải sản nướng', 399000, '/uploads/Met-hai-san-nuong.jpg', 'Mẹt hải sản nướng tổng hợp cho 3–4 người.', 1),
+  (8, 'Gà hấp mắm nhỉ', 249000, '/uploads/Ga-hap-mam-nhi.jpg', 'Gà ta hấp mắm nhỉ thơm lừng, da giòn thịt ngọt.', 1),
+  (8, 'Gà nướng mật ong sả ớt', 339000, '/uploads/Ga-nuong-mat-ong-sa-ot.jpg', 'Gà nướng mật ong sả ớt, da bóng thịt mềm.', 1),
+  (8, 'Trứng cút lộn xào me', 75000, '/uploads/Trung-cut-lon-xao-me.jpg', 'Trứng cút lộn xào me chua ngọt đậm đà.', 1),
+  (9, 'Tiger Bạc', 25000, '/uploads/Tiger-bac.jpg', 'Bia Tiger Bạc lon/chai lạnh.', 1),
+  (9, 'Bia Larue', 21000, '/uploads/Bia-larue.jpg', 'Bia Larue nhẹ êm dễ uống.', 1),
+  (9, 'Bia Sài Gòn', 20000, '/uploads/Bia-sai-gon.jpg', 'Bia Sài Gòn lạnh sảng khoái.', 1),
+  (9, 'Bia Quy Nhơn', 22000, '/uploads/Bia-quy-nhon.jpg', 'Bia Quy Nhơn hương vị miền Trung.', 1),
+  (9, 'Rượu mơ', 55000, '/uploads/Ruou-mo.jpg', 'Rượu mơ ngọt dịu, hậu êm.', 1),
+  (9, 'Rượu gạo truyền thống', 60000, '/uploads/Ruou-gao-truyen-thong.jpg', 'Rượu gạo nấu thủ công truyền thống.', 1),
+  (9, 'Soju các vị trái cây', 79000, '/uploads/Soju-cac-vi-trai-cay.jpg', 'Soju vị đào, nho, dâu, chanh xanh.', 1),
+  (9, 'Cocktail / mocktail', 72000, '/uploads/Cocktail-mocktail.jpg', 'Cocktail hoặc mocktail theo gợi ý của quầy bar.', 1);
+
+-- Voucher (lấy từ file cũ, gia hạn đến 2027-12-31; thêm VRES10 vì giao diện diner gợi ý mã này)
+USE vres_db;
+INSERT INTO vouchers (code, discount_percent, max_discount_amount, min_bill_amount, valid_from, valid_to, usage_limit, used_count, is_active) VALUES
+  ('VRES10',  10, 50000.00, 100000.00, '2026-01-01 00:00:00', '2027-12-31 23:59:59', 100, 0, 1),
+  ('VRES20',  10, 20000.00,  50000.00, '2026-01-01 00:00:00', '2027-12-31 23:59:59', 100, 0, 1),
+  ('VRES30',  10, 30000.00,  50000.00, '2026-01-01 00:00:00', '2027-12-31 23:59:59', 100, 0, 1),
+  ('VRES50',  20, 50000.00, 150000.00, '2026-01-01 00:00:00', '2027-12-31 23:59:59', 100, 0, 1),
+  ('DANGCAP', 10, 30000.00,  50000.00, '2025-12-31 00:00:00', '2027-12-31 23:59:59', 100, 0, 1);
+
+-- Kiểm tra nhanh (phải ra: users 4, tables 30, categories 9, menu_items 57, vouchers 5)
+SELECT 'users' AS bang, COUNT(*) AS so_dong FROM users
+UNION ALL SELECT 'tables', COUNT(*) FROM tables
+UNION ALL SELECT 'categories', COUNT(*) FROM categories
+UNION ALL SELECT 'menu_items', COUNT(*) FROM menu_items
+UNION ALL SELECT 'vouchers', COUNT(*) FROM vouchers;
+
+
+
+
+-- Ảnh món: trỏ về Cloudinary (cloud nuai3zx9)
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797821404/Banh-mi-chao-thap-cam.jpg' WHERE image_url LIKE '%Banh-mi-chao-thap-cam%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797821402/Tra-dao-cam-sa-tuoi.jpg' WHERE image_url LIKE '%Tra-dao-cam-sa-tuoi%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797821402/Ca-phe-muoi-dac-biet.jpg' WHERE image_url LIKE '%Ca-phe-muoi-dac-biet%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797821401/Bac-xiu-sua-tuoi-nong.jpg' WHERE image_url LIKE '%Bac-xiu-sua-tuoi-nong%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797821401/Ca-phe-trung-muoi.jpg' WHERE image_url LIKE '%Ca-phe-trung-muoi%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797821401/Trung-cut-lon-xao-me.webp' WHERE image_url LIKE '%Trung-cut-lon-xao-me%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797821094/Khoai-tay-lac-pho-mai.webp' WHERE image_url LIKE '%Khoai-tay-lac-pho-mai%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797821076/Nem-chua-ran.jpg' WHERE image_url LIKE '%Nem-chua-ran%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797821075/Chan-ga-sa-tac.jpg' WHERE image_url LIKE '%Chan-ga-sa-tac%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797821073/Chan-ga-sot-thai.jpg' WHERE image_url LIKE '%Chan-ga-sot-thai%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797821072/Met-vien-chien-tong-hop.jpg' WHERE image_url LIKE '%Met-vien-chien-tong-hop%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797821071/Tra-dau-tam-bac-ha.jpg' WHERE image_url LIKE '%Tra-dau-tam-bac-ha%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797821070/Tra-nhan-hat-sen.jpg' WHERE image_url LIKE '%Tra-nhan-hat-sen%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797821069/Tra-chanh.jpg' WHERE image_url LIKE '%Tra-chanh%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797821069/Tra-sua-truyen-thong.jpg' WHERE image_url LIKE '%Tra-sua-truyen-thong%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797821068/Tra-sua-thai-do.webp' WHERE image_url LIKE '%Tra-sua-thai-do%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797821068/Tra-sua-thai-xanh.webp' WHERE image_url LIKE '%Tra-sua-thai-xanh%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820718/Tra-vai.jpg' WHERE image_url LIKE '%Tra-vai%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820693/Goi-bo-ca-phao.jpg' WHERE image_url LIKE '%Goi-bo-ca-phao%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820692/Goi-du-du-ba-khia.jpg' WHERE image_url LIKE '%Goi-du-du-ba-khia%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820691/Goi-xoai-kho-muc.jpg' WHERE image_url LIKE '%Goi-xoai-kho-muc%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820690/Goi-tien-vua-tom-thit.jpg' WHERE image_url LIKE '%Goi-tien-vua-tom-thit%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820689/Goi-sua-ngu-sac.jpg' WHERE image_url LIKE '%Goi-sua-ngu-sac%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820519/Goi-ga-xe-phay.jpg' WHERE image_url LIKE '%Goi-ga-xe-phay%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820480/Lau-ca-bop.jpg' WHERE image_url LIKE '%Lau-ca-bop%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820479/Lau-ech-mang-cay.jpg' WHERE image_url LIKE '%Lau-ech-mang-cay%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820478/Lau-bo-nhung-giam.jpg' WHERE image_url LIKE '%Lau-bo-nhung-giam%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820477/Lau-ga-ot-hiem.webp' WHERE image_url LIKE '%Lau-ga-ot-hiem%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820477/Lau-tomyum-hai-san.jpg' WHERE image_url LIKE '%Lau-tomyum-hai-san%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820338/Banh-may-souffle.jpg' WHERE image_url LIKE '%Banh-may-souffle%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820337/Sua-chua-mit.jpg' WHERE image_url LIKE '%Sua-chua-mit%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820336/Panna-cotta-trai-cay.jpg' WHERE image_url LIKE '%Panna-cotta-trai-cay%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820335/Mousse-chanh-day.webp' WHERE image_url LIKE '%Mousse-chanh-day%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820335/Che-khuc-bach.png' WHERE image_url LIKE '%Che-khuc-bach%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820335/Kem-dua.webp' WHERE image_url LIKE '%Kem-dua%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820334/Tau-hu-tran-chau-duong-den.jpg' WHERE image_url LIKE '%Tau-hu-tran-chau-duong-den%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820334/Met-hai-san-nuong.jpg' WHERE image_url LIKE '%Met-hai-san-nuong%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820268/Ga-nuong-mat-ong-sa-ot.jpg' WHERE image_url LIKE '%Ga-nuong-mat-ong-sa-ot%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820250/Tom-nuong-muoi-ot.jpg' WHERE image_url LIKE '%Tom-nuong-muoi-ot%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820249/Bach-tuot-nuong-sa-te.jpg' WHERE image_url LIKE '%Bach-tuot-nuong-sa-te%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820248/Hau-nuong-mo-hanh-pho-mai.jpg' WHERE image_url LIKE '%Hau-nuong-mo-hanh-pho-mai%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820248/So-diep-nuong-mo-hanh.webp' WHERE image_url LIKE '%So-diep-nuong-mo-hanh%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820240/Ga-hap-mam-nhi.jpg' WHERE image_url LIKE '%Ga-hap-mam-nhi%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820240/Ghe-xanh-hap-bia-hap-sa.jpg' WHERE image_url LIKE '%Ghe-xanh-hap-bia-hap-sa%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820238/Tom-su-hap-bia.jpg' WHERE image_url LIKE '%Tom-su-hap-bia%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820237/Muc-nhoi-thit-hap-gung.jpg' WHERE image_url LIKE '%Muc-nhoi-thit-hap-gung%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820237/Tom-chien-trung-muoi.jpg' WHERE image_url LIKE '%Tom-chien-trung-muoi%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820237/Ngheu-hap-sa.jpg' WHERE image_url LIKE '%Ngheu-hap-sa%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820235/Bia-quy-nhon.png' WHERE image_url LIKE '%Bia-quy-nhon%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820235/Muc-chien-nuoc-mam.jpg' WHERE image_url LIKE '%Muc-chien-nuoc-mam%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820234/Tiger-bac.jpg' WHERE image_url LIKE '%Tiger-bac%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820233/Bia-larue.jpg' WHERE image_url LIKE '%Bia-larue%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820231/Bia-sai-gon.jpg' WHERE image_url LIKE '%Bia-sai-gon%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820231/Ruou-mo.webp' WHERE image_url LIKE '%Ruou-mo%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820230/Cocktail-mocktail.webp' WHERE image_url LIKE '%Cocktail-mocktail%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820230/Ruou-gao-truyen-thong.jpg' WHERE image_url LIKE '%Ruou-gao-truyen-thong%';
+UPDATE menu_items SET image_url = 'https://res.cloudinary.com/nuai3zx9/image/upload/v1797820229/Soju-cac-vi-trai-cay.webp' WHERE image_url LIKE '%Soju-cac-vi-trai-cay%';
+SELECT COUNT(*) AS tong_dong,
+       SUM(image_url LIKE 'https://res.cloudinary.com/%') AS da_co_link_cloud
+FROM menu_items;

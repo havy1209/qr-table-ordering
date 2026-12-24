@@ -100,13 +100,15 @@ Quy tắc cần biết
 
 ## Cài đặt và chạy
 
-Yêu cầu: Node.js 18 trở lên, MySQL 8 hoặc MariaDB.
+Yêu cầu: Node.js 18 trở lên, MySQL 8, MariaDB hoặc TiDB.
 
 ### Cơ sở dữ liệu
 
-Chuẩn bị database MySQL/MariaDB có sẵn các bảng và dữ liệu cần thiết, rồi điền thông tin kết nối vào `.env`. Dự án không còn kèm file SQL để khởi tạo database mới. Server tự tạo một số bảng và cột phụ (chat, đánh giá, thời gian nấu...) khi chạy.
+Chuẩn bị database MySQL/MariaDB có sẵn các bảng và dữ liệu cần thiết, rồi điền thông tin kết nối vào `.env`. Server tự tạo một số bảng và cột phụ (chat, đánh giá, thời gian nấu...) khi chạy.
 
 > Quan trọng: Không chạy ứng dụng local với `.env` trỏ tới database production khi thử các thao tác ghi dữ liệu. Gọi món, thanh toán và chỉnh sửa dữ liệu sẽ tác động tới database được cấu hình.
+
+File `sql.txt` là script dựng lại toàn bộ dữ liệu mẫu cho database test: script xóa 10 bảng trước khi tạo lại. Tạo database test `vres_db_test` trước khi chạy, hoặc sửa dòng `USE` thành đúng tên database test. Chỉ chạy trên database test có thể xóa; tuyệt đối không dùng trên production. Script tạo token QR mới khi chạy. Trước khi chạy, thay `REPLACE_WITH_BCRYPT_HASH` bằng hash bcrypt của mật khẩu test mới; mật khẩu của các tài khoản trong script sẽ là mật khẩu bạn dùng để tạo hash. Không dùng lại hash hoặc mật khẩu production. GitHub chỉ lưu file, không tự chạy SQL.
 
 ### File `.env` (đặt ở thư mục gốc)
 
