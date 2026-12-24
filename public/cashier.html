@@ -2190,6 +2190,36 @@
         saveIdSet(CASH_CLEARED_BILLS_KEY, cashClearedBillIds);
       }
 
+      function syncCashRequestCacheFromServer(tables) {
+        let requestsChanged = false;
+        let clearedChanged = false;
+        (tables || []).forEach((t) => {
+          (t.bills || []).forEach((b) => {
+            if (!b || b.is_paid || typeof b.cash_requested !== "boolean")
+              return;
+            const idNum = Number(b.id || 0);
+            if (!idNum) return;
+            if (b.cash_requested) {
+              if (!cashRequestedBillIds.has(idNum)) {
+                cashRequestedBillIds.add(idNum);
+                requestsChanged = true;
+              }
+              if (cashClearedBillIds.delete(idNum)) {
+                clearedChanged = true;
+              }
+            } else {
+              if (cashRequestedBillIds.delete(idNum)) {
+                cashClearedBillIds.add(idNum);
+                requestsChanged = true;
+                clearedChanged = true;
+              }
+            }
+          });
+        });
+        if (requestsChanged) saveIdSet(CASH_REQ_BILLS_KEY, cashRequestedBillIds);
+        if (clearedChanged) saveIdSet(CASH_CLEARED_BILLS_KEY, cashClearedBillIds);
+      }
+
       function trackSplitBillsFromTables(tables) {
         const nextByTable = {};
         let changed = false;
@@ -2227,14 +2257,19 @@
               0,
             );
             const unreadyCount = countUnreadyItems(b.items);
-            const serverBilling = Boolean(
-              b.is_billing ||
-              String(b.status || "").toUpperCase() === "BILLING" ||
-              b.request_payment ||
-              b.payment_requested,
-            );
+            const serverBilling =
+              typeof b.is_billing === "boolean"
+                ? b.is_billing
+                : Boolean(
+                    String(b.status || "").toUpperCase() === "BILLING" ||
+                      b.request_payment ||
+                      b.payment_requested,
+                  );
             const prev = prevBillStateMap[key];
-            if (prev) {
+            const hasServerCashRequestState =
+              typeof b.is_billing === "boolean" &&
+              typeof b.cash_requested === "boolean";
+            if (prev && !hasServerCashRequestState) {
               const wasRed =
                 (prev.wasBilling || cashRequestedBillIds.has(idNum)) &&
                 prev.unreadyCount === 0 &&
@@ -2345,11 +2380,11 @@
 
       function isWaitingForBilling(table, bill) {
         const billIdCheck = Number(bill?.id || 0);
+        // Server đã tính sẵn dựa trên snapshot món lúc báo thu tiền -> tin server tuyệt đối
+        if (typeof bill?.is_billing === "boolean") return bill.is_billing;
         if (billIdCheck && cashClearedBillIds.has(billIdCheck)) {
           return false;
         }
-        // Server đã tính sẵn dựa trên snapshot món lúc báo thu tiền -> tin server tuyệt đối
-        if (typeof bill?.is_billing === "boolean") return bill.is_billing;
         const billStatus = String(bill?.status || "").toUpperCase();
         const explicitBillFlag =
           billStatus === "BILLING" ||
@@ -3216,6 +3251,12 @@
         (tables || []).forEach((t) => {
           (t.bills || []).forEach((b) => {
             if (!b || b.is_paid) return;
+            if (
+              typeof b.is_billing === "boolean" &&
+              typeof b.cash_requested === "boolean"
+            ) {
+              return;
+            }
             const idNum = Number(b.id || 0);
             if (!idNum) return;
             if (
@@ -3246,6 +3287,7 @@
           }
           const data = await res.json();
           tablesCache = Array.isArray(data) ? data : data.tables || [];
+          syncCashRequestCacheFromServer(tablesCache);
           trackSplitBillsFromTables(tablesCache);
           clearCashReqIfUnready(tablesCache);
           tablesCache.forEach((t) => {
@@ -4072,6 +4114,9 @@
           }
           const data = await res.json();
           if (!res.ok) throw new Error(data.message || "Không tạo được VietQR");
+          if (!data.qrUrl) {
+            throw new Error("Máy chủ chưa trả về mã VietQR hợp lệ.");
+          }
 
           const tableObj = tablesCache.find(
             (t) => String(t.id) === String(selectedTableId),

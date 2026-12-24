@@ -533,20 +533,29 @@ router.post("/vietqr", async (req, res) => {
     }
 
     const finalAmount = Math.round(Number(bill.final_amount));
-    const BANK_ID = process.env.VIETQR_BANK_ID
-      ? process.env.VIETQR_BANK_ID
-      : "MB";
-    const ACCOUNT_NO = process.env.VIETQR_ACCOUNT_NO
-      ? process.env.VIETQR_ACCOUNT_NO
-      : "0987654321";
+    const BANK_ID = String(process.env.VIETQR_BANK_ID || "").trim();
+    const ACCOUNT_NO = String(process.env.VIETQR_ACCOUNT_NO || "").trim();
+    const ACCOUNT_NAME = String(process.env.VIETQR_ACCOUNT_NAME || "").trim();
+    if (!BANK_ID || !ACCOUNT_NO) {
+      return res.status(503).json({
+        success: false,
+        message: "Chưa cấu hình ngân hàng nhận tiền cho VietQR.",
+      });
+    }
     const TEMPLATE = "compact2";
     const DESCRIPTION = `BILL_${bill.id}_${String(bill.table_id).toUpperCase()}`;
+    const qrParams = new URLSearchParams({
+      amount: String(finalAmount),
+      addInfo: DESCRIPTION,
+    });
+    if (ACCOUNT_NAME) qrParams.set("accountName", ACCOUNT_NAME);
 
-    const qrUrl = `https://img.vietqr.io/image/${BANK_ID}-${ACCOUNT_NO}-${TEMPLATE}.png?amount=${finalAmount}&addInfo=${encodeURIComponent(DESCRIPTION)}`;
+    const qrUrl = `https://img.vietqr.io/image/${BANK_ID}-${ACCOUNT_NO}-${TEMPLATE}.png?${qrParams.toString()}`;
 
     res.json({
       success: true,
       bill_id: bill.id,
+      bill_display_number: bill.display_number,
       table_id: bill.table_id,
       subtotal: Number(bill.subtotal),
       discount_amount: Number(bill.discount_amount),

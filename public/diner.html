@@ -5396,6 +5396,7 @@
 
       let tableBills = [];
       let currentBillId = null;
+      let tableSessionRefreshId = 0;
       let appliedDiscount = 0;
       let selectedPaymentMethod = "CASH";
 
@@ -8497,7 +8498,7 @@
         const targetOrder = placedOrders.find((o) => o.id === data.order_id);
         if (!targetOrder && String(data.table_id) !== String(tableId)) return;
 
-        const isReady = data.status === "READY";
+        const isReady = isDinerOrderReady(data.status);
         const statusText = isReady ? "✅ Đã xong món" : "🍳 Đang chế biến";
 
         showToast(`🔔 ${data.name}`, statusText, isReady, "Bếp cập nhật", 4500);
@@ -8506,7 +8507,7 @@
           if (data.status === "COOKING" && targetOrder.status !== "COOKING") {
             const arrivalBatchId = `cook_ord_${targetOrder.id}_${Date.now()}`;
             cookingBatchByOrderId.set(targetOrder.id, arrivalBatchId);
-          } else if (data.status === "READY") {
+          } else if (isReady) {
             cookingBatchByOrderId.delete(targetOrder.id);
           }
           targetOrder.status = data.status;
@@ -8734,6 +8735,16 @@
           return;
         }
         if (String(data.table_id) === String(tableId)) {
+          if (
+            ["MERGE", "TRANSFER"].includes(data.action) &&
+            String(data.source_table_id) === String(tableId)
+          ) {
+            alert(
+              "Bàn của bạn đã được chuyển sang bàn khác. Vui lòng quét mã QR tại bàn đích để tiếp tục.",
+            );
+            window.location.replace("/diner.html");
+            return;
+          }
           if (data.action === "SESSION_RESET") {
             dinerPaidHold = false;
             forgetPaidBills();
@@ -10375,17 +10386,26 @@
 
       async function restoreTableSession() {
         if (!tableId) return;
+        const refreshId = ++tableSessionRefreshId;
+        const requestedTableId = tableId;
         try {
           const res = await fetch(
-            `/api/table/${encodeURIComponent(tableId)}/session`,
+            `/api/table/${encodeURIComponent(requestedTableId)}/session`,
             {
               headers: { "ngrok-skip-browser-warning": "true" },
             },
           );
           const data = await res.json();
           if (!res.ok || data.success === false) return;
+          if (
+            refreshId !== tableSessionRefreshId ||
+            String(tableId) !== String(requestedTableId)
+          ) {
+            return;
+          }
           placedOrders = data.items || data.orders || [];
           tableBills = data.bills || [];
+          syncCashRequestedBillsFromServer(tableBills);
 
           const serverToken =
             data.table && data.table.qr_token
@@ -10454,6 +10474,37 @@
         }
       }
 
+      function isDinerOrderReady(orderOrStatus) {
+        const status =
+          typeof orderOrStatus === "object"
+            ? orderOrStatus?.status
+            : orderOrStatus;
+        return ["READY", "COMPLETED", "DONE", "SERVED"].includes(
+          String(status || "").toUpperCase(),
+        );
+      }
+
+      function syncCashRequestedBillsFromServer(bills) {
+        const currentBills = bills || [];
+        if (
+          !tableId ||
+          !currentBills.every(
+            (bill) => typeof bill.cash_requested === "boolean",
+          )
+        ) {
+          return;
+        }
+        try {
+          const requestedIds = currentBills
+            .filter((bill) => bill.cash_requested)
+            .map((bill) => String(bill.id));
+          localStorage.setItem(
+            `vres_cash_requested_bills_t_${tableId}`,
+            JSON.stringify(requestedIds),
+          );
+        } catch (e) {}
+      }
+
       function markBillCashRequested(billId) {
         if (!tableId || billId == null) return;
         try {
@@ -10478,8 +10529,8 @@
         const idStr = billObj.id != null ? String(billObj.id) : "";
         if (!idStr) return false;
 
-        // Server đã tính sẵn dựa trên snapshot món lúc báo thu tiền -> tin server tuyệt đối
-        // (có món mới thì Vàng -> Xanh, phải báo lại; tách món Vàng đi thì tự Đỏ lại)
+        // Server tính cờ này từ snapshot món lúc khách báo thu tiền.
+        // Hóa đơn thêm món hoặc tách khi không Đỏ phải báo thu tiền lại.
         if (typeof billObj.cash_requested === "boolean") {
           return billObj.cash_requested;
         }
@@ -10531,7 +10582,7 @@
       }
 
       function getStatusBadge(status) {
-        if (status === "READY")
+        if (isDinerOrderReady(status))
           return '<span class="status-tag st-ready">✅ Đã xong món</span>';
         if (status === "COOKING")
           return '<span class="status-tag st-cooking">🍳 Đang chế biến</span>';
@@ -10989,7 +11040,7 @@
             (activeOrders[0]?.bill_id ? { id: activeOrders[0].bill_id } : null);
           const allReady =
             activeOrders.length > 0 &&
-            activeOrders.every((o) => o.status === "READY");
+            activeOrders.every(isDinerOrderReady);
           if (targetBill && isBillCashRequested(targetBill) && allReady) {
             btn.innerHTML = "💵 Báo lại nhân viên ra thu tiền mặt";
           } else {
@@ -11225,7 +11276,7 @@
           const allReady =
             Array.isArray(ordersForBill) &&
             ordersForBill.length > 0 &&
-            ordersForBill.every((o) => o.status === "READY");
+            ordersForBill.every(isDinerOrderReady);
           if (isCashReq && allReady) {
             return { stateClass: "cash-requested", isCashReq: true };
           }
@@ -11297,7 +11348,7 @@
           selectorEl.className = `single-bill-info-banner ${stateClass}`;
           selectorEl.innerHTML = `
             ${isCashReq ? '<span class="bill-cash-dot" aria-hidden="true"></span>' : ""}
-            <span class="bill-code-tag">${fallbackBillId ? `Hóa đơn 1 (#${fallbackBillId})` : "Hóa đơn 1"}</span>
+            <span class="bill-code-tag">${fallbackBillId ? `Hóa đơn 1 (#${fallbackDisplayNumber})` : "Hóa đơn 1"}</span>
             <span class="bill-meta-tag">${itemCount} món</span>
           `;
         } else {
@@ -11327,7 +11378,7 @@
         }
 
         const unfinishedItems = activeOrders.filter(
-          (i) => i.status !== "READY",
+          (i) => !isDinerOrderReady(i),
         );
         const hasUnfinished = unfinishedItems.length > 0;
 
@@ -11352,7 +11403,7 @@
           const dishSignature = `${normName}__${diningKey}__${normNote}__${unitPrice}`;
 
           let mergeKey = "";
-          if (item.status === "READY") {
+          if (isDinerOrderReady(item)) {
             mergeKey = `ready_${dishSignature}`;
           } else if (item.status === "COOKING") {
             const arrivalBatch =
@@ -11428,7 +11479,9 @@
         const activeOrders = getActiveBillOrders();
         if (activeOrders.length === 0) return;
 
-        const hasUnfinished = activeOrders.some((i) => i.status !== "READY");
+        const hasUnfinished = activeOrders.some(
+          (i) => !isDinerOrderReady(i),
+        );
         if (hasUnfinished) {
           showToast(
             "⚠️ Vui lòng đợi bếp hoàn thành tất cả các món trên hóa đơn này trước khi thanh toán!",
@@ -11603,7 +11656,9 @@
         const activeOrders = getActiveBillOrders();
         if (activeOrders.length === 0) return;
 
-        const hasUnfinished = activeOrders.some((i) => i.status !== "READY");
+        const hasUnfinished = activeOrders.some(
+          (i) => !isDinerOrderReady(i),
+        );
         if (hasUnfinished) {
           showToast(
             "⚠️ Vui lòng đợi bếp hoàn thành tất cả các món trên hóa đơn này trước khi thanh toán!",
@@ -11656,14 +11711,10 @@
             data.amount !== undefined && data.amount !== null
               ? Number(data.amount)
               : Number(data.final_amount ?? fallbackAmount);
-          const shortCode = normalizeShortCode(currentTableCode || tableId);
-          const transferDesc = encodeURIComponent(
-            `THANH TOAN BAN ${shortCode}${billIdDisplay ? " HD" + billIdDisplay : ""}`,
-          );
-          const qrSrc =
-            data.qr_url ||
-            data.qrUrl ||
-            `https://img.vietqr.io/image/MB-0901234567-compact2.png?amount=${qrFinalAmt}&addInfo=${transferDesc}`;
+          const qrSrc = data.qr_url || data.qrUrl;
+          if (!qrSrc) {
+            throw new Error("Máy chủ chưa trả về mã VietQR hợp lệ.");
+          }
 
           if (billIdDisplay && activeOrders.length > 0) {
             try {

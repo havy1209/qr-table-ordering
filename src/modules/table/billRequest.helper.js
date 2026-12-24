@@ -6,7 +6,8 @@
 //   2) mọi món hiện tại đều nằm trong snapshot (không có món mới / không tăng số lượng), và
 //   3) mọi món đã xong (READY...).
 // Có món mới ngoài snapshot -> không còn Đỏ: chưa xong = Vàng, xong hết = Xanh (phải báo lại).
-// Tách món Vàng đi -> phần còn lại lại là tập con snapshot -> tự Đỏ lại.
+// Tách hóa đơn Đỏ giữ yêu cầu trên phần gốc; tách hóa đơn màu khác xóa yêu cầu cũ
+// để phần gốc không tự Đỏ lại sau khi món ngoài snapshot được tách đi.
 const pool = require("../../config/database");
 
 const READY_STATUSES = ["READY", "COMPLETED", "DONE", "SERVED"];

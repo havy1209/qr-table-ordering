@@ -517,6 +517,14 @@ router.post("/merge", staffOnly("ADMIN", "CASHIER", "STAFF"), async (req, res) =
       source_table_id,
       target_table_id,
     });
+    for (const table_id of [source_table_id, target_table_id]) {
+      io.to(`table_${table_id}`).emit("table:updated", {
+        action: "MERGE",
+        table_id,
+        source_table_id,
+        target_table_id,
+      });
+    }
     io.to("kitchen_room").emit("kds:table_changed", {
       source_table_id,
       target_table_id,
@@ -601,6 +609,7 @@ router.post("/split-bill", staffOnly("ADMIN", "CASHIER", "STAFF"), async (req, r
       (sum, i) => sum + Number(i.quantity),
       0,
     );
+    const wasBilling = computeBillFlags(oldBill, allOldItems).is_billing;
     let totalSplitQty = 0;
     let splitAmount = 0;
     const validatedSplits = [];
@@ -646,9 +655,8 @@ router.post("/split-bill", staffOnly("ADMIN", "CASHIER", "STAFF"), async (req, r
     const newBillId = createdBill.billId;
     const newBillDisplayNumber = createdBill.displayNumber;
 
-    // HĐ tách mới KHÔNG tự Đỏ (payment_method = NULL, không snapshot) -> Vàng/Xanh, phải báo lại.
-    // HĐ gốc giữ nguyên payment_method + snapshot: phần món còn lại vẫn là tập con của snapshot
-    // nên giữ Đỏ (hoặc tự Đỏ lại nếu vừa tách món Vàng đi).
+    // HĐ tách mới không kế thừa yêu cầu thu tiền. Chỉ giữ yêu cầu của HĐ gốc
+    // nếu trước khi tách nó đang Đỏ; trạng thái khác phải báo thu lại.
 
     for (const { dbItem, qtyToMove } of validatedSplits) {
       if (qtyToMove === Number(dbItem.quantity)) {
@@ -691,6 +699,12 @@ router.post("/split-bill", staffOnly("ADMIN", "CASHIER", "STAFF"), async (req, r
       "UPDATE bills_payments SET subtotal = GREATEST(0, subtotal - ?), final_amount = GREATEST(0, final_amount - ?) WHERE id = ?",
       [splitAmount, splitAmount, oldBill.id],
     );
+    if (!wasBilling) {
+      await conn.query(
+        "UPDATE bills_payments SET payment_method = NULL, cash_request_snapshot = NULL WHERE id = ?",
+        [oldBill.id],
+      );
+    }
 
     await conn.commit();
 
@@ -703,6 +717,7 @@ router.post("/split-bill", staffOnly("ADMIN", "CASHIER", "STAFF"), async (req, r
     });
     io.to(`table_${table_id}`).emit("table:updated", {
       action: "SPLIT_BILL",
+      table_id,
       new_bill_id: newBillId,
       new_bill_display_number: newBillDisplayNumber,
     });
@@ -894,6 +909,14 @@ router.post("/transfer", staffOnly("ADMIN", "CASHIER", "STAFF"), async (req, res
       source_table_id,
       target_table_id,
     });
+    for (const table_id of [source_table_id, target_table_id]) {
+      io.to(`table_${table_id}`).emit("table:updated", {
+        action: "TRANSFER",
+        table_id,
+        source_table_id,
+        target_table_id,
+      });
+    }
     io.to("kitchen_room").emit("kds:table_changed", {
       action: "TRANSFER",
       source_table_id,

@@ -2035,7 +2035,15 @@
         let changed = false;
         Array.from(s).forEach((id) => {
           const b = open.get(id);
-          if (!b || !(b.items || []).every(syncItemReady)) {
+          const serverClearedRequest =
+            b &&
+            typeof b.cash_requested === "boolean" &&
+            !b.cash_requested;
+          if (
+            !b ||
+            serverClearedRequest ||
+            !(b.items || []).every(syncItemReady)
+          ) {
             s.delete(id);
             changed = true;
           }
