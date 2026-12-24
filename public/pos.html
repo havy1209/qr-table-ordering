@@ -1644,8 +1644,8 @@
             <button
               type="button"
               class="btn-refresh-chat"
-              onclick="clearPosChatHistory()"
-              title="Xóa lịch sử chat hiện tại"
+              onclick="refreshPosChatHistory()"
+              title="Tải lại lịch sử chat"
             >
               🔄 Làm mới
             </button>
@@ -2457,13 +2457,16 @@
       }
 
       // Lấy lại tin nhắn đã lưu trên server (kể cả tin gửi khi POS chưa mở)
-      function syncPosChatHistory() {
+      function syncPosChatHistory(restoreClearedMessages = false) {
         if (!posSession?.token) return;
         socket.emit("chat:history", { token: posSession.token }, (res) => {
           if (!posSession || !res?.success) return;
-          const cleared = Number(
-            localStorage.getItem("vres_pos_chat_cleared_seq") || 0,
-          );
+          if (restoreClearedMessages) {
+            localStorage.removeItem("vres_pos_chat_cleared_seq");
+          }
+          const cleared = restoreClearedMessages
+            ? 0
+            : Number(localStorage.getItem("vres_pos_chat_cleared_seq") || 0);
           const lastSeq = res.messages.reduce(
             (max, m) => Math.max(max, Number(m.seq)),
             0,
@@ -2480,21 +2483,8 @@
         });
       }
 
-      function clearPosChatHistory() {
-        // Nhớ mốc đã xóa để tin cũ không hiện lại khi tải từ server
-        const old = JSON.parse(
-          localStorage.getItem(POS_CHAT_STORAGE_KEY) || "[]",
-        );
-        const maxSeq = old.reduce(
-          (max, m) => Math.max(max, Number(m.seq) || 0),
-          Number(localStorage.getItem("vres_pos_chat_cleared_seq") || 0),
-        );
-        localStorage.setItem("vres_pos_chat_cleared_seq", String(maxSeq));
-        localStorage.removeItem(POS_CHAT_STORAGE_KEY);
-        posRenderedChatIds.clear();
-        dismissStaffCallBanner();
-        const box = document.getElementById("chatMessages");
-        if (box) box.innerHTML = "";
+      function refreshPosChatHistory() {
+        syncPosChatHistory(true);
       }
 
       const refreshPosRealtime = () => {
