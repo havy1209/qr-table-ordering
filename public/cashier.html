@@ -4070,7 +4070,11 @@
           unmarkBillCashRequested(billToPay);
           const paidIdInput = document.getElementById("resendBillId");
           if (paidIdInput) {
-            paidIdInput.value = String(billToPay);
+            paidIdInput.value = String(
+              data.receipt_k80?.bill?.display_number ??
+                currentBill.display_number ??
+                billToPay,
+            );
           }
           selectedHistoryBillId = Number(billToPay);
           showToast(data.message || "Thu tiền mặt thành công!", "success");
@@ -4125,8 +4129,12 @@
             tableObj?.table_number || selectedTableId,
           );
 
+          const billDisplayNumber =
+            data.bill_display_number ??
+            openSnap?.bill?.display_number ??
+            selectedBillId;
           document.getElementById("vietqrOverlayTitle").innerText =
-            `HÓA ĐƠN #${selectedBillId}`;
+            `HÓA ĐƠN #${billDisplayNumber}`;
           document.getElementById("vietqrOverlayMeta").innerText =
             `${tableText} • VIETQR`;
           document.getElementById("vietqrImg").src = data.qrUrl;
@@ -4201,7 +4209,11 @@
           saveVoucherForBill(billToPay, "");
           const paidIdInput = document.getElementById("resendBillId");
           if (paidIdInput) {
-            paidIdInput.value = String(billToPay);
+            paidIdInput.value = String(
+              data.receipt_k80?.bill?.display_number ??
+                snapForConfirm?.bill?.display_number ??
+                billToPay,
+            );
           }
           selectedHistoryBillId = Number(billToPay);
           showToast(
