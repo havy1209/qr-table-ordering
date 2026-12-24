@@ -876,7 +876,7 @@ router.post("/ereceipt/customer-resend", async (req, res) => {
 
     const displayNumber = bill.display_number ?? bill.id;
     const message = delivery.mocked
-      ? `Đã lưu email cho hóa đơn #${displayNumber}, nhưng hiện chưa gửi được thư.`
+      ? `Mô phỏng đã gửi hóa đơn #${displayNumber} đến email ${email}.`
       : `Đã gửi hóa đơn #${displayNumber} đến email ${email}.`;
     res.json({
       success: true,
