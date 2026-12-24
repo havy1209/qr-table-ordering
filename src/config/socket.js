@@ -1,6 +1,5 @@
 const { Server } = require("socket.io");
 const pool = require("./database");
-const jwt = require("jsonwebtoken");
 
 // Bảng lưu live chat để POS vào sau vẫn xem được
 async function ensureChatTable() {
@@ -180,8 +179,12 @@ function initSocket(server) {
     // Bếp cập nhật trạng thái món -> lưu vào MySQL & sync ngược lại khách (UC07 -> UC03)
     socket.on(
       "kds:update_status",
-      async ({ order_id, table_id, status, cooking_batch }) => {
+      async ({ order_id, table_id, status, cooking_batch, token }) => {
         try {
+          const { verifySession } = require("../middlewares/auth.middleware");
+          const user = await verifySession(token);
+          if (!["ADMIN", "KITCHEN", "STAFF"].includes(String(user.role).toUpperCase())) return;
+
           // 1. Cập nhật trạng thái món trong MySQL
           await pool.query(
             "UPDATE orders_order_items SET status = ? WHERE id = ?",
@@ -312,8 +315,8 @@ function initSocket(server) {
     socket.on("chat:history", async (data, reply) => {
       if (typeof reply !== "function") return;
       try {
-        const { JWT_SECRET } = require("../middlewares/auth.middleware");
-        const user = jwt.verify(String(data?.token || ""), JWT_SECRET);
+        const { verifySession } = require("../middlewares/auth.middleware");
+        const user = await verifySession(data?.token);
         const role = String(user.role || "").toUpperCase();
         if (!["ADMIN", "STAFF", "CASHIER"].includes(role)) {
           return reply({ success: false });

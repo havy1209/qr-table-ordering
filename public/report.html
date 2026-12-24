@@ -434,7 +434,8 @@
         }
       }
     </style>
-  </head>
+    <script src="/staff-auth.js"></script>
+</head>
   <body>
     <header class="topbar">
       <div class="topbar-left">
@@ -800,6 +801,12 @@
       }
 
       const reportCtx = resolveReportContext();
+      window.getStaffToken = () => {
+        const adminToken = localStorage.getItem("admin_token") || "";
+        if (reportCtx.from === "admin" && adminToken) return adminToken;
+        const raw = sessionStorage.getItem("cashier_token") || localStorage.getItem("cashier_token");
+        try { return JSON.parse(raw)?.token || adminToken; } catch (e) { return adminToken; }
+      };
 
       function escapeHtml(value) {
         return String(value ?? "")

@@ -1882,7 +1882,8 @@
         outline-offset: 2px;
       }
     </style>
-  </head>
+    <script src="/staff-auth.js"></script>
+</head>
   <body>
     <!-- 1. MÀN HÌNH ĐĂNG NHẬP -->
     <div id="loginScreen" class="login-wrap">
@@ -3189,6 +3190,7 @@
 
     <script>
       let authToken = localStorage.getItem("admin_token") || "";
+      window.getStaffToken = () => authToken;
       let allCategories = [];
       let allMenuItems = [];
       let allTables = [];

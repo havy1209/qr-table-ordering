@@ -17,6 +17,7 @@ const {
 const {
   verifyJWT,
   authorizeRoles,
+  staffOnly,
 } = require("../../middlewares/auth.middleware");
 
 function inferDiningType(rawNote = "", rawType = "") {
@@ -392,7 +393,7 @@ async function recalculateBillTotals(conn, billId) {
 }
 
 // 3. Gộp bàn: Chuyển toàn bộ món từ bàn nguồn sang bàn đích (UC10)
-router.post("/merge", async (req, res) => {
+router.post("/merge", staffOnly("ADMIN", "CASHIER", "STAFF"), async (req, res) => {
   const { source_table_id, target_table_id, merge_mode = "COMBINE" } = req.body;
   if (
     !source_table_id ||
@@ -529,7 +530,7 @@ router.post("/merge", async (req, res) => {
 });
 
 // 4. Tách món ra hóa đơn mới (Hỗ trợ tách theo từng ly/số lượng - UC10)
-router.post("/split-bill", async (req, res) => {
+router.post("/split-bill", staffOnly("ADMIN", "CASHIER", "STAFF"), async (req, res) => {
   const { table_id, bill_id, split_items, order_item_ids } = req.body;
 
   let itemsToSplit = [];
@@ -715,7 +716,7 @@ router.post("/split-bill", async (req, res) => {
 });
 
 // 4b. Gộp nhiều hóa đơn (bao gồm hóa đơn gốc & các hóa đơn tách) trên cùng một bàn thành 1 hóa đơn (UC10)
-router.post("/merge-bills", async (req, res) => {
+router.post("/merge-bills", staffOnly("ADMIN", "CASHIER", "STAFF"), async (req, res) => {
   const { table_id, bill_ids } = req.body;
   const uniqueIds = Array.isArray(bill_ids)
     ? [
@@ -810,7 +811,7 @@ router.post("/merge-bills", async (req, res) => {
 });
 
 // 5. Chuyển bàn Chuyển toàn bộ hóa đơn chưa thanh toán & món sang bàn đích đang trống (UC10)
-router.post("/transfer", async (req, res) => {
+router.post("/transfer", staffOnly("ADMIN", "CASHIER", "STAFF"), async (req, res) => {
   const { source_table_id, target_table_id } = req.body;
   if (
     !source_table_id ||

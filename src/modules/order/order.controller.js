@@ -36,7 +36,7 @@ function formatNoteWithDiningType(rawNote, diningType) {
   return stripped ? `${prefix} ${stripped}` : prefix;
 }
 
-router.get("/active", async (req, res) => {
+router.get("/active", verifyJWT, authorizeRoles("ADMIN", "KITCHEN", "CASHIER", "STAFF"), async (req, res) => {
   try {
     const [rows] = await pool.query(`
       SELECT o.id, o.table_id, t.table_number, o.bill_id, o.menu_item_id,

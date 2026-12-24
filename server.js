@@ -11,7 +11,6 @@ const http = require("http");
 const cors = require("cors");
 const path = require("path");
 const dotenv = require("dotenv");
-const jwt = require("jsonwebtoken");
 
 dotenv.config();
 
@@ -30,10 +29,13 @@ app.use(express.static(path.join(__dirname, "public")));
 
 // Database pool
 const pool = require("./src/config/database");
-const { JWT_SECRET } = require("./src/middlewares/auth.middleware");
+const {
+  verifySession,
+  staffOnly,
+} = require("./src/middlewares/auth.middleware");
 
 // Middleware kiểm tra quyền Thu ngân / Admin cho các API nghiệp vụ tại quầy thu ngân
-function requireCashierOrAdmin(req, res, next) {
+async function requireCashierOrAdmin(req, res, next) {
   const authHeader = req.headers["authorization"];
   const token = authHeader && authHeader.split(" ")[1];
   if (!token) {
@@ -43,7 +45,7 @@ function requireCashierOrAdmin(req, res, next) {
     });
   }
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = await verifySession(token);
     const role = String(decoded.role || "")
       .trim()
       .toUpperCase();
@@ -56,7 +58,7 @@ function requireCashierOrAdmin(req, res, next) {
     req.user = decoded;
     next();
   } catch (err) {
-    return res.status(403).json({
+    return res.status(401).json({
       success: false,
       message: "Phiên đăng nhập Thu ngân không hợp lệ hoặc đã hết hạn!",
     });
@@ -79,6 +81,16 @@ app.use(
     "/api/payment/ereceipt/resend",
   ],
   requireCashierOrAdmin,
+);
+
+// Xác nhận đã nhận tiền: chỉ Thu ngân/Admin. DEMO_MODE=true mở nút giả lập cho khách
+app.use("/api/payment/force-confirm", requireCashierOrAdmin);
+app.use(
+  ["/api/payment/confirm", "/api/payment/mock-webhook"],
+  (req, res, next) =>
+    process.env.DEMO_MODE === "true"
+      ? next()
+      : requireCashierOrAdmin(req, res, next),
 );
 
 app.use("/api/admin", adminRoutes);
@@ -194,7 +206,7 @@ app.put("/api/admin/vouchers/:id", async (req, res) => {
   }
 });
 
-app.delete("/api/admin/vouchers/:id", async (req, res) => {
+app.delete("/api/admin/vouchers/:id", staffOnly("ADMIN"), async (req, res) => {
   try {
     await ensureVouchersTable();
     await pool.query("DELETE FROM vouchers WHERE id = ?", [req.params.id]);
@@ -256,7 +268,7 @@ app.post("/api/admin/users", async (req, res) => {
     }
     if (passCol) {
       fields.push(passCol);
-      values.push(password || "123456");
+      values.push(password);
     }
 
     const placeholders = fields.map(() => "?").join(", ");
@@ -831,6 +843,14 @@ app.get("/", (req, res) => {
 });
 
 const PORT = process.env.PORT ? process.env.PORT : 3000;
+// Trang 404: đặt sau tất cả các route. API sai đường dẫn thì trả JSON
+app.use((req, res) => {
+  if (req.path.startsWith("/api/")) {
+    return res.status(404).json({ success: false, message: "Không tìm thấy API!" });
+  }
+  res.status(404).sendFile(path.join(__dirname, "public", "404.html"));
+});
+
 server.listen(PORT, () => {
   console.log(`=======================================================`);
   console.log(`🚀 Server đang khởi chạy tại: http://localhost:${PORT}`);

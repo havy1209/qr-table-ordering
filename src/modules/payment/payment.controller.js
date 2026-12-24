@@ -576,12 +576,15 @@ router.post("/mock-webhook", async (req, res) => {
 
 router.post("/vietqr-webhook", async (req, res) => {
   try {
-    const secret = process.env.VIETQR_WEBHOOK_SECRET
-      ? process.env.VIETQR_WEBHOOK_SECRET
-      : "vres_hmac_secret";
+    const secret = process.env.VIETQR_WEBHOOK_SECRET;
+    if (!secret) {
+      return res
+        .status(503)
+        .json({ success: false, message: "Chưa cấu hình VIETQR_WEBHOOK_SECRET!" });
+    }
     const signature = req.headers["x-webhook-signature"];
 
-    if (signature) {
+    {
       const expected = crypto
         .createHmac("sha256", secret)
         .update(JSON.stringify(req.body))
@@ -604,6 +607,16 @@ router.post("/vietqr-webhook", async (req, res) => {
         success: false,
         message: "Không nhận diện được mã hóa đơn từ Webhook!",
       });
+    }
+
+    const [due] = await pool.query(
+      "SELECT final_amount FROM bills_payments WHERE id = ?",
+      [billId],
+    );
+    if (!due[0] || !(Number(req.body.amount) >= Number(due[0].final_amount))) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Số tiền không khớp hóa đơn!" });
     }
 
     await settleBillAndNotify(

@@ -1,10 +1,34 @@
 const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
 const pool = require("../config/database");
 
+if (process.env.NODE_ENV === "production" && !process.env.JWT_SECRET) {
+  throw new Error("Thiếu JWT_SECRET trong môi trường production!");
+}
 const JWT_SECRET = process.env.JWT_SECRET || "super_secret_jwt_key_2026";
 
+const staffOnly = (...roles) => [verifyJWT, authorizeRoles(...roles)];
+
 // 1. Middleware xác thực JWT cho Nhân sự / Quản trị viên (UC13 / REQ-03)
-function verifyJWT(req, res, next) {
+// Dấu vân tay mật khẩu: đổi mật khẩu thì token cũ hết hiệu lực
+function passwordVersion(hash) {
+  return crypto.createHash("sha256").update(String(hash || "")).digest("hex").slice(0, 16);
+}
+
+// Kiểm tra chữ ký token, rồi đối chiếu tài khoản hiện tại trong DB
+async function verifySession(token) {
+  const decoded = jwt.verify(String(token || ""), JWT_SECRET);
+  const [rows] = await pool.query("SELECT * FROM users WHERE id = ?", [decoded.id]);
+  const user = rows[0];
+  if (!user || user.is_active === 0 || decoded.pv !== passwordVersion(user.password_hash)) {
+    const err = new Error("Phiên đã bị thu hồi");
+    err.name = "JsonWebTokenError";
+    throw err;
+  }
+  return { ...decoded, role: user.role };
+}
+
+async function verifyJWT(req, res, next) {
   const authHeader = req.headers["authorization"];
   const token = authHeader && authHeader.split(" ")[1];
 
@@ -15,15 +39,17 @@ function verifyJWT(req, res, next) {
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
-    req.user = decoded; // { id, username, role, email }
-    next();
+    req.user = await verifySession(token);
   } catch (err) {
-    return res.status(403).json({
+    const badToken = ["JsonWebTokenError", "TokenExpiredError"].includes(err.name);
+    return res.status(badToken ? 401 : 500).json({
       success: false,
-      message: "Phiên đăng nhập hết hạn hoặc Token không hợp lệ!",
+      message: badToken
+        ? "Phiên đăng nhập hết hạn hoặc mật khẩu đã thay đổi, vui lòng đăng nhập lại!"
+        : err.message,
     });
   }
+  next();
 }
 
 // 2. Middleware phân quyền theo vai trò RBAC (Admin / Cashier / Kitchen)
@@ -92,7 +118,10 @@ async function verifyTableToken(req, res, next) {
 
 module.exports = {
   verifyJWT,
+  verifySession,
+  passwordVersion,
   authorizeRoles,
+  staffOnly,
   verifyTableToken,
   JWT_SECRET,
 };

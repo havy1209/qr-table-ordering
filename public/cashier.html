@@ -1521,7 +1521,8 @@
         outline-offset: 2px;
       }
     </style>
-  </head>
+    <script src="/staff-auth.js"></script>
+</head>
   <body>
     <div id="cashierLoginScreen" class="login-overlay">
       <div class="login-card">
@@ -2105,6 +2106,7 @@
       const RECEIPT_SNAPSHOT_KEY = "vres_paid_receipt_snapshots_v1";
       const VOUCHER_CACHE_KEY = "vres_applied_vouchers_v1";
       let cashierSession = null;
+      window.getStaffToken = () => cashierSession && cashierSession.token;
       let tablesCache = [];
       let paidBillsCache = [];
       let selectedTableId = null;

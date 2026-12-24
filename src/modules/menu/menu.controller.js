@@ -562,7 +562,7 @@ router.patch(
 );
 
 // Bếp báo hết hàng / mở bán lại tức thì (UC08 / REQ-04)
-router.patch("/:id/availability", async (req, res) => {
+router.patch("/:id/availability", verifyJWT, authorizeRoles("ADMIN", "KITCHEN", "STAFF"), async (req, res) => {
   const { id } = req.params;
   const { is_available } = req.body;
   try {

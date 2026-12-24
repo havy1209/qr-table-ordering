@@ -758,7 +758,8 @@
         outline-offset: 2px;
       }
     </style>
-  </head>
+    <script src="/staff-auth.js"></script>
+</head>
   <body>
     <div id="kdsLoginScreen" class="login-overlay">
       <div class="login-card">
@@ -962,6 +963,7 @@
       const KDS_LOGGED_OUT_KEY = "vres_kds_manual_logout_v1";
       const KDS_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
       let kdsSession = null;
+      window.getStaffToken = () => kdsSession && kdsSession.token;
       let kdsStarted = false;
 
       function toggleKdsPassword() {
@@ -1803,6 +1805,7 @@
             table_id: tableId,
             status,
             cooking_batch: cookingBatch,
+            token: kdsSession && kdsSession.token,
           });
 
           if (existing) {

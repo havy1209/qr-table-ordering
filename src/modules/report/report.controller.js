@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const pool = require("../../config/database");
+const { staffOnly } = require("../../middlewares/auth.middleware");
 
 // Giờ Việt Nam (UTC+7), không phụ thuộc múi giờ của máy chủ
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -35,7 +36,7 @@ function formatDisplayTime(dateInput) {
   return d.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 }
 
-router.get("/revenue", async (req, res) => {
+router.get("/revenue", staffOnly("ADMIN", "CASHIER"), async (req, res) => {
   try {
     const { from, to, shift, payment_method } = req.query;
 

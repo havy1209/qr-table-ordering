@@ -1365,7 +1365,8 @@
         outline-offset: 2px;
       }
     </style>
-  </head>
+    <script src="/staff-auth.js"></script>
+</head>
   <body>
     <div id="posToastContainer" class="pos-toast-container"></div>
 
@@ -1679,6 +1680,7 @@
       const POS_LOGGED_OUT_KEY = "vres_pos_manual_logout_v1";
       const POS_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
       let posSession = null;
+      window.getStaffToken = () => posSession && posSession.token;
 
       function togglePosPassword() {
         const input = document.getElementById("posPassword");

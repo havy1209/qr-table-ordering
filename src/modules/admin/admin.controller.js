@@ -8,6 +8,7 @@ const {
   verifyJWT,
   authorizeRoles,
   JWT_SECRET,
+  passwordVersion,
 } = require("../../middlewares/auth.middleware");
 
 async function ensureUsersActiveColumn() {
@@ -69,13 +70,8 @@ router.post("/login", async (req, res) => {
     }
 
     const hashVal = user.password_hash || user.password || "";
-    const isMatch =
-      (hashVal &&
-        (await bcrypt
-          .compare(String(password), String(hashVal))
-          .catch(() => false))) ||
-      (password === "123456" &&
-        ["admin", "thungan01", "bep01"].includes(user.username));
+    const isMatch = Boolean(hashVal) &&
+      (await bcrypt.compare(String(password), String(hashVal)).catch(() => false));
 
     if (!isMatch) {
       return res
@@ -89,6 +85,7 @@ router.post("/login", async (req, res) => {
         username: user.username,
         role: user.role,
         email: user.email,
+        pv: passwordVersion(user.password_hash),
       },
       JWT_SECRET,
       { expiresIn: "12h" },
@@ -522,7 +519,12 @@ router.post(
   async (req, res) => {
     try {
       const { id } = req.params;
-      const newPass = req.body.new_password ? req.body.new_password : "123456";
+      const newPass = String(req.body.new_password || "").trim();
+      if (!newPass) {
+        return res
+          .status(400)
+          .json({ success: false, message: "Vui lòng nhập mật khẩu mới!" });
+      }
       const hashed = await bcrypt.hash(String(newPass), 10);
       await pool.query("UPDATE users SET password_hash = ? WHERE id = ?", [
         hashed,
