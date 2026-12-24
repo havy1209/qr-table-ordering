@@ -8413,8 +8413,21 @@
       });
 
       let liveAlertTimer = null;
+      let pickerTableRefreshTimer = null;
+
+      function schedulePickerTableRefresh() {
+        if (pickerTableRefreshTimer) clearTimeout(pickerTableRefreshTimer);
+        pickerTableRefreshTimer = setTimeout(() => {
+          pickerTableRefreshTimer = null;
+          if (currentViewMode === "picker") loadAllTablesForPicker();
+        }, 100);
+      }
 
       socket.on("order:status_updated", (data) => {
+        if (currentViewMode === "picker") {
+          schedulePickerTableRefresh();
+          return;
+        }
         if (!hasScannedTable) return;
         const targetOrder = placedOrders.find((o) => o.id === data.order_id);
         if (!targetOrder && String(data.table_id) !== String(tableId)) return;
