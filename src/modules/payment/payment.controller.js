@@ -809,14 +809,12 @@ router.post("/ereceipt/customer-resend", async (req, res) => {
     billId < 1 ||
     !tableId ||
     !qrToken ||
-    email.length > 254 ||
-    !/^[\x21-\x7E]+$/.test(email) ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    !/^[a-zA-Z0-9._%+-]+@gmail\.com$/i.test(email)
   ) {
     return res.status(400).json({
       success: false,
       message:
-        "Vui lòng kiểm tra mã hóa đơn, mã QR bàn và email không dấu.",
+        "Vui lòng kiểm tra mã hóa đơn, mã QR bàn và Gmail có đuôi @gmail.com.",
     });
   }
 
