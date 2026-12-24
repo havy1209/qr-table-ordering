@@ -799,6 +799,22 @@
         gap: 8px;
       }
 
+      .chat-history-cleared {
+        align-self: center;
+        color: #7f8c8d;
+        font-size: 12px;
+        text-align: center;
+      }
+      .chat-history-link {
+        border: 0;
+        padding: 0;
+        background: none;
+        color: #2980b9;
+        cursor: pointer;
+        font: inherit;
+        text-decoration: underline;
+      }
+
       .msg {
         padding: 8px 12px;
         border-radius: 10px;
@@ -2443,6 +2459,18 @@
         const box = document.getElementById("chatMessages");
         if (box) box.innerHTML = "";
         posRenderedChatIds.clear();
+        if (localStorage.getItem("vres_pos_chat_cleared_seq") !== null) {
+          const notice = document.createElement("div");
+          notice.className = "chat-history-cleared";
+          notice.append("Khung chat đã làm sạch. ");
+          const historyButton = document.createElement("button");
+          historyButton.type = "button";
+          historyButton.className = "chat-history-link";
+          historyButton.textContent = "Xem lại lịch sử";
+          historyButton.addEventListener("click", restoreClearedPosChatHistory);
+          notice.appendChild(historyButton);
+          box?.appendChild(notice);
+        }
         const saved = JSON.parse(
           localStorage.getItem(POS_CHAT_STORAGE_KEY) || "[]",
         );
@@ -2457,12 +2485,17 @@
       }
 
       // Lấy lại tin nhắn đã lưu trên server (kể cả tin gửi khi POS chưa mở)
-      function syncPosChatHistory() {
+      function syncPosChatHistory(restoreClearedMessages = false) {
         if (!posSession?.token) return;
         socket.emit("chat:history", { token: posSession.token }, (res) => {
           if (!posSession || !res?.success) return;
+          if (restoreClearedMessages) {
+            localStorage.removeItem("vres_pos_chat_cleared_seq");
+          }
           const cleared = Number(
-            localStorage.getItem("vres_pos_chat_cleared_seq") || 0,
+            restoreClearedMessages
+              ? 0
+              : localStorage.getItem("vres_pos_chat_cleared_seq") || 0,
           );
           const lastSeq = res.messages.reduce(
             (max, m) => Math.max(max, Number(m.seq)),
@@ -2480,6 +2513,10 @@
         });
       }
 
+      function restoreClearedPosChatHistory() {
+        syncPosChatHistory(true);
+      }
+
       function clearPosChatHistory() {
         const old = JSON.parse(
           localStorage.getItem(POS_CHAT_STORAGE_KEY) || "[]",
@@ -2490,10 +2527,8 @@
         );
         localStorage.setItem("vres_pos_chat_cleared_seq", String(maxSeq));
         localStorage.removeItem(POS_CHAT_STORAGE_KEY);
-        posRenderedChatIds.clear();
         dismissStaffCallBanner();
-        const box = document.getElementById("chatMessages");
-        if (box) box.innerHTML = "";
+        restorePosChatHistory();
       }
 
       const refreshPosRealtime = () => {
