@@ -2935,6 +2935,8 @@
         listEl.innerHTML = bills
           .map((bill, idx) => {
             const groupedItems = groupBillItemsForDisplay(bill.items || []);
+            const displayBillNumber =
+              bill.display_number ?? bill.displayNumber ?? safeBillId;
             const itemsSum = groupedItems.reduce(
               (acc, it) =>
                 acc + Number(it.price || 0) * Number(it.quantity || 1),
@@ -2954,7 +2956,7 @@
                                 ? `<input type="checkbox" class="bill-merge-chk" value="${safeBillId}" data-bill-id="${safeBillId}" onchange="toggleBillCheckboxes('${safeBillId}', this.checked)" title="Chọn hóa đơn này để gộp và chọn/bỏ chọn tất cả món bên dưới">`
                                 : ""
                             }
-                            <span>Hóa đơn ${safeBillId ? `#${safeBillId}` : ""} ${idx === 0 ? "(Gốc)" : "(Đã tách)"}</span>
+                            <span>Hóa đơn ${displayBillNumber ? `#${displayBillNumber}` : ""} ${idx === 0 ? "(Gốc)" : "(Đã tách)"}</span>
                         </label>
                         <span>${billAmount.toLocaleString("vi-VN")}đ</span>
                     </div>
@@ -3220,9 +3222,14 @@
 
         const totalSelectedBills = rawChosenByBill.size;
         const itemsByBill = new Map();
+        const displayNumberByBillId = new Map();
         for (const [billId, chosenItems] of rawChosenByBill.entries()) {
           const billObj = billsInTable.find(
             (b) => Number(b.id ?? b.bill_id) === billId,
+          );
+          displayNumberByBillId.set(
+            billId,
+            billObj?.display_number ?? billObj?.id ?? billId,
           );
           const groupedBillItems = billObj
             ? groupBillItemsForDisplay(billObj.items || [])
@@ -3243,7 +3250,7 @@
             if (remainingTotalQty < 1 || remainingLineCount < 1) {
               const warnText =
                 totalSelectedBills > 1
-                  ? `Hóa đơn #${billId}: Hóa đơn phải còn lại ít nhất 1 món (số lượng tối thiểu 1) sau khi tách!`
+                  ? `Hóa đơn #${displayNumberByBillId.get(billId)}: Hóa đơn phải còn lại ít nhất 1 món (số lượng tối thiểu 1) sau khi tách!`
                   : "Hóa đơn phải còn lại ít nhất 1 món (số lượng tối thiểu 1) sau khi tách!";
               showPosToast(warnText, "warning");
               continue;
@@ -3315,7 +3322,7 @@
               (res.ok ? "Tách hóa đơn thành công!" : "Tách hóa đơn thất bại!");
             const displayMsg =
               totalSelectedBills > 1
-                ? `Hóa đơn #${bill_id}: ${rawMsg}`
+                ? `Hóa đơn #${displayNumberByBillId.get(bill_id) ?? bill_id}: ${rawMsg}`
                 : rawMsg;
 
             if (res.ok) {

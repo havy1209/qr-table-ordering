@@ -816,7 +816,11 @@ router.get("/reviews", async (req, res) => {
   try {
     await ensureReviewsTable();
     const [rows] = await pool.query(
-      "SELECT * FROM customer_reviews ORDER BY id DESC LIMIT 200",
+      `SELECT r.*, b.display_number
+       FROM customer_reviews r
+       LEFT JOIN bills_payments b ON b.id = r.bill_id
+       ORDER BY r.id DESC
+       LIMIT 200`,
     );
     const reviews = rows.map((r) => {
       let items = [];

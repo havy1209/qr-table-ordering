@@ -9,6 +9,9 @@ const {
 } = require("../../config/socket");
 const crypto = require("crypto");
 const {
+  insertBillWithDisplayNumber,
+} = require("../billNumber.helper");
+const {
   ensureSnapshotColumn,
   computeBillFlags,
   mergeSnapshots,
@@ -466,11 +469,10 @@ router.post("/merge", staffOnly("ADMIN", "CASHIER", "STAFF"), async (req, res) =
       if (tgtBills.length > 0) {
         tgtBillId = tgtBills[0].id;
       } else {
-        const [ins] = await conn.query(
-          "INSERT INTO bills_payments (table_id, subtotal, discount_amount, final_amount, is_paid, payment_method) VALUES (?, 0, 0, 0, FALSE, NULL)",
-          [target_table_id],
-        );
-        tgtBillId = ins.insertId;
+        const createdBill = await insertBillWithDisplayNumber(conn, {
+          tableId: target_table_id,
+        });
+        tgtBillId = createdBill.billId;
       }
 
       // Gộp: cộng snapshot của các HĐ đã báo thu tiền. Món của HĐ chưa báo nằm ngoài
@@ -632,15 +634,17 @@ router.post("/split-bill", staffOnly("ADMIN", "CASHIER", "STAFF"), async (req, r
       await conn.rollback();
       return res.status(400).json({
         success: false,
-        message: `Hóa đơn #${oldBill.id} phải giữ lại ít nhất 1 món/ly!`,
+        message: `Hóa đơn #${oldBill.display_number || oldBill.id} phải giữ lại ít nhất 1 món/ly!`,
       });
     }
 
-    const [newBillRes] = await conn.query(
-      "INSERT INTO bills_payments (table_id, subtotal, discount_amount, final_amount, is_paid, payment_method) VALUES (?, ?, 0, ?, FALSE, NULL)",
-      [table_id, splitAmount, splitAmount],
-    );
-    const newBillId = newBillRes.insertId;
+    const createdBill = await insertBillWithDisplayNumber(conn, {
+      tableId: table_id,
+      subtotal: splitAmount,
+      finalAmount: splitAmount,
+    });
+    const newBillId = createdBill.billId;
+    const newBillDisplayNumber = createdBill.displayNumber;
 
     // HĐ tách mới KHÔNG tự Đỏ (payment_method = NULL, không snapshot) -> Vàng/Xanh, phải báo lại.
     // HĐ gốc giữ nguyên payment_method + snapshot: phần món còn lại vẫn là tập con của snapshot
@@ -695,16 +699,19 @@ router.post("/split-bill", staffOnly("ADMIN", "CASHIER", "STAFF"), async (req, r
       action: "SPLIT_BILL",
       table_id,
       new_bill_id: newBillId,
+      new_bill_display_number: newBillDisplayNumber,
     });
     io.to(`table_${table_id}`).emit("table:updated", {
       action: "SPLIT_BILL",
       new_bill_id: newBillId,
+      new_bill_display_number: newBillDisplayNumber,
     });
 
     res.json({
       success: true,
-      message: `Đã tách thành hóa đơn mới #${newBillId}!`,
+      message: `Đã tách thành hóa đơn mới #${newBillDisplayNumber}!`,
       new_bill_id: newBillId,
+      new_bill_display_number: newBillDisplayNumber,
       split_amount: splitAmount,
     });
   } catch (err) {
@@ -762,6 +769,8 @@ router.post("/merge-bills", staffOnly("ADMIN", "CASHIER", "STAFF"), async (req, 
     }
 
     const primaryBillId = bills[0].id;
+    const primaryBillDisplayNumber =
+      bills[0].display_number || primaryBillId;
     const secondaryBillIds = bills.slice(1).map((b) => b.id);
 
     await conn.query(
@@ -791,16 +800,19 @@ router.post("/merge-bills", staffOnly("ADMIN", "CASHIER", "STAFF"), async (req, 
       action: "MERGE_BILLS",
       table_id,
       primary_bill_id: primaryBillId,
+      primary_bill_display_number: primaryBillDisplayNumber,
     });
     io.to(`table_${table_id}`).emit("table:updated", {
       action: "MERGE_BILLS",
       primary_bill_id: primaryBillId,
+      primary_bill_display_number: primaryBillDisplayNumber,
     });
 
     res.json({
       success: true,
-      message: `Đã gộp các hóa đơn đã chọn về Hóa đơn #${primaryBillId}!`,
+      message: `Đã gộp các hóa đơn đã chọn về Hóa đơn #${primaryBillDisplayNumber}!`,
       primary_bill_id: primaryBillId,
+      primary_bill_display_number: primaryBillDisplayNumber,
     });
   } catch (err) {
     await conn.rollback();

@@ -84,6 +84,7 @@ flowchart LR
 **Yêu cầu:** Node.js 18 trở lên, MySQL 8 hoặc MariaDB.
 
 ```bash
+- Số hóa đơn khách nhìn thấy được cấp riêng theo thứ tự; ID nội bộ vẫn dùng để liên kết dữ liệu và có thể không liên tục.
 npm install
 ```
 

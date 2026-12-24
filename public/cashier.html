@@ -2725,7 +2725,11 @@
           .toLowerCase();
 
         return paidBillsCache.filter((b) => {
-          const matchId = !filterDigits || String(b.id).includes(filterDigits);
+          const billNumber = String(b.display_number ?? b.id);
+          const matchId =
+            !filterDigits ||
+            billNumber.includes(filterDigits) ||
+            String(b.id).includes(filterDigits);
           const billEmail = String(b.customer_email || "").toLowerCase();
           const matchEmail = !filterEmail || billEmail.includes(filterEmail);
           return matchId && matchEmail;
@@ -2750,9 +2754,11 @@
 
         const filtered = getFilteredPaidBills();
         if (filterDigits) {
-          const exactIdMatch = filtered.find(
-            (b) => String(b.id) === filterDigits,
-          );
+          const exactIdMatch =
+            filtered.find(
+              (b) => String(b.display_number ?? b.id) === filterDigits,
+            ) ||
+            filtered.find((b) => String(b.id) === filterDigits);
           if (exactIdMatch) {
             selectedHistoryBillId = exactIdMatch.id;
             if (!filterEmail && exactIdMatch.customer_email) {
@@ -3499,7 +3505,7 @@
         const filteredOpenBills = openKw
           ? taggedBills.filter(({ bill, tag }) => {
               const labelText =
-                `hđ #${bill.id} ${bill.id} ${tag} ${bill.final_amount} ${fmtMoney(bill.final_amount)}`.toLowerCase();
+                `hđ #${bill.display_number ?? bill.id} ${bill.display_number ?? bill.id} ${bill.id} ${tag} ${bill.final_amount} ${fmtMoney(bill.final_amount)}`.toLowerCase();
               return labelText.includes(openKw);
             })
           : taggedBills;
@@ -3523,7 +3529,7 @@
                     countUnreadyItems(b.items) === 0;
                   return `
                   <button type="button" class="bill-chip ${isReq ? "billing-req" : isDone ? "all-ready" : ""} ${isActive ? "active" : ""}" onclick="pickBill(${b.id})">
-                    ${isReq ? `<span class="bill-dot-req" title="Khách yêu cầu thu tiền mặt"></span>` : ""}HĐ #${b.id} ${tag} - ${fmtMoney(b.final_amount)}
+                    ${isReq ? `<span class="bill-dot-req" title="Khách yêu cầu thu tiền mặt"></span>` : ""}HĐ #${b.display_number ?? b.id} ${tag} - ${fmtMoney(b.final_amount)}
                   </button>
                 `;
                 })
@@ -3900,7 +3906,7 @@
           </div>
           <div class="rc-body">
             <div class="rc-row">
-              <b style="font-size:16px;">Hóa đơn #${Number(b.id)}</b>
+              <b style="font-size:16px;">Hóa đơn #${Number(b.display_number ?? b.id)}</b>
               <span style="background:#dcfce7; color:#16a34a; border-radius:20px; padding:4px 10px; font-weight:700; font-size:11.5px; white-space:nowrap;">Đã thanh toán</span>
             </div>
             <div class="rc-muted" style="margin-top:2px;">${meta}</div>
@@ -3967,7 +3973,7 @@
         const billToPay = selectedBillId;
         const tableToPay = selectedTableId;
         const billLabel = currentBill?.id
-          ? `HĐ #${currentBill.id}`
+          ? `HĐ #${currentBill.display_number ?? currentBill.id}`
           : `HĐ #${billToPay}`;
         const tableLabel = formatTableLabel(table?.table_number || tableToPay);
         const okCash = await showConfirmModal(
@@ -4107,7 +4113,7 @@
         const amtText = fmtMoney(snapForConfirm?.bill?.final_amount || 0);
         const okQr = await showConfirmModal(
           "Xác nhận chuyển khoản",
-          `Xác nhận ngân hàng đã nhận chuyển khoản ${amtText} cho HĐ #${billToPay}`,
+          `Xác nhận ngân hàng đã nhận chuyển khoản ${amtText} cho HĐ #${snapForConfirm?.bill?.display_number ?? billToPay}`,
         );
         if (!okQr) return;
 
@@ -4209,7 +4215,7 @@
             return `
               <div class="hist-card ${isSel ? "selected-hist" : ""}" data-bill-id="${b.id}" onclick="selectHistoryBill(${b.id}, '${safeEmail}')">
                 <div style="display:flex; justify-content:space-between; font-weight:700;">
-                  <span>#${b.id} • ${tableText}</span>
+                  <span>#${b.display_number ?? b.id} • ${tableText}</span>
                   <span style="color:#52be80;">${fmtMoney(b.final_amount)}</span>
                 </div>
                 <div style="color:#bdc3c7; font-size:11.5px; margin-top:3px;">
@@ -4278,7 +4284,12 @@
         renderActiveBill();
 
         selectedHistoryBillId = billId;
-        document.getElementById("resendBillId").value = String(billId);
+        const bill = paidBillsCache.find(
+          (item) => Number(item.id) === Number(billId),
+        );
+        document.getElementById("resendBillId").value = String(
+          bill?.display_number ?? billId,
+        );
         const cleanEmail = String(email || "").trim();
         document.getElementById("resendEmail").value = cleanEmail;
         setFieldError("resendEmail", "resendEmailError", "");

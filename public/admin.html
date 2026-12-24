@@ -6324,7 +6324,7 @@
                     <div class="rev-time-text">${formatReviewDateTime(r.created_at)}</div>
                     <div class="rev-meta-badges">
                       <span class="badge badge-blue">${escapeHtml(tableTxt)}</span>
-                      ${r.bill_id ? `<span class="badge badge-gray">HĐ #${r.bill_id}</span>` : ""}
+                      ${r.bill_id ? `<span class="badge badge-gray">HĐ #${r.display_number ?? r.bill_id}</span>` : ""}
                     </div>
                   </div>
                 </td>

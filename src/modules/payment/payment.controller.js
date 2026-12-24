@@ -27,7 +27,7 @@ async function sendEReceiptEmail(toEmail, bill, items) {
 
   if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
     console.log(
-      `[SMTP Worker Mock] Đã xếp hàng gửi E-Receipt Bill #${bill.id} tới ${toEmail}`,
+      `[SMTP Worker Mock] Đã xếp hàng gửi E-Receipt Bill #${bill.display_number ?? bill.id} tới ${toEmail}`,
     );
     return { sent: true, mocked: true };
   }
@@ -55,7 +55,7 @@ async function sendEReceiptEmail(toEmail, bill, items) {
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #e2e8f0;border-radius:12px;padding:20px;">
       <h2 style="color:#ea580c;margin:0 0 6px;">VRes — Hóa Đơn Điện Tử (E-Receipt)</h2>
-      <p style="color:#64748b;font-size:13px;margin:0 0 16px;">Mã hóa đơn: <b>#${bill.id}</b> • Bàn: <b>${tableLabel}</b> • Phương thức: <b>${methodLabel}</b></p>
+      <p style="color:#64748b;font-size:13px;margin:0 0 16px;">Mã hóa đơn: <b>#${bill.display_number ?? bill.id}</b> • Bàn: <b>${tableLabel}</b> • Phương thức: <b>${methodLabel}</b></p>
       <table style="width:100%;border-collapse:collapse;font-size:13px;">
         <thead>
           <tr style="background:#f8fafc;">
@@ -78,7 +78,7 @@ async function sendEReceiptEmail(toEmail, bill, items) {
   await transporter.sendMail({
     from: `"VRes Restaurant" <${process.env.SMTP_USER}>`,
     to: toEmail,
-    subject: `[VRes] Biên lai thanh toán Hóa đơn #${bill.id}`,
+    subject: `[VRes] Biên lai thanh toán Hóa đơn #${bill.display_number ?? bill.id}`,
     html,
   });
 
@@ -238,6 +238,7 @@ async function settleBillAndNotify(
       .to("pos_cashier")
       .emit("payment:success", {
         bill_id: Number(billId),
+        bill_display_number: bill.display_number,
         table_id: bill.table_id,
         status: newTableStatus,
         paid_hold: paidHold,
@@ -299,6 +300,7 @@ router.post("/apply-voucher", async (req, res) => {
       return res.json({
         success: true,
         bill_id: bill.id,
+        bill_display_number: bill.display_number,
         subtotal,
         discount_amount: 0,
         final_amount: subtotal,
@@ -354,6 +356,7 @@ router.post("/apply-voucher", async (req, res) => {
     res.json({
       success: true,
       bill_id: bill.id,
+      bill_display_number: bill.display_number,
       voucher_code: cleanCode,
       subtotal,
       discount_amount: discount,
@@ -424,6 +427,7 @@ router.post("/request-cash", async (req, res) => {
         .to("admin_room")
         .emit("payment:cash_requested", {
           bill_id: bill.id,
+          bill_display_number: bill.display_number,
           table_id: bill.table_id,
           table_number: bill.table_number,
           final_amount: Number(bill.final_amount),
@@ -438,6 +442,7 @@ router.post("/request-cash", async (req, res) => {
     res.json({
       success: true,
       bill_id: bill.id,
+      bill_display_number: bill.display_number,
       final_amount: Number(bill.final_amount),
       message:
         "Đã báo nhân viên ra bàn thu tiền mặt! Vui lòng đợi trong giây lát.",
@@ -735,39 +740,49 @@ router.post("/ereceipt/resend", async (req, res) => {
   }
 
   try {
+    const billNumber = Number(bill_id);
+    if (!Number.isSafeInteger(billNumber) || billNumber < 1) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Mã hóa đơn không hợp lệ!" });
+    }
+
     const [bills] = await pool.query(
       `SELECT b.*, t.table_number, v.code AS voucher_code,
               UNIX_TIMESTAMP(COALESCE(b.paid_at, b.created_at)) AS paid_ts
        FROM bills_payments b
        LEFT JOIN tables t ON b.table_id = t.id
        LEFT JOIN vouchers v ON b.voucher_id = v.id
-       WHERE b.id = ?`,
-      [bill_id],
+       WHERE b.display_number = ? OR b.id = ?
+       ORDER BY CASE WHEN b.display_number = ? THEN 0 ELSE 1 END
+       LIMIT 1`,
+      [billNumber, billNumber, billNumber],
     );
     if (bills.length === 0) {
       return res
         .status(404)
         .json({ success: false, message: "Không tìm thấy hóa đơn!" });
     }
+    const bill = bills[0];
 
     const [items] = await pool.query(
       `SELECT oi.id, oi.quantity, m.name, m.price
        FROM orders_order_items oi
        JOIN menu_items m ON oi.menu_item_id = m.id
        WHERE oi.bill_id = ?`,
-      [bill_id],
+      [bill.id],
     );
 
     const cleanEmail = email.trim();
     await pool.query(
       "UPDATE bills_payments SET customer_email = ? WHERE id = ?",
-      [cleanEmail, bill_id],
+      [cleanEmail, bill.id],
     );
 
-    await sendEReceiptEmail(cleanEmail, bills[0], items);
+    await sendEReceiptEmail(cleanEmail, bill, items);
     res.json({
       success: true,
-      message: `Đã gửi Bill #${bill_id} đến ${cleanEmail}`,
+      message: `Đã gửi Bill #${bill.display_number ?? bill.id} đến ${cleanEmail}`,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

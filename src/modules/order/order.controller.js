@@ -3,6 +3,9 @@ const router = express.Router();
 const pool = require("../../config/database");
 const { getIO } = require("../../config/socket");
 const {
+  insertBillWithDisplayNumber,
+} = require("../billNumber.helper");
+const {
   validateOrderPayload,
 } = require("../../middlewares/validate.middleware");
 const {
@@ -104,28 +107,40 @@ async function createOrderHandler(req, res) {
       ? [[]]
       : chosenBillId
         ? await pool.query(
-            "SELECT id FROM bills_payments WHERE id = ? AND table_id = ? AND is_paid = FALSE",
+          "SELECT id, display_number FROM bills_payments WHERE id = ? AND table_id = ? AND is_paid = FALSE",
             [chosenBillId, table_id],
           )
         : await pool.query(
-            "SELECT id FROM bills_payments WHERE table_id = ? AND is_paid = FALSE ORDER BY merge_rank ASC, id ASC LIMIT 1",
+          "SELECT id, display_number FROM bills_payments WHERE table_id = ? AND is_paid = FALSE ORDER BY merge_rank ASC, id ASC LIMIT 1",
             [table_id],
           );
 
     if (chosenBillId && existingBills.length === 0) {
-      const msg = `Hóa đơn #${chosenBillId} không còn mở, vui lòng gửi lại và chọn hóa đơn khác!`;
+      const msg = "Hóa đơn đã chọn không còn mở, vui lòng chọn hóa đơn khác!";
       return res.status(409).json({ success: false, error: msg, message: msg });
     }
 
     let billId;
+    let billDisplayNumber;
     if (existingBills.length > 0) {
       billId = existingBills[0].id;
+      billDisplayNumber = existingBills[0].display_number;
     } else {
-      const [billResult] = await pool.query(
-        "INSERT INTO bills_payments (table_id, subtotal, discount_amount, final_amount, is_paid, payment_method) VALUES (?, 0, 0, 0, FALSE, NULL)",
-        [table_id],
-      );
-      billId = billResult.insertId;
+      const conn = await pool.getConnection();
+      try {
+        await conn.beginTransaction();
+        const createdBill = await insertBillWithDisplayNumber(conn, {
+          tableId: table_id,
+        });
+        await conn.commit();
+        billId = createdBill.billId;
+        billDisplayNumber = createdBill.displayNumber;
+      } catch (error) {
+        await conn.rollback();
+        throw error;
+      } finally {
+        conn.release();
+      }
     }
 
     const createdItems = [];
@@ -214,6 +229,7 @@ async function createOrderHandler(req, res) {
       table_id,
       table_number: tableNumber,
       bill_id: billId,
+      bill_display_number: billDisplayNumber,
       dining_type: batchDiningType,
       items: createdItems,
     });
@@ -238,6 +254,7 @@ async function createOrderHandler(req, res) {
       success: true,
       message: "Đã lưu đơn vào MySQL thành công!",
       bill_id: billId,
+      bill_display_number: billDisplayNumber,
       dining_type: batchDiningType,
       items: createdItems,
     });

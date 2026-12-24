@@ -29,6 +29,7 @@ app.use(express.static(path.join(__dirname, "public")));
 
 // Database pool
 const pool = require("./src/config/database");
+const { ensureBillNumberSchema } = require("./src/modules/billNumber.helper");
 const {
   verifySession,
   staffOnly,
@@ -851,17 +852,26 @@ app.use((req, res) => {
   res.status(404).sendFile(path.join(__dirname, "public", "404.html"));
 });
 
-server.listen(PORT, () => {
-  console.log(`=======================================================`);
-  console.log(`🚀 Server đang khởi chạy tại: http://localhost:${PORT}`);
-  console.log(
-    `📱 Web Khách hàng (PWA):      http://localhost:${PORT}/diner.html`,
-  );
-  console.log(
-    `🍳 Màn hình Bếp (KDS):         http://localhost:${PORT}/kds.html`,
-  );
-  console.log(
-    `📱 Mã QR Bàn (Zalo):           http://localhost:${PORT}/qr.html`,
-  );
-  console.log(`=======================================================`);
-});
+ensureBillNumberSchema()
+  .then(() => {
+    server.listen(PORT, () => {
+      console.log(`=======================================================`);
+      console.log(`🚀 Server đang khởi chạy tại: http://localhost:${PORT}`);
+      console.log(
+        `📱 Web Khách hàng (PWA):      http://localhost:${PORT}/diner.html`,
+      );
+      console.log(
+        `🍳 Màn hình Bếp (KDS):         http://localhost:${PORT}/kds.html`,
+      );
+      console.log(
+        `📱 Mã QR Bàn (Zalo):           http://localhost:${PORT}/qr.html`,
+      );
+      console.log(`=======================================================`);
+    });
+  })
+  .catch((error) => {
+    console.error("Không khởi tạo được bộ đếm hóa đơn:", error);
+    pool.end().finally(() => {
+      process.exitCode = 1;
+    });
+  });

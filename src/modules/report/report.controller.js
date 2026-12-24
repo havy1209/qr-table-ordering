@@ -71,6 +71,7 @@ router.get("/revenue", staffOnly("ADMIN", "CASHIER"), async (req, res) => {
     const [rows] = await pool.query(
       `SELECT
          b.id,
+         b.display_number,
          b.table_id,
          t.table_number,
          b.subtotal,
@@ -98,6 +99,7 @@ router.get("/revenue", staffOnly("ADMIN", "CASHIER"), async (req, res) => {
         const finalAmount = Number(r.final_amount || 0);
         return {
           id: r.id,
+          display_number: r.display_number,
           table_id: r.table_id,
           table_number: r.table_number || r.table_id,
           created_at: formatDisplayTime(rawTime),

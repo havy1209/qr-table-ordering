@@ -1154,8 +1154,13 @@
           .toUpperCase();
 
         const filtered = (allBillsCache || []).filter((b) => {
-          const billIdStr = String(b.id ?? "").replace(/\D+/g, "");
-          if (billCodeFilter && !billIdStr.includes(billCodeFilter)) {
+          const billNumbers = [b.display_number, b.id]
+            .filter((number) => number !== null && number !== undefined)
+            .map((number) => String(number).replace(/\D+/g, ""));
+          if (
+            billCodeFilter &&
+            !billNumbers.some((number) => number.includes(billCodeFilter))
+          ) {
             return false;
           }
 
@@ -1208,7 +1213,7 @@
 
             return `
               <tr>
-                <td><strong>#${escapeHtml(b.id)}</strong></td>
+                <td><strong>#${escapeHtml(b.display_number ?? b.id)}</strong></td>
                 <td>${escapeHtml(b.table_number ?? b.table_id)}</td>
                 <td>${escapeHtml(b.created_at)}</td>
                 <td>${escapeHtml(b.shift_name)}</td>
