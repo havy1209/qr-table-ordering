@@ -4366,6 +4366,35 @@
           font-size: 12px;
         }
       }
+
+      /* [MỚI] Màn chào trên điện thoại: logo một hàng, nút xuống hàng dưới */
+      @media (max-width: 480px) {
+        .welcome-top-row {
+          flex-wrap: wrap;
+          row-gap: 12px;
+        }
+        .welcome-brand-group {
+          flex: 1 1 100%;
+          min-width: 0;
+        }
+        .welcome-shop-sub {
+          line-height: 1.4;
+        }
+        .welcome-top-actions {
+          display: flex;
+          width: 100%;
+          gap: 8px;
+        }
+        .welcome-top-actions > :not(.hidden) {
+          flex: 1;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          min-height: 42px;
+          margin: 0;
+          white-space: nowrap;
+        }
+      }
     </style>
   </head>
   <body>
@@ -8313,6 +8342,7 @@
             return;
           }
         }
+
         try {
           localStorage.setItem(
             joinedKey,
