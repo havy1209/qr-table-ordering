@@ -3639,7 +3639,7 @@
         const canPayCashNow = canPayNow && isWaitingForBilling(table, bill);
         const cashReason =
           canPayNow && !canPayCashNow
-            ? "ℹ️ Khách chưa báo thu tiền mặt (HĐ chưa Đỏ). Chờ khách bấm báo hoặc dùng Chuyển khoản QR."
+            ? "Khách chưa báo thu tiền mặt (HĐ chưa Đỏ). Chờ khách bấm báo hoặc dùng Chuyển khoản QR."
             : "";
         setPayButtonsEnabled(canPayNow, cashReason, canPayCashNow);
       }
@@ -4282,7 +4282,7 @@
                   <button type="button" class="btn btn-neutral btn-sm" onclick="event.stopPropagation(); viewPaidBillReceipt(${b.id});">
                     🧾 Xem hóa đơn
                   </button>
-                  <span style="font-size:11px; color:#95a5a6;">Bấm để điền mã & mail</span>
+                  <span style="font-size:11px; color:#95a5a6;">Bấm để xem mã & điền mail</span>
                 </div>
               </div>
             `;
