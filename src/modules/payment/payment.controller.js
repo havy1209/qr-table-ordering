@@ -810,11 +810,13 @@ router.post("/ereceipt/customer-resend", async (req, res) => {
     !tableId ||
     !qrToken ||
     email.length > 254 ||
+    !/^[\x21-\x7E]+$/.test(email) ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
   ) {
     return res.status(400).json({
       success: false,
-      message: "Vui lòng kiểm tra mã hóa đơn, mã QR bàn và email.",
+      message:
+        "Vui lòng kiểm tra mã hóa đơn, mã QR bàn và email không dấu.",
     });
   }
 
@@ -876,8 +878,8 @@ router.post("/ereceipt/customer-resend", async (req, res) => {
 
     const displayNumber = bill.display_number ?? bill.id;
     const message = delivery.mocked
-      ? `Đã lưu email cho hóa đơn #${displayNumber}. Chế độ demo chưa gửi thư thật.`
-      : `Đã gửi E-Receipt hóa đơn #${displayNumber} đến ${email}.`;
+      ? `Đã lưu email cho hóa đơn #${displayNumber}, nhưng hiện chưa gửi được thư.`
+      : `Đã gửi hóa đơn #${displayNumber} đến email ${email}.`;
     res.json({
       success: true,
       email,

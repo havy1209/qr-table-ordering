@@ -9116,10 +9116,16 @@
           }
           if (act === "send") {
             const email = emailBox.querySelector("input").value.trim();
-            if (!billId || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            if (
+              !billId ||
+              email.length > 254 ||
+              !/^[\x21-\x7E]+$/.test(email) ||
+              !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+            ) {
               msg.textContent = billId
-                ? "Vui lòng nhập email hợp lệ."
+                ? "Vui lòng nhập email hợp lệ, không dùng dấu tiếng Việt."
                 : "Không xác định được mã hóa đơn.";
+              msg.style.color = "#b91c1c";
               return;
             }
             btn.disabled = true;
@@ -9143,7 +9149,11 @@
               const data = await res.json();
               msg.textContent =
                 data.message || "Không gửi được E-Receipt.";
-              msg.style.color = data.success ? "#15803d" : "#b91c1c";
+              msg.style.color = data.success
+                ? data.mocked
+                  ? "#b45309"
+                  : "#15803d"
+                : "#b91c1c";
             } catch (err) {
               msg.textContent = "Lỗi kết nối, vui lòng thử lại.";
               msg.style.color = "#b91c1c";
