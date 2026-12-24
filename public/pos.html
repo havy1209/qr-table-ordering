@@ -1644,8 +1644,8 @@
             <button
               type="button"
               class="btn-refresh-chat"
-              onclick="refreshPosChatHistory()"
-              title="Tải lại lịch sử chat"
+              onclick="clearPosChatHistory()"
+              title="Làm sạch khung chat, không xóa tin đã lưu"
             >
               🔄 Làm mới
             </button>
@@ -2457,16 +2457,13 @@
       }
 
       // Lấy lại tin nhắn đã lưu trên server (kể cả tin gửi khi POS chưa mở)
-      function syncPosChatHistory(restoreClearedMessages = false) {
+      function syncPosChatHistory() {
         if (!posSession?.token) return;
         socket.emit("chat:history", { token: posSession.token }, (res) => {
           if (!posSession || !res?.success) return;
-          if (restoreClearedMessages) {
-            localStorage.removeItem("vres_pos_chat_cleared_seq");
-          }
-          const cleared = restoreClearedMessages
-            ? 0
-            : Number(localStorage.getItem("vres_pos_chat_cleared_seq") || 0);
+          const cleared = Number(
+            localStorage.getItem("vres_pos_chat_cleared_seq") || 0,
+          );
           const lastSeq = res.messages.reduce(
             (max, m) => Math.max(max, Number(m.seq)),
             0,
@@ -2483,8 +2480,20 @@
         });
       }
 
-      function refreshPosChatHistory() {
-        syncPosChatHistory(true);
+      function clearPosChatHistory() {
+        const old = JSON.parse(
+          localStorage.getItem(POS_CHAT_STORAGE_KEY) || "[]",
+        );
+        const maxSeq = old.reduce(
+          (max, m) => Math.max(max, Number(m.seq) || 0),
+          Number(localStorage.getItem("vres_pos_chat_cleared_seq") || 0),
+        );
+        localStorage.setItem("vres_pos_chat_cleared_seq", String(maxSeq));
+        localStorage.removeItem(POS_CHAT_STORAGE_KEY);
+        posRenderedChatIds.clear();
+        dismissStaffCallBanner();
+        const box = document.getElementById("chatMessages");
+        if (box) box.innerHTML = "";
       }
 
       const refreshPosRealtime = () => {
