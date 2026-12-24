@@ -20,7 +20,7 @@ async function verifySession(token) {
   const decoded = jwt.verify(String(token || ""), JWT_SECRET);
   const [rows] = await pool.query("SELECT * FROM users WHERE id = ?", [decoded.id]);
   const user = rows[0];
-  if (!user || user.is_active === 0 || decoded.pv !== passwordVersion(user.password_hash)) {
+  if (!user || user.is_active === 0 || decoded.username !== user.username || decoded.pv !== passwordVersion(user.password_hash)) {
     const err = new Error("Phiên đã bị thu hồi");
     err.name = "JsonWebTokenError";
     throw err;

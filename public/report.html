@@ -1,6 +1,12 @@
 <!doctype html>
 <html lang="vi">
   <head>
+    <script>
+      // Báo cáo không có mục con: link có đuôi #... là sai đường dẫn
+      const check404 = () => location.hash && location.replace("/404.html");
+      check404();
+      window.addEventListener("hashchange", check404);
+    </script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Báo Cáo — Doanh Thu & Thống Kê</title>
@@ -801,12 +807,28 @@
       }
 
       const reportCtx = resolveReportContext();
+      // Chỉ dùng đúng phiên của trang đã mở báo cáo (Admin hoặc Thu ngân)
       window.getStaffToken = () => {
-        const adminToken = localStorage.getItem("admin_token") || "";
-        if (reportCtx.from === "admin" && adminToken) return adminToken;
+        if (reportCtx.from === "admin") return localStorage.getItem("admin_token") || "";
         const raw = sessionStorage.getItem("cashier_token") || localStorage.getItem("cashier_token");
-        try { return JSON.parse(raw)?.token || adminToken; } catch (e) { return adminToken; }
+        try {
+          const session = JSON.parse(raw);
+          if (session.expiresAt && Date.now() >= session.expiresAt) return "";
+          return session.token || "";
+        } catch (e) {
+          return "";
+        }
       };
+
+      // Chưa đăng nhập hoặc đã đăng xuất -> về trang đăng nhập tương ứng
+      function requireLogin() {
+        if (!window.getStaffToken()) {
+          location.replace(reportCtx.from === "admin" ? "/admin.html" : "/cashier.html");
+        }
+      }
+      requireLogin();
+      window.addEventListener("storage", requireLogin);
+      window.addEventListener("pageshow", requireLogin);
 
       function escapeHtml(value) {
         return String(value ?? "")

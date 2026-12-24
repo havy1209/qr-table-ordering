@@ -1188,6 +1188,10 @@
       .admin-notify-backdrop.toast-mode .admin-notify-card.warning {
         border-left-color: #dc7f1c;
       }
+      /* Chỉ thông báo hết phiên dùng màu tím của trang đăng nhập */
+      .admin-notify-backdrop.toast-mode .admin-notify-card.warning.session-expired {
+        border-left-color: #c4b5fd;
+      }
       .admin-notify-backdrop.toast-mode .admin-notify-card.info {
         border-left-color: #3498db;
       }
@@ -3487,6 +3491,8 @@
           history.replaceState(null, "", "#login");
         }
 
+        const userEl = document.getElementById("loginUsername");
+        if (userEl) userEl.value = "";
         const pwEl = document.getElementById("loginPassword");
         if (pwEl) pwEl.value = "";
 
@@ -3496,6 +3502,9 @@
           errEl.style.display = "block";
         }
         showAdminNotify(message, "warning");
+        document
+          .querySelector(".admin-notify-toast-banner")
+          ?.classList.add("session-expired");
 
         setTimeout(() => {
           isHandlingSessionExpiry = false;
@@ -3728,6 +3737,7 @@
           );
           localStorage.setItem("admin_token", authToken);
           localStorage.setItem("admin_user", JSON.stringify(res.user));
+          sessionStorage.setItem("vres_admin_tab", "1");
           showApp();
         } catch (err) {
           errEl.textContent = err.message;
@@ -3754,6 +3764,8 @@
         localStorage.removeItem("vres_admin_sso_v1");
         localStorage.removeItem(ADMIN_EXPIRES_KEY);
 
+        const userEl = document.getElementById("loginUsername");
+        if (userEl) userEl.value = "";
         const pwEl = document.getElementById("loginPassword");
         if (pwEl) pwEl.value = "";
 
@@ -3852,6 +3864,7 @@
 
       window.addEventListener("hashchange", () => {
         if (authToken) switchTab(getHashTab());
+        else history.replaceState(null, "", "#login");
       });
 
       // ===== 2. DASHBOARD =====
@@ -6531,9 +6544,11 @@
         }
       });
 
-      if (authToken) {
+      // Chỉ vào thẳng nếu chính tab này đã đăng nhập (F5, quay lại từ POS...)
+      if (authToken && sessionStorage.getItem("vres_admin_tab")) {
         if (ensureAdminSessionValid()) showApp();
-      } else if (window.location.hash !== "#login") {
+      } else {
+        authToken = "";
         history.replaceState(null, "", "#login");
       }
 
