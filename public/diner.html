@@ -8128,6 +8128,38 @@
         }
       }
 
+      // [MỚI] Hộp thoại cảnh báo bàn đang có khách. Trả về true nếu khách chọn vào.
+      function askJoinBusyTable(tableCode) {
+        return new Promise((resolve) => {
+          const box = document.createElement("div");
+          box.style.cssText =
+            "position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.75);display:flex;align-items:center;justify-content:center;padding:20px";
+          box.innerHTML = `
+            <div style="background:#fff;color:#0f172a;border-radius:20px;padding:24px;max-width:340px;width:100%;text-align:center">
+              <div style="font-size:40px">🍽️</div>
+              <h2 style="font-size:19px;margin:8px 0"><span data-title></span> đang phục vụ</h2>
+              <p style="font-size:14px;line-height:1.5;color:#475569">
+                Bàn này đang có khách, bạn có muốn tiếp tục vào <span data-table></span> không?
+              </p>
+              <button data-act="yes" style="width:100%;margin-top:16px;padding:12px;border:0;border-radius:12px;background:#ea580c;color:#fff;font-weight:700;font-size:15px;font-family:inherit">Vào <span data-btn></span></button>
+              <button data-act="no" style="width:100%;margin-top:8px;padding:12px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#334155;font-weight:700;font-size:15px;font-family:inherit">Quay lại sơ đồ bàn</button>
+            </div>`;
+          box.querySelector("[data-title]").textContent = tableCode;
+          box.querySelector("[data-table]").textContent = tableCode.replace(
+            "Bàn",
+            "bàn",
+          );
+          box.querySelector("[data-btn]").textContent = tableCode;
+          box.onclick = (e) => {
+            const btn = e.target.closest("button");
+            if (!btn) return;
+            box.remove();
+            resolve(btn.dataset.act === "yes");
+          };
+          document.body.appendChild(box);
+        });
+      }
+
       async function initDinerApp() {
         applyHamburgerDrawerUI();
         loadGuestNameFromStorage();
@@ -8229,6 +8261,38 @@
           );
           return;
         }
+        // [MỚI] Bàn đang phục vụ: hỏi lại khách trước khi cho vào.
+        // Không hỏi người đã vào bàn này (cùng tab, hoặc cùng máy trong 2 giờ).
+        const joinedKey = `vres_joined_${matched.id}`;
+        let joinedBefore =
+          storedVerified === fullServerToken && !!storedVerified;
+        try {
+          const saved = JSON.parse(localStorage.getItem(joinedKey) || "null");
+          if (
+            saved &&
+            saved.token === fullServerToken &&
+            Date.now() - saved.at < 2 * 60 * 60 * 1000
+          ) {
+            joinedBefore = true;
+          }
+        } catch (e) {}
+
+        if (matched.status !== "EMPTY" && !matched.paid_hold && !joinedBefore) {
+          const accepted = await askJoinBusyTable(
+            formatBanTCode(matched.table_number, matched.id),
+          );
+          if (!accepted) {
+            window.location.replace("/diner.html");
+            return;
+          }
+        }
+        try {
+          localStorage.setItem(
+            joinedKey,
+            JSON.stringify({ token: fullServerToken, at: Date.now() }),
+          );
+        } catch (e) {}
+
         if (fullServerToken) {
           try {
             sessionStorage.setItem(verifyKey, fullServerToken);
