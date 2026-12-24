@@ -124,21 +124,53 @@ router.get("/", async (req, res) => {
       soldMap.set(Number(r.menu_item_id), Number(r.sold_count || 0));
     });
 
-    const [ratingRows] = await pool
-      .query(
-        `SELECT menu_item_id, ROUND(AVG(rating), 1) AS avg_rating, COUNT(*) AS rating_count
-         FROM item_reviews
-         GROUP BY menu_item_id`,
-      )
-      .catch(() => [[]]);
-
     const ratingMap = new Map();
-    (ratingRows || []).forEach((r) => {
-      ratingMap.set(Number(r.menu_item_id), {
-        avg_rating: Number(r.avg_rating || 0),
-        rating_count: Number(r.rating_count || 0),
+    let reviewRows = [];
+    try {
+      [reviewRows] = await pool.query(
+        `SELECT id, item_reviews_json
+         FROM customer_reviews
+         ORDER BY id DESC
+         LIMIT 200`,
+      );
+    } catch (err) {
+      if (err.code !== "ER_NO_SUCH_TABLE") throw err;
+    }
+
+    const ratingStats = new Map();
+    for (const row of reviewRows) {
+      let itemReviews = [];
+      try {
+        itemReviews = row.item_reviews_json
+          ? JSON.parse(row.item_reviews_json)
+          : [];
+      } catch (err) {
+        console.error(
+          `Đánh giá món không hợp lệ trong bản ghi ${row.id}:`,
+          err.message,
+        );
+        continue;
+      }
+      if (!Array.isArray(itemReviews)) continue;
+
+      for (const review of itemReviews) {
+        const menuItemId = Number(review.menu_item_id || 0);
+        if (!menuItemId) continue;
+
+        const star = Math.min(5, Math.max(1, Number(review.rating) || 5));
+        const stats = ratingStats.get(menuItemId) || { sum: 0, count: 0 };
+        stats.sum += star;
+        stats.count += 1;
+        ratingStats.set(menuItemId, stats);
+      }
+    }
+
+    for (const [menuItemId, stats] of ratingStats) {
+      ratingMap.set(menuItemId, {
+        avg_rating: Number((stats.sum / stats.count).toFixed(1)),
+        rating_count: stats.count,
       });
-    });
+    }
 
     let sql = `
       SELECT m.*, c.name AS category_name

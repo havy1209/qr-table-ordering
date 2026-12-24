@@ -2551,7 +2551,7 @@
             </div>
             <div class="stat-card">
               <div class="stat-label">Điểm trung bình quán</div>
-              <div class="stat-value amber" id="revStatAvg">5.0 ★</div>
+              <div class="stat-value amber" id="revStatAvg">— ★</div>
             </div>
             <div class="stat-card">
               <div class="stat-label">Đánh giá 5 sao</div>
@@ -6140,7 +6140,7 @@
                 venueRated.reduce((acc, val) => acc + Number(val || 5), 0) /
                 venueRated.length
               ).toFixed(1)
-            : "5.0";
+            : "—";
         const fiveStarCount = venueRated.filter(
           (val) => Math.round(Number(val || 0)) === 5,
         ).length;

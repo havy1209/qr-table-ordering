@@ -5635,41 +5635,6 @@
         return "★".repeat(rounded) + "☆".repeat(5 - rounded);
       }
 
-      function getLocalDishReviewsKey() {
-        return "vres_local_dish_reviews_v1";
-      }
-
-      function loadLocalDishReviews() {
-        try {
-          const raw = localStorage.getItem(getLocalDishReviewsKey());
-          const parsed = raw ? JSON.parse(raw) : {};
-          return parsed && typeof parsed === "object" ? parsed : {};
-        } catch (e) {
-          return {};
-        }
-      }
-
-      function saveLocalDishReview(dishId, entry) {
-        const id = Number(dishId || 0);
-        if (!id) return;
-        const store = loadLocalDishReviews();
-        const arr = Array.isArray(store[id]) ? store[id] : [];
-        if (entry.review_key) {
-          const idx = arr.findIndex((x) => x.review_key === entry.review_key);
-          if (idx > -1) {
-            arr[idx] = { ...arr[idx], ...entry };
-          } else {
-            arr.unshift(entry);
-          }
-        } else {
-          arr.unshift(entry);
-        }
-        store[id] = arr;
-        try {
-          localStorage.setItem(getLocalDishReviewsKey(), JSON.stringify(store));
-        } catch (e) {}
-      }
-
       function getSessionReviewStorageKey() {
         const scope = normalizeShortCode(tableId || rawParamId || "guest");
         return `vres_session_review_${scope}`;
@@ -5937,8 +5902,7 @@
       function appendDishReviewEntry(
         dishId,
         dishName,
-        entry,
-        persistLocal = true,
+        entry
       ) {
         const cleanId = Number(dishId || 0);
         const targetItem =
@@ -5974,9 +5938,6 @@
               targetItem.rating_count = arr.length;
               targetItem.avg_rating = Number((sum / arr.length).toFixed(2));
             }
-            if (persistLocal) {
-              saveLocalDishReview(resolvedId, cleanEntry);
-            }
             return;
           }
         }
@@ -6003,10 +5964,6 @@
                 : cleanEntry.rating;
             targetItem.rating_count = nextCount;
             targetItem.avg_rating = Number(nextAvg.toFixed(2));
-          }
-
-          if (persistLocal) {
-            saveLocalDishReview(resolvedId, cleanEntry);
           }
         }
       }
@@ -6056,41 +6013,6 @@
             st.sum += rate;
             st.count += 1;
             statsByDish.set(dishId, st);
-          });
-        });
-
-        const localStore = loadLocalDishReviews();
-        Object.keys(localStore).forEach((idKey) => {
-          const dishId = Number(idKey);
-          const localArr = Array.isArray(localStore[idKey])
-            ? localStore[idKey]
-            : [];
-          localArr.forEach((entry) => {
-            const normalizedEntry = {
-              ...entry,
-              dateTimeText:
-                entry.dateTimeText ||
-                (entry.created_at
-                  ? formatDateTimeVN(entry.created_at)
-                  : entry.dateText || "Vừa xong"),
-            };
-            const currentArr = dishReviewsMap.get(dishId) || [];
-            const exists = currentArr.some(
-              (x) =>
-                x.reviewer === normalizedEntry.reviewer &&
-                x.comment === normalizedEntry.comment &&
-                x.rating === normalizedEntry.rating &&
-                (x.dateTimeText || x.dateText) ===
-                  (normalizedEntry.dateTimeText || normalizedEntry.dateText),
-            );
-            if (!exists) {
-              currentArr.unshift(normalizedEntry);
-              dishReviewsMap.set(dishId, currentArr);
-              const st = statsByDish.get(dishId) || { sum: 0, count: 0 };
-              st.sum += Number(normalizedEntry.rating || 5);
-              st.count += 1;
-              statsByDish.set(dishId, st);
-            }
           });
         });
 
@@ -7236,7 +7158,6 @@
                 dateTimeText: formatDateTimeVN(nowIso),
                 dateText: formatShortDateVN(nowIso),
               },
-              true,
             );
           });
 
