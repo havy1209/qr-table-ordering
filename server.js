@@ -84,15 +84,8 @@ app.use(
   requireCashierOrAdmin,
 );
 
-// Xác nhận đã nhận tiền: chỉ Thu ngân/Admin. DEMO_MODE=true mở nút giả lập cho khách
+// Mô phỏng khách báo ngân hàng đã nhận tiền; không đối soát giao dịch ngân hàng thật.
 app.use("/api/payment/force-confirm", requireCashierOrAdmin);
-app.use(
-  ["/api/payment/confirm", "/api/payment/mock-webhook"],
-  (req, res, next) =>
-    process.env.DEMO_MODE === "true"
-      ? next()
-      : requireCashierOrAdmin(req, res, next),
-);
 
 app.use("/api/admin", adminRoutes);
 app.use("/api/table", tableRoutes);

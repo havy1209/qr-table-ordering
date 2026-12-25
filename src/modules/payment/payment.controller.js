@@ -560,7 +560,6 @@ router.post("/vietqr", async (req, res) => {
       subtotal: Number(bill.subtotal),
       discount_amount: Number(bill.discount_amount),
       final_amount: finalAmount,
-      demo_mode: process.env.DEMO_MODE === "true",
       qrUrl,
     });
   } catch (error) {

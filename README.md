@@ -37,7 +37,7 @@ Công nghệ: Node.js, Express, Socket.IO, MySQL, JWT, Nodemailer, Cloudinary v�
 - Theo dõi trạng thái món theo thời gian thực.
 - Hủy hoặc giảm số lượng món khi bếp chưa nhận nấu.
 - Chat và gọi nhân viên.
-- Áp mã giảm giá, báo trả tiền mặt hoặc tạo mã VietQR.
+- Áp mã giảm giá, báo trả tiền mặt, tạo mã VietQR và mô phỏng ngân hàng báo tiền về.
 - Xem, in hóa đơn; gửi E-Receipt từ hóa đơn đã thanh toán bằng Gmail đúng định dạng @gmail.com và QR/token đúng bàn.
 - Đánh giá bữa ăn và từng món.
 
@@ -130,10 +130,6 @@ VIETQR_ACCOUNT_NO=
 VIETQR_ACCOUNT_NAME=
 VIETQR_WEBHOOK_SECRET=doi_chuoi_nay
 
-# true: chỉ dùng demo; hiện nút giả lập thanh toán QR cho khách
-# false: khách chuyển khoản thật, Thu ngân xác nhận nếu chưa cấu hình webhook ngân hàng
-DEMO_MODE=false
-
 # Email E-Receipt (bỏ trống thì email vẫn được lưu nhưng không gửi thư thật)
 
 SMTP_HOST=smtp.gmail.com
@@ -182,8 +178,8 @@ Mở `http://localhost:3000`. Kiểm tra kết nối database tại `/api/health
 1. Quét QR tại bàn, chọn món, số lượng và ghi chú nếu cần, rồi gửi đơn.
 2. Theo dõi trạng thái món trên trang khách. Có thể hủy hoặc giảm món khi món còn chờ bếp xử lý.
 3. Khi món đã sẵn sàng, chọn thanh toán tiền mặt hoặc VietQR.
-4. Với tiền mặt, gửi yêu cầu để thu ngân xác nhận. Với VietQR, mở mã bằng ứng dụng ngân hàng và kiểm tra thông tin trước khi chuyển.
-5. Trong cấu hình hiện tại, VietQR không tự báo giao dịch về web; thu ngân cần kiểm tra giao dịch và xác nhận trên trang Thu ngân.
+4. Với tiền mặt, gửi yêu cầu để Thu ngân xác nhận. Với VietQR trong bản demo, bấm “Mô phỏng Ngân hàng báo tiền về” để ghi nhận hóa đơn đã thanh toán; Thu ngân sẽ nhận cập nhật.
+5. Nút mô phỏng chỉ cập nhật trạng thái trong ứng dụng, không xác minh giao dịch ngân hàng thật.
 
 ### Bếp cập nhật món
 
@@ -299,10 +295,11 @@ API cần đăng nhập dùng header `Authorization: Bearer <token>`.
 ### Phân quyền
 
 - Chuyển, gộp, tách bàn: `ADMIN`, `CASHIER`.
-- Xác nhận đã nhận tiền: `ADMIN`, `CASHIER` (trừ khi `DEMO_MODE=true`).
+- Xác nhận thanh toán tại quầy: `ADMIN`, `CASHIER`.
+- Mô phỏng VietQR từ Diner không cần đăng nhập; chỉ cập nhật trạng thái trong ứng dụng, không xác minh giao dịch ngân hàng.
 - Xem báo cáo doanh thu: `ADMIN`, `CASHIER`.
 - Cập nhật món, báo hết món: `ADMIN`, `KITCHEN`.
-- Webhook VietQR: yêu cầu chữ ký HMAC hợp lệ và đủ số tiền.
+- Webhook VietQR từ ngân hàng: yêu cầu chữ ký HMAC hợp lệ và đủ số tiền.
 
 Đổi mật khẩu hoặc khóa tài khoản khiến máy chủ từ chối token cũ. Các trang phát hiện việc này, xóa token liên quan khỏi trình duyệt và yêu cầu đăng nhập lại trong vài giây.
 
