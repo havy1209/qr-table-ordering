@@ -840,7 +840,9 @@ const PORT = process.env.PORT ? process.env.PORT : 3000;
 // Trang 404: đặt sau tất cả các route. API sai đường dẫn thì trả JSON
 app.use((req, res) => {
   if (req.path.startsWith("/api/")) {
-    return res.status(404).json({ success: false, message: "Không tìm thấy API!" });
+    return res
+      .status(404)
+      .json({ success: false, message: "Không tìm thấy API!" });
   }
   res.status(404).sendFile(path.join(__dirname, "public", "404.html"));
 });

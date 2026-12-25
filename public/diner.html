@@ -5772,9 +5772,8 @@
         const displayNumber = readPaidBills().find(
           (bill) => Number(bill.id) === Number(billId),
         )?.display_number;
-        const billTag = billId
-          ? `Hóa đơn #${displayNumber ?? billId}`
-          : "Hóa đơn thanh toán";
+        // Không dùng billId (mã nội bộ trong database) làm số hóa đơn hiển thị
+        const billTag = displayNumber ? `Hóa đơn #${displayNumber}` : "Hóa đơn";
         const billKey = String(billId || `bill_${Date.now()}`);
 
         (dishesList || []).forEach((d) => {
@@ -5810,6 +5809,15 @@
         });
 
         persistSessionReviewState();
+      }
+
+      // Lấy số hóa đơn lúc vẽ giao diện, vì số này có thể được lưu sau khi món đã vào danh sách đánh giá
+      function getReviewBillLabel(item) {
+        const displayNumber = readPaidBills().find(
+          (bill) => bill.id === Number(item.billId),
+        )?.display_number;
+        if (displayNumber) item.billLabel = `Hóa đơn #${displayNumber}`;
+        return item.billLabel || "Hóa đơn";
       }
 
       function getPaidBillDishesKey(billId) {
@@ -5899,11 +5907,7 @@
         };
       }
 
-      function appendDishReviewEntry(
-        dishId,
-        dishName,
-        entry
-      ) {
+      function appendDishReviewEntry(dishId, dishName, entry) {
         const cleanId = Number(dishId || 0);
         const targetItem =
           allMenuItems.find((m) => Number(m.id) === cleanId) ||
@@ -6915,7 +6919,7 @@
                       <div style="min-width:0;">
                         <div class="review-card-title">${escapeHtml(d.name)}</div>
                         <div class="review-badge-row">
-                          <span class="review-bill-badge">${d.billLabel || "Hóa đơn"}</span>
+                          <span class="review-bill-badge">${getReviewBillLabel(d)}</span>
                           <span class="review-status-done-badge">Đã gửi đánh giá</span>
                         </div>
                       </div>
@@ -6953,7 +6957,7 @@
                     <div style="min-width:0;">
                       <div class="review-card-title">${escapeHtml(d.name)}</div>
                       <div class="review-badge-row">
-                        <span class="review-bill-badge">${d.billLabel || "Hóa đơn"}</span>
+                        <span class="review-bill-badge">${getReviewBillLabel(d)}</span>
                         ${statusBadgeHtml}
                       </div>
                     </div>
@@ -7146,19 +7150,15 @@
           });
 
           itemReviewsPayload.forEach((ir) => {
-            appendDishReviewEntry(
-              ir.menu_item_id,
-              ir.item_name,
-              {
-                review_key: `${sessionReviewState.sessionKey}_${ir.entryKey}`,
-                reviewer: reviewerLabel,
-                rating: ir.rating,
-                comment: ir.comment,
-                created_at: nowIso,
-                dateTimeText: formatDateTimeVN(nowIso),
-                dateText: formatShortDateVN(nowIso),
-              },
-            );
+            appendDishReviewEntry(ir.menu_item_id, ir.item_name, {
+              review_key: `${sessionReviewState.sessionKey}_${ir.entryKey}`,
+              reviewer: reviewerLabel,
+              rating: ir.rating,
+              comment: ir.comment,
+              created_at: nowIso,
+              dateTimeText: formatDateTimeVN(nowIso),
+              dateText: formatShortDateVN(nowIso),
+            });
           });
 
           const itemsByBillMap = new Map();
@@ -8894,11 +8894,7 @@
         if (menuLoaded) loadMenu(); // Tải lại lượt bán mới từ server
         showToast("🎉 " + (msg || "Thanh toán thành công!"));
         if (itemsForReview && itemsForReview.length > 0) {
-          openPaidBillModal(
-            paidBillId,
-            itemsForReview,
-            paidBillDisplayNumber,
-          );
+          openPaidBillModal(paidBillId, itemsForReview, paidBillDisplayNumber);
         }
       }
 
@@ -9076,10 +9072,7 @@
         const tableBill = (tableBills || []).find(
           (bill) => Number(bill.id) === Number(billId),
         );
-        rememberPaidBill(
-          billId,
-          displayNumber ?? tableBill?.display_number,
-        );
+        rememberPaidBill(billId, displayNumber ?? tableBill?.display_number);
         const secondary =
           "border:1px solid var(--border);border-radius:12px;padding:11px 8px;font-weight:700;font-size:13.5px;font-family:inherit;cursor:pointer;background:var(--surface);color:var(--text-main);";
         const box = buildPaidPopup(
@@ -9116,10 +9109,7 @@
           }
           if (act === "send") {
             const email = emailBox.querySelector("input").value.trim();
-            if (
-              !billId ||
-              !/^[a-zA-Z0-9._%+-]+@gmail\.com$/i.test(email)
-            ) {
+            if (!billId || !/^[a-zA-Z0-9._%+-]+@gmail\.com$/i.test(email)) {
               msg.textContent = billId
                 ? "Email phải kết thúc bằng @gmail.com (VD: khachhang@gmail.com)."
                 : "Không xác định được mã hóa đơn.";
@@ -9128,25 +9118,21 @@
             }
             btn.disabled = true;
             try {
-              const res = await fetch(
-                "/api/payment/ereceipt/customer-resend",
-                {
-                  method: "POST",
-                  headers: {
-                    "Content-Type": "application/json",
-                    "ngrok-skip-browser-warning": "true",
-                  },
-                  body: JSON.stringify({
-                    bill_id: billId,
-                    table_id: tableId,
-                    qr_token: qrToken,
-                    email,
-                  }),
+              const res = await fetch("/api/payment/ereceipt/customer-resend", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "ngrok-skip-browser-warning": "true",
                 },
-              );
+                body: JSON.stringify({
+                  bill_id: billId,
+                  table_id: tableId,
+                  qr_token: qrToken,
+                  email,
+                }),
+              });
               const data = await res.json();
-              msg.textContent =
-                data.message || "Không gửi được E-Receipt.";
+              msg.textContent = data.message || "Không gửi được E-Receipt.";
               msg.style.color = data.success
                 ? data.mocked
                   ? "#b45309"
@@ -9169,7 +9155,9 @@
 
       function readPaidBills() {
         try {
-          const saved = JSON.parse(localStorage.getItem(paidBillsKey()) || "[]");
+          const saved = JSON.parse(
+            localStorage.getItem(paidBillsKey()) || "[]",
+          );
           return Array.isArray(saved)
             ? saved
                 .map((bill) =>
@@ -10993,8 +10981,7 @@
             activeBill ||
             (activeOrders[0]?.bill_id ? { id: activeOrders[0].bill_id } : null);
           const allReady =
-            activeOrders.length > 0 &&
-            activeOrders.every(isDinerOrderReady);
+            activeOrders.length > 0 && activeOrders.every(isDinerOrderReady);
           if (targetBill && isBillCashRequested(targetBill) && allReady) {
             btn.innerHTML = "💵 Báo lại nhân viên ra thu tiền mặt";
           } else {
@@ -11433,9 +11420,7 @@
         const activeOrders = getActiveBillOrders();
         if (activeOrders.length === 0) return;
 
-        const hasUnfinished = activeOrders.some(
-          (i) => !isDinerOrderReady(i),
-        );
+        const hasUnfinished = activeOrders.some((i) => !isDinerOrderReady(i));
         if (hasUnfinished) {
           showToast(
             "⚠️ Vui lòng đợi bếp hoàn thành tất cả các món trên hóa đơn này trước khi thanh toán!",
@@ -11610,9 +11595,7 @@
         const activeOrders = getActiveBillOrders();
         if (activeOrders.length === 0) return;
 
-        const hasUnfinished = activeOrders.some(
-          (i) => !isDinerOrderReady(i),
-        );
+        const hasUnfinished = activeOrders.some((i) => !isDinerOrderReady(i));
         if (hasUnfinished) {
           showToast(
             "⚠️ Vui lòng đợi bếp hoàn thành tất cả các món trên hóa đơn này trước khi thanh toán!",
@@ -11848,11 +11831,7 @@
               "Thanh toán hoàn tất",
               3500,
             );
-            openPaidBillModal(
-              paidBillId,
-              itemsSnapshot,
-              paidBillDisplayNumber,
-            );
+            openPaidBillModal(paidBillId, itemsSnapshot, paidBillDisplayNumber);
           } else {
             resetSessionAfterPayment(
               confirmedData.message || "Thanh toán chuyển khoản thành công!",
