@@ -5125,10 +5125,26 @@
           </div>
         </div>
         <div class="sheet-footer">
+          <div
+            id="qrPendingConfirmation"
+            style="
+              display: none;
+              width: 100%;
+              padding: 8px 4px;
+              color: #475569;
+              font-size: 14px;
+              line-height: 1.5;
+              text-align: center;
+            "
+          >
+            Sau khi chuyển khoản bằng ứng dụng ngân hàng, vui lòng chờ Thu ngân
+            xác nhận giao dịch.
+          </div>
           <button
             class="btn-success-full"
             id="btnMockPaymentSuccess"
             onclick="mockPaymentSuccess()"
+            style="display: none"
           >
             Mô phỏng Ngân hàng báo tiền về
           </button>
@@ -11668,6 +11684,15 @@
           const qrSrc = data.qr_url || data.qrUrl;
           if (!qrSrc) {
             throw new Error("Máy chủ chưa trả về mã VietQR hợp lệ.");
+          }
+          const demoMode = data.demo_mode === true;
+          const mockBtn = document.getElementById("btnMockPaymentSuccess");
+          const confirmationNotice = document.getElementById(
+            "qrPendingConfirmation",
+          );
+          if (mockBtn) mockBtn.style.display = demoMode ? "" : "none";
+          if (confirmationNotice) {
+            confirmationNotice.style.display = demoMode ? "none" : "block";
           }
 
           if (billIdDisplay && activeOrders.length > 0) {

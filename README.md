@@ -130,7 +130,8 @@ VIETQR_ACCOUNT_NO=
 VIETQR_ACCOUNT_NAME=
 VIETQR_WEBHOOK_SECRET=doi_chuoi_nay
 
-# true: cho phép khách bấm giả lập "đã chuyển khoản" (chỉ dùng khi demo)
+# true: chỉ dùng demo; hiện nút giả lập thanh toán QR cho khách
+# false: khách chuyển khoản thật, Thu ngân xác nhận nếu chưa cấu hình webhook ngân hàng
 DEMO_MODE=false
 
 # Email E-Receipt (bỏ trống thì email vẫn được lưu nhưng không gửi thư thật)
